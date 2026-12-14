@@ -2,9 +2,11 @@
 
 TransmogEX (Transmog Extended) is a Cyberpunk 2077 mod project that will extend Equipment-EX's wardrobe and outfit features. The current foundation provides a RED4ext plugin that logs its startup. Wardrobe features are planned for later releases.
 
+See the [changelog](CHANGELOG.md) for project changes.
+
 ## Build
 
-Use Visual Studio 2026 with the Desktop development with C++ workload and CMake 4.2 or later. Run these commands from the repository root in a Developer PowerShell for Visual Studio.
+Use Visual Studio 2026 with the Desktop development with C++ workload, MSVC 14.52 or later for C++23, and CMake 4.2 or later. Run these commands from the repository root in a Developer PowerShell for Visual Studio.
 
 ```powershell
 git submodule update --init --recursive

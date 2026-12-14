@@ -15,7 +15,7 @@ RED4EXT_C_EXPORT void RED4EXT_CALL Query(RED4ext::v1::PluginInfo* info)
 {
     info->sdk = RED4EXT_V1_SDK_VERSION_CURRENT;
     info->name = L"TransmogEX";
-    info->author = L"TransmogEX contributors";
+    info->author = L"Naveen Dharmathunga and TransmogEX contributors";
     info->version = RED4EXT_V1_SEMVER(
         TRANSMOGEX_VERSION_MAJOR, TRANSMOGEX_VERSION_MINOR, TRANSMOGEX_VERSION_PATCH);
     info->runtime = RED4EXT_V1_RUNTIME_VERSION_2_50;

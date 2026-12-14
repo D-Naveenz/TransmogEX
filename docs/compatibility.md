@@ -16,6 +16,12 @@ Inspected on 2026-12-14. All game paths below are relative to `C:\Program Files 
 
 The pinned SDK commit `73092eaace95f65a5859eaadef1da5bc4682f23e` defines `RED4EXT_V1_RUNTIME_VERSION_2_50` for these executable version fields. The plugin declares that exact runtime in `Query` and uses loader API v1, which RED4ext 1.31.1 accepts. Recheck the SDK and the installed stack when the game is updated. [Pinned runtime header](https://github.com/D-Naveenz/RED4ext.SDK/blob/73092eaace95f65a5859eaadef1da5bc4682f23e/include/RED4ext/Api/v1/Runtime.hpp) · [RED4ext 1.31.1 loader source](https://github.com/wopss/RED4ext/blob/v1.31.1/src/dll/Systems/PluginSystem.cpp)
 
+## Native C++ standard
+
+The pinned SDK sets C++20 as its minimum. MSVC 14.52 provides a production `/std:c++23` mode, which is the project baseline. The local compiler reports `_MSVC_LANG` as `202302L` in that mode and `202400L` under `/std:c++latest`. The latter tracks draft features, including partial C++26 support. CMake 4.2 and 4.3 map their C++23 setting for MSVC to `/std:c++latest` by default, so the project selects `/std:c++23` when that mapping is detected. [Pinned SDK build requirements](https://github.com/D-Naveenz/RED4ext.SDK/blob/73092eaace95f65a5859eaadef1da5bc4682f23e/CMakeLists.txt#L14-L18) · [MSVC 14.52 C++23 support](https://devblogs.microsoft.com/cppblog/msvc-build-tools-version-14-52-now-generally-available/) · [MSVC language modes](https://learn.microsoft.com/en-us/cpp/build/reference/std-specify-language-standard-version) · [CMake 4.3 MSVC mode selection](https://github.com/Kitware/CMake/blob/v4.3.1/Modules/Compiler/MSVC-CXX.cmake#L40-L44)
+
+With compiler 19.52.37029, Debug and Release both built the pinned static SDK and plugin in C++23 mode and passed CTest. A local loader mock also verified the API and runtime metadata and received the startup message through the SDK logger callback. In-game verification is pending.
+
 ## Loader and script lifecycle
 
 | Layer | Readiness rule |

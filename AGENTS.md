@@ -4,7 +4,7 @@ TransmogEX (Transmog Extended) is a Cyberpunk 2077 script mod that will extend E
 
 ## Game installation
 
-The local game root is `C:\Program Files (x86)\Steam\steamapps\common\Cyberpunk 2077`. You may read game files, installed mods, and logs at any time. Never edit, overwrite, move, or remove existing files or directories there, including existing TransmogEX files. You may add new TransmogEX deliverables only for an agreed runtime test. Check that the destinations are absent before copying. If they already exist, report the conflict to the user. The user launches and exits the game manually.
+The local game root is `C:\Program Files (x86)\Steam\steamapps\common\Cyberpunk 2077`. You may read game files, installed mods, and logs at any time. You may edit, replace, or remove deployed TransmogEX files during requested work. Limit writes and removals to files you can confirm belong to TransmogEX. Add new TransmogEX deliverables for an agreed runtime test. The user launches and exits the game manually.
 
 Keep development and staging inside this repository. Use the CMake presets and CTest before requesting an in-game check. Avoid running the redscript compiler against the installed game because that can modify its cache. Add engine-independent tests for new behavior where they can replace repeated manual tests.
 
@@ -12,11 +12,12 @@ Keep development and staging inside this repository. Use the CMake presets and C
 
 - `native/` contains the RED4ext plugin. Keep logic that can run outside the game independent of REDengine objects, and use the loader's logger for native startup diagnostics.
 - `scripts/redscript/` is for Equipment-EX and other redscript integrations. `scripts/cet/` is for features that need CET Lua. Use Codeware through its documented scripting interfaces. Check availability at the relevant game or session lifecycle stage.
-- `vendor/RED4ext.SDK` is the pinned Git submodule. Use the SDK's static CMake target. Statically link third-party C++ libraries and the MSVC runtime. When a package is needed, add a pinned vcpkg manifest with `x64-windows-static`. Keep vendor and reference mods out of the runtime package.
+- `vendor/RED4ext.SDK` is the pinned Git submodule. Build it and the plugin in production C++23 mode and use the SDK's static CMake target. Statically link third-party C++ libraries and the MSVC runtime. When a package is needed, add a pinned vcpkg manifest with `x64-windows-static`. Keep vendor and reference mods out of the runtime package.
 
 ## Durable project records
 
 - Keep [README.md](README.md) for users and contributors. Use this file for durable agent instructions.
+- Update [CHANGELOG.md](CHANGELOG.md) in the same change as user-visible features, fixes, or changes to compatibility, build requirements, or installation. Add entries under `Unreleased`. Move those entries to a dated version heading when that release is published.
 - Update [the development guide](docs/development.md) when build commands, architecture, staged output, or the smoke-test procedure change.
 - Update [compatibility notes](docs/compatibility.md) when you verify an installed version, upstream interface, lifecycle behavior, or runtime result. Record the source, version or commit where available, and verification status. Keep useful paths and small interface references, and avoid copying installed mod source or whole logs into the repository.
 

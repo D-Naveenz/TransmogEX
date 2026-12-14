@@ -2,14 +2,23 @@ cmake_minimum_required(VERSION 4.2)
 
 project(TransmogEX VERSION 0.1.0 LANGUAGES CXX)
 
-if(NOT WIN32 OR NOT MSVC OR NOT CMAKE_VS_PLATFORM_NAME STREQUAL "x64")
+if(NOT WIN32 OR NOT CMAKE_CXX_COMPILER_ID STREQUAL "MSVC" OR NOT CMAKE_VS_PLATFORM_NAME STREQUAL "x64")
   message(FATAL_ERROR "TransmogEX requires Windows x64 and MSVC. Use the windows-x64 preset.")
 endif()
 
-set(CMAKE_CXX_STANDARD 20)
+if(CMAKE_CXX_COMPILER_VERSION VERSION_LESS 19.52)
+  message(FATAL_ERROR "TransmogEX requires MSVC Build Tools 14.52 (compiler 19.52) or newer for production C++23.")
+endif()
+
+set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+# Some CMake versions map MSVC C++23 to the draft language mode.
+if(CMAKE_CXX23_STANDARD_COMPILE_OPTION STREQUAL "-std:c++latest")
+  set(CMAKE_CXX23_STANDARD_COMPILE_OPTION "-std:c++23")
+endif()
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<$<CONFIG:Debug,RelWithDebInfo>:Embedded>")
 
 set(sdk_dir "${CMAKE_CURRENT_SOURCE_DIR}/vendor/RED4ext.SDK")
 if(NOT EXISTS "${sdk_dir}/CMakeLists.txt")
