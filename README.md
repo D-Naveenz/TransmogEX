@@ -1,6 +1,12 @@
 # TransmogEX
 
-TransmogEX (Transmog Extended) is a Cyberpunk 2077 mod project that will extend Equipment-EX's wardrobe and outfit features. The current foundation provides a RED4ext plugin that logs its startup. Wardrobe features are planned for later releases.
+TransmogEX (Transmog Extended) is a Cyberpunk 2077 mod with independent core features and planned Equipment-EX wardrobe extensions.
+
+The first core feature suppresses V's built-in default underwear when **Nudity Censor** is off. It uses the game's setting and leaves custom garments and the original item records available. The [compatibility notes](docs/compatibility.md#default-underwear-removal) track in-game verification by view and mod.
+
+## Install
+
+The current build targets Cyberpunk 2077 2.50 (`3.0.88.46235`). The development baseline uses RED4ext 1.31.1, redscript 0.5.32, and Codeware 1.21.6. Install those dependencies and merge the package's `red4ext/` and `r6/` folders into the game root. Use a single underwear remover during testing. The core feature runs independently of Equipment-EX and CET.
 
 See the [changelog](CHANGELOG.md) for project changes.
 
@@ -16,11 +22,13 @@ ctest --preset x64-release
 cmake --install out/build/windows-x64 --config Release
 ```
 
-The resulting DLL and license notices are staged under `out/stage/`. The current plugin targets Cyberpunk 2077 2.50 (`3.0.88.46235`) with RED4ext 1.31.1. See the [development guide](docs/development.md) for the Debug build and manual smoke test.
+The resulting DLL, REDscript modules, and license notices are staged under `out/stage/`. See the [development guide](docs/development.md) for Debug builds, script compilation, and runtime tests.
 
 ## Contributing
 
 Read the [development guide](docs/development.md) and the [compatibility notes](docs/compatibility.md) before making changes to the plugin or script integrations.
+
+Other REDscript mods can import the [TransmogEX player and diagnostics APIs](scripts/redscript/README.md) after declaring a TransmogEX dependency.
 
 ## Credits
 

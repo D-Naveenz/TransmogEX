@@ -5,13 +5,14 @@
 | Path | Purpose |
 | --- | --- |
 | `native/` | The RED4ext DLL and its loader entry points. Put future game-independent C++ logic behind interfaces that can be exercised without loading the game. |
-| `scripts/redscript/` | Adapters for Equipment-EX and other redscript APIs when a feature requires them. |
+| `scripts/redscript/` | Public player and diagnostics modules, plus feature code under `Features/`. Sources mirror the REDscript namespaces. |
 | `scripts/cet/` | CET Lua sources when a feature needs CET input, events, or scripting. |
+| `tests/redscript/` | Standalone consumer for checking the public REDscript imports. |
 | `vendor/RED4ext.SDK/` | The pinned fork used by the native target. |
 | `cmake/` | Build verification. `VerifyPlugin.cmake` inspects the compiled DLL without loading it. |
 | `out/stage/` | Repository-local Release package laid out relative to the game root. |
 
-The DLL uses RED4ext's x64 ABI. `Supports` identifies the loader API, `Query` fills in the plugin and runtime metadata, and `Main` logs startup on `Load`. This foundation has a single runtime artifact, `TransmogEX.dll`. RED4ext provides its logger through the SDK pointer passed to the plugin. Script bridges and any lifecycle hooks belong to the features that need them. [RED4ext plugin API](https://docs.red4ext.com/mod-developers/creating-a-plugin)
+The DLL uses RED4ext's x64 ABI. `Supports` identifies the loader API, `Query` fills in the plugin and runtime metadata, and `Main` logs startup and registers the diagnostics bridge for RTTI post-registration. RED4ext supplies the logger. The REDscript features consume the same [public APIs](../scripts/redscript/README.md) available to dependent mods and own their gameplay lifecycle. [RED4ext plugin API](https://docs.red4ext.com/mod-developers/creating-a-plugin)
 
 ## Configure, build, and stage
 
@@ -31,11 +32,27 @@ cmake --install out/build/windows-x64 --config Release
 
 The submodule pin records the SDK revision so fresh checkouts use the same headers. The plugin and static SDK library both compile with MSVC's production `/std:c++23` mode. The DLL uses `/MTd` in Debug and `/MT` in Release. When the first additional C++ package is needed, add a vcpkg manifest with a pinned baseline and build with the `x64-windows-static` triplet. Keep native third-party code in the DLL. [vcpkg CMake and manifest integration](https://learn.microsoft.com/en-us/vcpkg/users/buildsystems/cmake-integration)
 
-Both CTest presets verify the DLL is x64 and exports `Supports`, `Query`, and `Main`. The import check allows `KERNEL32.dll`, the Windows dependency used by this bootstrap. Review any future operating-system imports before widening that list. Add ordinary unit tests for game-independent behavior as it is introduced.
+Both CTest presets verify the DLL is x64 and exports `Supports`, `Query`, and `Main`. The import check allows `KERNEL32.dll` and the pinned SDK's `USER32.dll!MessageBoxW` used to report relocation errors. Review any future operating-system imports before widening that list.
 
 Debug compilation uses `/Z7` to embed debug information in object files. This avoids the compiler's shared PDB writer, which produced C1902 on the local SDK rebuild. The linker still generates a Debug PDB for the plugin.
 
-The Release install command stages the plugin at `out/stage/red4ext/plugins/TransmogEX/TransmogEX.dll` and places the project's GPLv3 text and SDK notices in the adjacent `licenses/` directory. Build, CTest, and staging run entirely in the repository.
+The Release install command stages the plugin at `out/stage/red4ext/plugins/TransmogEX/TransmogEX.dll` with its license notices and stages the REDscript modules at `out/stage/r6/scripts/TransmogEX/`. Build, CTest, and staging run entirely in the repository.
+
+## Compile scripts offline
+
+Use the [redscript 0.5.32 standalone CLI](https://github.com/jac3km4/redscript/releases/tag/v0.5.32). Copy the vanilla bundle and the installed Codeware scripts into ignored repository output. Run from the repository root.
+
+```powershell
+$game = 'C:\Program Files (x86)\Steam\steamapps\common\Cyberpunk 2077'
+$check = 'out/redscript-check'
+New-Item -ItemType Directory -Force -Path "$check/Codeware" | Out-Null
+Copy-Item -LiteralPath "$game/r6/cache/final.redscripts" -Destination "$check/final.redscripts"
+Copy-Item -Path "$game/red4ext/plugins/Codeware/Scripts/*.reds" -Destination "$check/Codeware/"
+redscript-cli compile -b "$check/final.redscripts" -o "$check/feature.redscripts" -s "$check/Codeware" -s scripts/redscript
+redscript-cli compile -b "$check/final.redscripts" -o "$check/consumer.redscripts" -s "$check/Codeware" -s scripts/redscript -s tests/redscript
+```
+
+The first check validates the shipping sources and the second compiles a separate consumer against the published interfaces. The resulting bundles are build checks. Game startup runs the installed compiler with the deployed source files.
 
 ## Refresh the graph
 
@@ -52,6 +69,7 @@ The repeatable offline graph indexes first-party code supported by Graphify's pa
 ## Manual runtime smoke test
 
 1. Build, run CTest, and stage the Release artifact. Keep it in the repository until a runtime test is agreed.
-2. With the game closed, install or update the staged files under the game's `red4ext/plugins/TransmogEX/`. Limit replacements and removals to files confirmed to belong to a TransmogEX deployment.
-3. The user launches Cyberpunk 2077 to the main menu and exits. The assistant can then inspect fresh logs under the game's `red4ext/logs/`.
-4. Look for `TransmogEX initialized` in the plugin log and successful loading of TransmogEX in the RED4ext loader log. Confirm both logs are from the same launch. If a line is missing, record the actual loader or runtime message and the tested versions in [compatibility notes](compatibility.md). [RED4ext logging](https://docs.red4ext.com/mod-developers/logging)
+2. With the game closed, install the staged `red4ext/plugins/TransmogEX/` and `r6/scripts/TransmogEX/` directories for the agreed test. The tester disables the reference underwear remover in their mod manager.
+3. The user launches and exits the game. Check `red4ext/logs/` and `r6/logs/redscript_rCURRENT.log` from the same launch for `TransmogEX initialized`, compiler success, and the `[Underwear]` permission and suppression logs. [RED4ext logging](https://docs.red4ext.com/mod-developers/logging)
+4. Test both V body variants on new and existing saves. Toggle **Off → On → Off** across returns to the main menu in one launch. Compare character creation and gameplay with the game baseline while the censor is on. With it off, check first person, Immersive Third Person, mirrors, inventory and store previews, Photo Mode, and character creation.
+5. Reproduce the Immersive Way shower after the clone respawns. Change outfits and reload, confirm custom garments and unrelated characters retain their appearance, and repeat representative outfits with and without Equipment-EX. Record the runtime results and the clone's observed path in [compatibility notes](compatibility.md) before marking the feature release-ready.

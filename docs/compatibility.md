@@ -48,4 +48,17 @@ Treat the installed bundle as the local source of truth and check signatures aga
 
 ## Codeware integration
 
-The installed `red4ext/plugins/Codeware/Codeware.dll` exposes `Main`, `Query`, and `Supports` in its PE export table. Codeware documents a scripting interface for redscript and CET. Use that interface when a feature needs it. The presence of C++ headers alone does not establish a callable DLL interface. The foundation has no Codeware runtime dependency. [Codeware on Nexus Mods](https://www.nexusmods.com/cyberpunk2077/mods/7780) · [Codeware upstream](https://github.com/psiberx/cp2077-codeware) · [Codeware API wiki](https://github.com/psiberx/cp2077-codeware/wiki)
+The installed `red4ext/plugins/Codeware/Codeware.dll` exposes `Main`, `Query`, and `Supports` in its PE export table. TransmogEX uses Codeware 1.21.6 through its REDscript declarations for session events, preview puppet resolution, and bounded stack capture. [Codeware on Nexus Mods](https://www.nexusmods.com/cyberpunk2077/mods/7780) · [Codeware API wiki](https://github.com/psiberx/cp2077-codeware/wiki)
+
+## Default underwear removal
+
+Inspected on 2026-12-14 using a repository-local decompilation of the installed 2.50 vanilla bundle. The installed `r6/config/settings/options.json` declares `CensorNudity` as a pre-game setting. The module samples the effective permission from `IsNudityAllowed()` at the Codeware session start and separately on main-menu character creator initialization. The callback order and permission value still need in-game verification.
+
+Offline verification passed with the 0.5.32 standalone CLI against vanilla plus Codeware, including the public API consumer. The installed 0.5.32 compiler DLL also compiled TransmogEX with a repository-local copy of all 1,565 source files in the last successful game compile.
+
+| Path | Evidence and status |
+| --- | --- |
+| Gameplay and save restore | Both equipment failsafes give the known default item and queue `OnUnderwearEquipFailsafe`. Vanilla restore and equipment requests can attach or project the same records via `AddItemToSlot` and `EquipVisuals`. TransmogEX wraps these paths and clears exact default attachments on restore and session readiness. Static and offline compile checks cover the hook signatures. |
+| Menus and Photo Mode | The 2.50 wardrobe preview uses `SyncUnderwearToEquipmentSystem` and `RestorePuppetEquipment`. Photo Mode copies V's visible items through `PutOnFakeItem`. Character creation and ordinary inventory have their own puppet preview callbacks. The module uses these entry points. Visual behavior across all views remains pending. |
+| Immersive Way 1.7 | Its installed CET `init.lua` spawns `Character.TPP_Player_Cutscene_Female` through the dynamic entity system. The shared equipment guard recognizes the exact record. Whether the clone reaches this guard or uses a baked appearance is pending. [Immersive Way](https://www.nexusmods.com/cyberpunk2077/mods/30352) |
+| Camera and outfit compatibility | Immersive Third Person 2.0.1 and Equipment-EX 1.3.1 are installed. Outfit changes, mirrors, and camera behavior remain unverified in game. The installed Player Underwear Removal Extended CET 2.3.4 is a reference and should be disabled for the runtime comparison. [Immersive Third Person](https://www.nexusmods.com/cyberpunk2077/mods/32203) · [CET underwear remover](https://www.nexusmods.com/cyberpunk2077/mods/4605) |

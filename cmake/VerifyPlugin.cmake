@@ -26,10 +26,22 @@ if(NOT imported_dlls)
   message(FATAL_ERROR "DUMPBIN did not list any imported DLLs: ${PLUGIN}")
 endif()
 
-# The bootstrap only needs Windows Kernel32. Review new system imports before allowing them.
+# The SDK's RTTI relocation error handler uses MessageBoxW.
 foreach(import IN LISTS imported_dlls)
   string(STRIP "${import}" import)
-  if(NOT import STREQUAL "kernel32.dll")
+  if(import STREQUAL "user32.dll")
+    execute_process(
+      COMMAND "${DUMPBIN}" /nologo /imports:USER32.dll "${PLUGIN}"
+      OUTPUT_VARIABLE user32_inspection
+      COMMAND_ERROR_IS_FATAL ANY
+    )
+    string(REPLACE "\r\n" "\n" user32_inspection "${user32_inspection}")
+    string(REPLACE "\n" ";" user32_imports "${user32_inspection}")
+    list(FILTER user32_imports INCLUDE REGEX "^[ \t]+[0-9A-Fa-f]+[ \t]+[A-Za-z_][A-Za-z0-9_]*[ \t]*$")
+    if(NOT user32_imports MATCHES "^[ \t]+[0-9A-Fa-f]+[ \t]+MessageBoxW[ \t]*$")
+      message(FATAL_ERROR "Unexpected USER32 import(s) ${user32_imports}: ${PLUGIN}")
+    endif()
+  elseif(NOT import STREQUAL "kernel32.dll")
     message(FATAL_ERROR "Unexpected DLL import ${import}: ${PLUGIN}")
   endif()
 endforeach()

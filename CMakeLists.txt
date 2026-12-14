@@ -30,3 +30,6 @@ add_subdirectory("${sdk_dir}" EXCLUDE_FROM_ALL)
 
 include(CTest)
 add_subdirectory(native)
+
+install(DIRECTORY scripts/redscript/
+  DESTINATION r6/scripts/TransmogEX CONFIGURATIONS Release FILES_MATCHING PATTERN "*.reds")
