@@ -71,6 +71,15 @@ public class WardrobeSystem extends ScriptableSystem {
 
   public func IsValidSlot(slot: TweakDBID) -> Bool = TDBID.IsValid(slot);
 
+  public func IsSameWardrobeController(left: ref<inkLogicController>, right: ref<inkLogicController>) -> Bool {
+    return IsDefined(left) && IsDefined(right) && Equals(left, right);
+  }
+
+  public func UnsubscribeShowerChoice(board: ref<IBlackboard>, listener: ref<CallbackHandle>) {
+    let handle = listener;
+    board.UnregisterListenerVariant(GetAllBlackboardDefs().UIInteractions.LastAttemptedChoice, handle);
+  }
+
   private func Find(id: CName) -> ref<PresetReservation> {
     for entry in this.reservations {
       if Equals(entry.id, id) {

@@ -1,6 +1,15 @@
 package.path = "scripts/cet/?.lua;" .. package.path
 IsDefined = function(value) return value ~= nil end
-CName = { new = function(value) return value end }
+local probe = "TXEX.__WRITE_PROBE"
+local pool = {}
+local nameIdentity = { __eq = function(a, b) return a.identity == b.identity end }
+CName = {
+    new = function(value)
+        if value == probe then return setmetatable({ identity = value }, nameIdentity) end
+        return value
+    end,
+    add = function(value) pool[value] = true end
+}
 Enum = { new = function(_, value) return value end }
 
 local classes = {
@@ -47,12 +56,18 @@ local outfitClass = "EquipmentEx.OutfitSystem"
 local stateClass = "EquipmentEx.OutfitState"
 NewObject = function(class)
     assert(class == stateClass)
-    local state = {}
-    function state:SaveOutfit(...)
-        local args = { ... }
-        local arity = #args
-        args[#args + 1] = function() return true end
-        return hook(stateClass, "SaveOutfit", arity)(self, table.unpack(args))
+    local saved = {}
+    local state = { GetOutfit = function(_, id) return saved[type(id) == "table" and id.identity or id] end }
+    for _, arity in ipairs({ 3, 4 }) do
+        state["SaveOutfit;" .. arity] = function(self, id, ...)
+            local args = { ... }
+            if type(id) == "table" then id = CName.new(id.identity) end
+            args[#args + 1] = function(name)
+                saved[type(name) == "table" and name.identity or name] = {}
+                return true
+            end
+            return hook(stateClass, "SaveOutfit", arity)(self, id, table.unpack(args))
+        end
     end
     return state
 end
@@ -79,7 +94,10 @@ local bridge = {
 }
 local systems = { [outfitClass] = system, [bridgeClass] = bridge }
 Game = {
-    NameToString = function(value) return value end,
+    NameToString = function(value)
+        if type(value) == "table" then return pool[value.identity] and value.identity or "" end
+        return value
+    end,
     GetScriptableSystemsContainer = function()
         return { Get = function(_, class) return systems[class] end }
     end
@@ -90,6 +108,8 @@ assert(presets.installGuards())
 presets.enable()
 assert(presets.seed() == 1 and presets.seed() == 2)
 assert(reservations["TXEX.NUDE"].displayName == "Nude")
+assert(pool["TXEX.NUDE"] and not pool[probe])
+assert(Game.NameToString(CName.new(probe)) == "")
 
 local register = hook(bridgeClass, "Register", 5)
 local update = hook(bridgeClass, "UpdateOwned", 3)
@@ -120,4 +140,28 @@ local state = {
 }
 assert(hook(stateClass, "DeleteAllOutfits", 0)(state, never))
 assert(contents.NORMAL == nil and contents["EXAMPLE.UNIFORM"] and contents["TXEX.NUDE"])
+
+local wardrobeHooks = {}
+presets.override = function(_, method, _, handler) wardrobeHooks[method] = handler end
+ObserveAfter = function(_, method, handler) wardrobeHooks[method] = handler end
+ObserveBefore = ObserveAfter
+require("wardrobe").install()
+local manager = {}
+local entry = {}
+local calls = 0
+local function original(value)
+    assert(value == entry)
+    calls = calls + 1
+    return true
+end
+wardrobeHooks.Setup(manager, system, nil, nil)
+assert(wardrobeHooks.ShowButtonHints(manager, entry, original))
+assert(calls == 1)
+local hints = { RemoveButtonHint = function() calls = calls + 1 end }
+wardrobeHooks.Setup(manager, system, nil, hints)
+assert(wardrobeHooks.ShowButtonHints(manager, entry, original))
+assert(calls == 3)
+wardrobeHooks.OnUninitialize()
+assert(wardrobeHooks.ShowButtonHints(manager, entry, original))
+assert(calls == 4)
 print("TransmogEX preset tests passed")

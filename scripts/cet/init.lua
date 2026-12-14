@@ -127,13 +127,13 @@ registerForEvent("onDraw", function()
     if not overlayOpen then return end
     if ImGui.Begin("TransmogEX") then
         local mode = sessionReady and presets.nudeParts() ~= nil
-        ImGui.Text((mode and "◆ " or "◇ ") .. equipmentStatus)
+        ImGui.Text(equipmentStatus)
         ImGui.Separator()
         if not adaptersReady then ImGui.Text("Interaction hooks unavailable") end
         local shower, showerChanged = ImGui.Checkbox("Showering", settings.shower)
         settings.shower = shower
         ImGui.SameLine()
-        ImGui.Text(mode and "◆ Preset: Nude" or "◇ Manual")
+        ImGui.Text(mode and "Preset: Nude" or "Manual")
         local showerSlotsChanged = shower and not mode and drawSlots("shower", settings.showerSlots)
         ImGui.Separator()
         local toilet, toiletChanged = ImGui.Checkbox("Toilet", settings.toilet)

@@ -16,10 +16,16 @@ local guardsVerified
 local guardProbeID
 local authorizedID
 local editID
+local saveSignatures
 local unpackArguments = table.unpack or unpack
 
 function M.name(value)
     return value and Game.NameToString(value) or ""
+end
+
+function M.intern(value)
+    CName.add(value)
+    return CName.new(value)
 end
 
 function M.bridge()
@@ -40,18 +46,18 @@ function M.info(id)
 end
 
 local function reserved(id)
-    if guardProbeID and M.name(id) == guardProbeID then return true end
+    if guardProbeID and id == guardProbeID then return true end
     local info = M.info(id)
     return info and info.isReserved
 end
 
 local function writable(id)
-    return authorizedID == M.name(id) or not reserved(id)
+    return (authorizedID ~= nil and authorizedID == id) or not reserved(id)
 end
 
 local function write(id, callback)
     local previous = authorizedID
-    authorizedID = M.name(id)
+    authorizedID = id
     local ok, value = pcall(callback)
     authorizedID = previous
     if not ok then
@@ -63,17 +69,34 @@ end
 
 local function verifyGuards()
     if guardsVerified ~= nil then return guardsVerified end
-    guardProbeID = "TXEX.__WRITE_PROBE"
-    local ok, verified = pcall(function()
-        -- This state is detached from the save. Verify the hooks with disposable outfit data.
-        local state = NewObject(stateClass)
-        local id = CName.new(guardProbeID)
-        return state:SaveOutfit(id, false, 0.0) == false
-            and state:SaveOutfit(id, {}, false, 0.0) == false
-    end)
+    guardProbeID = CName.new("TXEX.__WRITE_PROBE")
+    local ordinaryID = M.intern("TXEX.__ORDINARY_PROBE")
+    local verified = true
+    for _, signature in ipairs(saveSignatures) do
+        -- Each check uses fresh state detached from the loaded save.
+        for _, id in ipairs({ guardProbeID, ordinaryID }) do
+            local expected = id == ordinaryID
+            local ok, result, exists = pcall(function()
+                local state = NewObject(stateClass)
+                local save = state[signature.fullName]
+                local saved
+                if signature.arity == 3 then
+                    saved = save(state, id, false, 0.0)
+                else
+                    saved = save(state, id, {}, false, 0.0)
+                end
+                return saved, IsDefined(state:GetOutfit(id))
+            end)
+            if not ok or result ~= expected or exists ~= expected then
+                print(("[TransmogEX] Guard probe %s (%s): expected return and presence %s; got %s / %s")
+                    :format(signature.fullName, expected and "ordinary" or "reserved",
+                        tostring(expected), tostring(result), tostring(exists)))
+                verified = false
+            end
+        end
+    end
     guardProbeID = nil
-    guardsVerified = ok and verified
-    if not guardsVerified then print("[TransmogEX] Outfit guard probe failed: " .. tostring(verified)) end
+    guardsVerified = verified
     return guardsVerified
 end
 
@@ -117,7 +140,7 @@ local function register(bridge, owner, key, title, credential, parts, internal)
     end
     owner, key = owner:upper(), key:upper()
     if owner == "TXEX" and not internal then return result.Denied end
-    local id = CName.new(owner .. "." .. key)
+    local id = M.intern(owner .. "." .. key)
     if system:HasOutfit(id) then
         if not reserved(id) then return result.Conflict end
         return bridge:MatchesOwner(id, credential) and result.AlreadyRegistered or result.Denied
@@ -150,11 +173,11 @@ function M.nudeParts()
 end
 
 function M.setEdit(id)
-    editID = id and M.name(id) or nil
+    editID = id
 end
 
 function M.saveEdit(system, id)
-    if system:IsBlocked() or editID ~= M.name(id) or not system:HasOutfit(id) then return false end
+    if system:IsBlocked() or editID ~= id or not system:HasOutfit(id) then return false end
     return write(id, function() return system:SaveOutfit(id, true) end)
 end
 
@@ -164,20 +187,24 @@ function M.override(class, name, count, callback, expected)
     if not IsDefined(reflected) then error("Missing class " .. class) end
     local matches = {}
     for _, method in ipairs(reflected:GetFunctions()) do
-        if M.name(method:GetName()) == name and (not count or #method:GetParameters() == count) then
-            matches[#matches + 1] = M.name(method:GetFullName())
+        if M.name(method:GetName()) == name then
+            local arity = #method:GetParameters()
+            if not count or arity == count then
+                matches[#matches + 1] = { fullName = M.name(method:GetFullName()), arity = arity }
+            end
         end
     end
     if #matches ~= (expected or 1) then error("Unexpected signature count for " .. class .. "." .. name) end
-    for _, fullName in ipairs(matches) do
-        if Override(class, fullName, callback) == false then error("CET refused " .. class .. "." .. fullName) end
+    for _, match in ipairs(matches) do
+        if Override(class, match.fullName, callback) == false then error("CET refused " .. class .. "." .. match.fullName) end
     end
+    return matches
 end
 
 function M.installGuards()
     if not IsDefined(Reflection.GetClass(CName.new(outfitClass))) then return false end
 
-    M.override(stateClass, "SaveOutfit", nil, function(self, name, ...)
+    saveSignatures = M.override(stateClass, "SaveOutfit", nil, function(self, name, ...)
         local arguments = { ... }
         local wrapped = table.remove(arguments)
         if writable(name) then return wrapped(name, unpackArguments(arguments)) end
@@ -224,9 +251,9 @@ function M.installGuards()
     local function updateOwned(bridge, id, credential, requested)
         local system = M.system()
         if not IsDefined(system) or not bridge:IsReady() or not verifyGuards() then return result.Unavailable end
-        if not reserved(id) or M.name(id):sub(1, 5) == "TXEX."
+        if not reserved(id) or id == CName.new("TXEX.NUDE")
             or not bridge:MatchesOwner(id, credential) then return result.Denied end
-        if editID == M.name(id) then return result.Busy end
+        if editID == id then return result.Busy end
         if not system:HasOutfit(id) then return result.Conflict end
         local parts = materialize(bridge, system, requested)
         if not parts then return result.InvalidInput end

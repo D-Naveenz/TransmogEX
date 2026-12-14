@@ -164,12 +164,15 @@ local function updatePlayer(player, bridge, workspots)
 end
 
 function M.reset()
-    local board, key, listener = choiceBoard, choiceKey, choiceHandle
+    local board, listener = choiceBoard, choiceHandle
     choiceBoard, choiceKey, choiceHandle, choiceProxy = nil, nil, nil, nil
     playerSession, immersiveSession, pendingImmersive, refreshPlayer = nil, nil, nil, nil
     choiceExpiry = 0
     if IsDefined(board) and listener then
-        local ok, failure = pcall(function() board:UnregisterListenerVariant(key, listener) end)
+        local bridge = presets.bridge()
+        local ok, failure = pcall(function()
+            if IsDefined(bridge) then bridge:UnsubscribeShowerChoice(board, listener) end
+        end)
         if not ok then print("[TransmogEX] Shower listener cleanup failed: " .. tostring(failure)) end
     end
     clothing.finish()

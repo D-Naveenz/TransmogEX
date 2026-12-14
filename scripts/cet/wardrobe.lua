@@ -4,16 +4,23 @@ local managerClass = "EquipmentEx.OutfitManagerController"
 local screenClass = "EquipmentEx.WardrobeScreenController"
 local popupClass = "EquipmentEx.OutfitSavePopup"
 local saveID, cancelID = "TXEX.UI_SAVE", "TXEX.UI_CANCEL"
-local selected, draft, pendingRestore
+local selected, draft, pendingRestore, view
 local editAction = "delete_wardrobe_set"
 
 local function action(name)
     return CName.new(name)
 end
 
+local function isCurrent(manager)
+    if not view then return false end
+    if view.manager == manager then return true end
+    local bridge = presets.bridge()
+    return IsDefined(bridge) and bridge:IsSameWardrobeController(view.manager, manager)
+end
+
 local function titleRow(id, title, position)
     local entry = NewObject("EquipmentEx.OutfitListEntryData")
-    entry.Name = action(id)
+    entry.Name = presets.intern(id)
     entry.Title = title
     entry.Color = action("MainColors.ActiveBlue")
     entry.Postition = position
@@ -61,8 +68,10 @@ local function cancel(refresh)
 end
 
 local function enter(manager)
-    local system = manager.m_outfitSystem
-    if not selected or draft or pendingRestore or not manager.m_enabled or not system:HasOutfit(selected)
+    if not isCurrent(manager) then return false end
+    local system = view.system
+    if not IsDefined(system) or not selected or draft or pendingRestore
+        or manager.m_enabled == false or not system:HasOutfit(selected)
         or not manager:AccessOutfitSystem() then return false end
     local snapshot = capture(system)
     if not system:LoadOutfit(selected) then return false end
@@ -82,10 +91,11 @@ end
 
 local function close()
     if not cancel(false) then
-        pendingRestore = draft
+        pendingRestore = { system = draft.system, snapshot = draft.snapshot }
         clearDraft()
     end
     selected = nil
+    view = nil
 end
 
 function M.reset()
@@ -95,9 +105,13 @@ function M.reset()
 end
 
 function M.install()
-    presets.override(managerClass, "Setup", 3, function(self, system, screen, hints, wrapped)
+    ObserveAfter(managerClass, "Setup", function(self, system, screen, hints)
         close()
-        return wrapped(system, screen, hints)
+        view = {
+            manager = self,
+            system = IsDefined(system) and system or (self.m_outfitSystem or presets.liveSystem()),
+            hints = IsDefined(hints) and hints or self.m_buttonHints
+        }
     end)
 
     presets.override(managerClass, "AppendToList", 2, function(self, id, updateView, wrapped)
@@ -107,7 +121,7 @@ function M.install()
             local entries = self.m_outfitListDataSource:GetArray()
             local entry = entries[#entries]
             if IsDefined(entry) then
-                entry.Title = "◆ " .. info.displayName
+                entry.Title = info.displayName .. " [Reserved]"
                 entry.Color = action("MainColors.Yellow")
                 entry.IsRemovable = false
             end
@@ -124,7 +138,7 @@ function M.install()
         source:AppendItem(titleRow(saveID, "Save", 1))
         source:AppendItem(titleRow(cancelID, "Cancel", 2))
         for _, entry in ipairs(entries) do
-            if self.m_outfitSystem:HasOutfit(entry.Name) then
+            if draft.system:HasOutfit(entry.Name) then
                 entry.IsRemovable = false
                 source:AppendItem(entry)
             end
@@ -133,33 +147,36 @@ function M.install()
     end)
 
     presets.override(managerClass, "ShowButtonHints", 1, function(self, entry, wrapped)
-        wrapped(entry)
-        local hints = self.m_buttonHints
+        local result = wrapped(entry)
+        if not isCurrent(self) or not IsDefined(view.hints) then return result end
+        local hints = view.hints
         hints:RemoveButtonHint(action(editAction))
-        if selected and not draft and self.m_outfitSystem:HasOutfit(selected) then
+        if selected and not draft and IsDefined(view.system) and view.system:HasOutfit(selected) then
             hints:AddButtonHint(action(editAction), "Edit")
         end
+        return result
     end)
 
     presets.override(managerClass, "OnOutfitListEntryClick", 1, function(self, evt, wrapped)
-        if not self.m_enabled then return wrapped(evt) end
+        if not isCurrent(self) or not IsDefined(view.system) or self.m_enabled == false then return wrapped(evt) end
+        local system = view.system
         local id = evt.entry.Name
         local click = evt.action:IsAction(action("click"))
         if draft then
-            if click and presets.name(id) == saveID
-                and presets.saveEdit(self.m_outfitSystem, draft.id) then
-                self.m_outfitSystem:SetLastUsedOutfit(draft.id)
+            if click and id == action(saveID)
+                and presets.saveEdit(system, draft.id) then
+                system:SetLastUsedOutfit(draft.id)
                 clearDraft()
                 self:PopulateList()
                 self:ShowButtonHints(nil)
-            elseif click and presets.name(id) == cancelID then
+            elseif click and id == action(cancelID) then
                 cancel(true)
                 self:ShowButtonHints(nil)
             end
             return
         end
         if click then
-            if self.m_outfitSystem:HasOutfit(id) and not self.m_outfitSystem:IsBlocked() then
+            if system:HasOutfit(id) and not system:IsBlocked() then
                 selected = id
             elseif tonumber(EnumInt(evt.entry.Action)) == 1 then
                 selected = nil
@@ -171,7 +188,7 @@ function M.install()
     end)
 
     presets.override(screenClass, "OnGlobalRelease", 1, function(self, event, wrapped)
-        local manager = self.m_outfitManager
+        local manager = view and view.manager
         if event:IsAction(action(editAction)) and IsDefined(manager)
             and self.m_isCursorOverManager and not IsDefined(manager.m_popupToken) and enter(manager) then
             event:Consume()
@@ -187,9 +204,9 @@ function M.install()
     end)
     presets.override(screenClass, "ShowItemButtonHints", 1, function(self, item, wrapped)
         wrapped(item)
-        if draft then
-            self.m_buttonHints:RemoveButtonHint(action("drop_item"))
-            self.m_buttonHints:RemoveButtonHint(action("upgrade_perk"))
+        if draft and view and IsDefined(view.hints) then
+            view.hints:RemoveButtonHint(action("drop_item"))
+            view.hints:RemoveButtonHint(action("upgrade_perk"))
         end
     end)
     ObserveBefore(screenClass, "OnUninitialize", close)
@@ -199,7 +216,7 @@ function M.install()
         self.m_warning:SetText("This outfit already exists. Select it and use Edit.")
     end)
     presets.override(popupClass, "OnConfirm", 0, function(self, wrapped)
-        local id = action(self.m_input:GetText())
+        local id = presets.intern(self.m_input:GetText())
         if self.m_outfitSystem:HasOutfit(id) then
             self:UpdateOverwriteWarning()
             return

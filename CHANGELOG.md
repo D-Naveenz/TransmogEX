@@ -4,6 +4,11 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ## Unreleased
 
+### Fixed
+
+- Use stable Equipment-EX outfit IDs when checking write protection, capture wardrobe controls after setup, and show readable reservation and shower status labels.
+- Release the CET shower choice listener through redscript when leaving a session.
+
 ### Added
 
 - Windows x64 RED4ext plugin foundation for Cyberpunk 2077 2.50 (`3.0.88.46235`) and RED4ext 1.31.1. The plugin reports successful initialization through the RED4ext logger.
