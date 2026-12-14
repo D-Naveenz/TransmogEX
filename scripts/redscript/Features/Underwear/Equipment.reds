@@ -1,5 +1,6 @@
 module TransmogEX.Features.Underwear
 
+// Vanilla gives each missing default item before queuing a delayed equip event. Block that pair at the source.
 @wrapMethod(EquipmentSystemPlayerData)
 private final func UnderwearEquipFailsafe() {
   if !BlockGameplay(this.m_owner, n"UnderwearEquipFailsafe") {
@@ -14,6 +15,7 @@ private final func UnderwearTopEquipFailsafe() {
   };
 }
 
+// Catch a queued event that reaches the final EquipItem call independently of the failsafe entry points.
 @wrapMethod(EquipmentSystemPlayerData)
 public final func OnUnderwearEquipFailsafe(bottom: Bool) {
   if !BlockGameplay(this.m_owner, n"OnUnderwearEquipFailsafe") {
@@ -21,6 +23,8 @@ public final func OnUnderwearEquipFailsafe(bottom: Bool) {
   };
 }
 
+// Restore and equipment requests share this attachment path. Match both the default record and its slot
+// so a custom garment placed in a reserved slot still goes through the normal equipment code.
 @wrapMethod(EquipmentSystemPlayerData)
 private final func AddItemToSlot(transactions: ref<TransactionSystem>, slot: TweakDBID,
   item: ItemID, area: gamedataEquipmentArea) -> Bool {
@@ -31,6 +35,7 @@ private final func AddItemToSlot(transactions: ref<TransactionSystem>, slot: Twe
   return wrappedMethod(transactions, slot, item, area);
 }
 
+// EquipVisuals projects an item appearance independently of the original equipment entry.
 @wrapMethod(EquipmentSystemPlayerData)
 private final func EquipVisuals(item: ItemID) {
   if !TDBID.IsValid(DefaultSlot(item)) || !BlockGameplay(this.m_owner, n"EquipmentSystemPlayerData.EquipVisuals") {
@@ -38,6 +43,7 @@ private final func EquipVisuals(item: ItemID) {
   };
 }
 
+// An existing save can restore an attachment directly. Let restore finish before clearing matching visuals.
 @wrapMethod(EquipmentSystemPlayerData)
 public final func OnRestored() {
   wrappedMethod();

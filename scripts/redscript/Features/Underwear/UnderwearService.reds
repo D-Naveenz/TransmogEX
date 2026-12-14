@@ -1,5 +1,6 @@
 module TransmogEX.Features.Underwear
 
+import TransmogEX.Compatibility.IsEquipmentExAvailable
 import TransmogEX.Diagnostics.{Info, Trace}
 import TransmogEX.Player.{GetPlayerPuppet, NudityPermission, PlayerPuppetRole, ReadNudityPermission}
 
@@ -42,15 +43,22 @@ private class UnderwearService extends ScriptableService {
     if this.gameplayActive {
       this.FinishScope("gameplay");
     };
+    // Sample the game's effective setting before equipment restore can queue default items.
     this.gameplayActive = true;
     this.gameplayPermission = ReadNudityPermission(GetGameInstance());
     Info("Underwear", "Gameplay nudity permission " + ToString(this.gameplayPermission));
   }
 
   private cb func OnSessionReady(event: ref<GameSessionEvent>) {
-    if !event.IsPreGame() && this.AllowsGameplaySuppression() {
+    if event.IsPreGame() {
+      return;
+    };
+    let game = GetGameInstance();
+    // Scriptable systems are ready here. Equipment-EX availability is diagnostic only.
+    Info("Compatibility", "Equipment-EX outfit service available " + ToString(IsEquipmentExAvailable(game)));
+    if this.AllowsGameplaySuppression() {
       this.ClearDefaultAttachments(
-        GetPlayerPuppet(GetGameInstance(), PlayerPuppetRole.Controllable),
+        GetPlayerPuppet(game, PlayerPuppetRole.Controllable),
         n"Session/Ready", n"Controllable");
     };
   }
@@ -72,6 +80,7 @@ private class UnderwearService extends ScriptableService {
   }
 
   public func OpenCreator(controller: ref<inkCharacterCreationPuppetPreviewGameController>) -> Void {
+    // A main-menu creator has its own permission snapshot. In-game customization uses the session's snapshot.
     if this.gameplayActive || this.creator == controller {
       return;
     };
@@ -117,6 +126,7 @@ private class UnderwearService extends ScriptableService {
         || puppet == GetPlayerPuppet(puppet.GetGame(), PlayerPuppetRole.Controllable)) {
       return n"Controllable";
     };
+    // Immersive Way spawns this cutscene V record as a separate entity. Match the record if it uses an equipment hook.
     if puppet.GetRecordID() == t"Character.TPP_Player_Cutscene_Female" {
       return n"CutsceneV";
     };
@@ -145,6 +155,7 @@ private class UnderwearService extends ScriptableService {
 
   private func ClearDefaultAttachment(transactions: ref<TransactionSystem>, puppet: wref<gamePuppet>,
     slot: TweakDBID, hook: CName, role: CName) -> Void {
+    // Remove the visual attachment only. A different item in the same slot may be a custom garment.
     let item = transactions.GetItemInSlot(puppet, slot);
     if IsDefined(item) && DefaultSlot(item.GetItemID()) == slot
       && transactions.RemoveItemFromSlot(puppet, slot) {
@@ -153,6 +164,7 @@ private class UnderwearService extends ScriptableService {
   }
 
   public func RecordBlocked(hook: CName, role: CName) -> Void {
+    // Capture the first stack per hook and puppet role. Repeated attempts increment the same counter.
     let index = 0;
     while index < ArraySize(this.blocked) {
       if Equals(this.blocked[index].hook, hook) && Equals(this.blocked[index].role, role) {

@@ -1,4 +1,4 @@
-add_library(TransmogEX SHARED Plugin.cpp ScriptDiagnostics.cpp)
+add_library(TransmogEX SHARED Plugin.cpp ScriptCompatibility.cpp ScriptDiagnostics.cpp)
 set_target_properties(TransmogEX PROPERTIES CXX_SCAN_FOR_MODULES OFF)
 target_link_libraries(TransmogEX PRIVATE RED4ext::SDK)
 target_compile_definitions(TransmogEX PRIVATE

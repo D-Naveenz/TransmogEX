@@ -1,5 +1,6 @@
 module TransmogEX.Features.Underwear
 
+// The main-menu creator can open outside a gameplay session. Capture its permission before preview setup.
 @wrapMethod(inkCharacterCreationPuppetPreviewGameController)
 protected cb func OnInitialize() -> Bool {
   let service = UnderwearService.Get();
@@ -18,6 +19,7 @@ protected cb func OnUninitialize() -> Bool {
   return wrappedMethod();
 }
 
+// Operate on each controller's preview puppet after initialization. The player may have their own attachment.
 @wrapMethod(inkPuppetPreviewGameController)
 protected cb func OnPreviewInitialized() -> Bool {
   let result = wrappedMethod();
@@ -34,6 +36,7 @@ protected cb func OnPreviewInitialized() -> Bool {
   return result;
 }
 
+// Garment and wardrobe controllers can dress the preview after the base callback returns.
 @wrapMethod(GarmentItemPreviewGameController)
 protected cb func OnPreviewInitialized() -> Bool {
   let result = wrappedMethod();
@@ -48,6 +51,7 @@ protected cb func OnPreviewInitialized() -> Bool {
   return result;
 }
 
+// Returning from an outfit preview copies V's equipment back onto the same preview puppet.
 @wrapMethod(WardrobeSetPreviewGameController)
 public final func RestorePuppetEquipment() {
   wrappedMethod();
@@ -66,6 +70,7 @@ public final func SyncUnderwearToEquipmentSystem() {
   wrappedMethod();
 }
 
+// Photo Mode constructs its own puppet and copies visible items from V. Filter the copy sourced from main V.
 @wrapMethod(PhotoModePlayerEntityComponent)
 private final func PutOnFakeItem(itemToAdd: ItemID, puppet: wref<PlayerPuppet>, isLeftHandWeapon: Bool) {
   if TDBID.IsValid(DefaultSlot(itemToAdd)) {
@@ -78,6 +83,7 @@ private final func PutOnFakeItem(itemToAdd: ItemID, puppet: wref<PlayerPuppet>, 
   wrappedMethod(itemToAdd, puppet, isLeftHandWeapon);
 }
 
+// SetupInventory establishes fakePuppet. Clear an exact default attachment already present on that preview.
 @wrapMethod(PhotoModePlayerEntityComponent)
 private final func SetupInventory(isCurrentPlayerObjectCustomizable: Bool) {
   wrappedMethod(isCurrentPlayerObjectCustomizable);

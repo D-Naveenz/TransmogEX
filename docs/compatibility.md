@@ -2,14 +2,14 @@
 
 ## Observed local setup
 
-Inspected on 2026-12-14. All game paths below are relative to `C:\Program Files (x86)\Steam\steamapps\common\Cyberpunk 2077`. The existing logs establish the local baseline. The TransmogEX manual runtime smoke test is **pending**.
+Inspected on 2026-12-14. All game paths below are relative to `C:\Program Files (x86)\Steam\steamapps\common\Cyberpunk 2077`. The existing logs establish the local baseline and the [first TransmogEX smoke-test result](#default-underwear-removal).
 
 | Component | Observed version | Local evidence |
 | --- | --- | --- |
 | Cyberpunk 2077 | 2.50, executable version `3.0.88.46235` | `bin/x64/Cyberpunk2077.exe` fixed numeric version fields and the RED4ext loader log. |
 | RED4ext | 1.31.1 | `red4ext/logs/red4ext-2026-12-14-01-54-25.log`. |
 | redscript | 0.5.32 | Vortex's `vortex.deployment.json`. `r6/logs/redscript_rCURRENT.log` recorded successful compilation to `r6/cache/final.redscripts.modded` in the inspected run. |
-| Equipment-EX | 1.3.1 | Vortex's `vortex.deployment.json` and the installed bundle at `r6/scripts/EquipmentEx/`. |
+| Equipment-EX | 1.3.3 | `EquipmentEx.Version()` in the installed `r6/scripts/EquipmentEx/EquipmentEx.Global.reds`. |
 | Codeware | 1.21.6 | `red4ext/plugins/Codeware/Codeware.log`. Scripting declarations ship as `.reds` sources under `red4ext/plugins/Codeware/Scripts/`. |
 | ArchiveXL and TweakXL | 1.28.13 and 1.12.2 | The same RED4ext loader log records both successful loads. |
 | Cyber Engine Tweaks | 1.38.1 | `bin/x64/plugins/cyber_engine_tweaks/cyber_engine_tweaks.log` recorded it against executable version `3.0.88.46235`. |
@@ -20,7 +20,7 @@ The pinned SDK commit `73092eaace95f65a5859eaadef1da5bc4682f23e` defines `RED4EX
 
 The pinned SDK sets C++20 as its minimum. MSVC 14.52 provides a production `/std:c++23` mode, which is the project baseline. The local compiler reports `_MSVC_LANG` as `202302L` in that mode and `202400L` under `/std:c++latest`. The latter tracks draft features, including partial C++26 support. CMake 4.2 and 4.3 map their C++23 setting for MSVC to `/std:c++latest` by default, so the project selects `/std:c++23` when that mapping is detected. [Pinned SDK build requirements](https://github.com/D-Naveenz/RED4ext.SDK/blob/73092eaace95f65a5859eaadef1da5bc4682f23e/CMakeLists.txt#L14-L18) · [MSVC 14.52 C++23 support](https://devblogs.microsoft.com/cppblog/msvc-build-tools-version-14-52-now-generally-available/) · [MSVC language modes](https://learn.microsoft.com/en-us/cpp/build/reference/std-specify-language-standard-version) · [CMake 4.3 MSVC mode selection](https://github.com/Kitware/CMake/blob/v4.3.1/Modules/Compiler/MSVC-CXX.cmake#L40-L44)
 
-With compiler 19.52.37029, Debug and Release both built the pinned static SDK and plugin in C++23 mode and passed CTest. A local loader mock also verified the API and runtime metadata and received the startup message through the SDK logger callback. In-game verification is pending.
+With compiler 19.52.37029, Debug and Release both built the pinned static SDK and plugin in C++23 mode and passed CTest. The original bootstrap also passed a local loader mock. The December 14 game run verified the DLL load, the REDscript compile, and the native diagnostics bridge.
 
 ## Loader and script lifecycle
 
@@ -46,19 +46,25 @@ The installed `r6/scripts/EquipmentEx/EquipmentEx.reds` declares `module Equipme
 
 Treat the installed bundle as the local source of truth and check signatures against the version a feature will support. Outfit persistence, player-session timing, and coexistence with other inventory wrappers still need feature-specific runtime verification. [Upstream OutfitSystem](https://github.com/psiberx/cp2077-equipment-ex/blob/master/scripts/OutfitSystem.reds)
 
+`TransmogEX.Compatibility.IsEquipmentExAvailable(game)` resolves the `EquipmentEx.OutfitSystem` class through RED4ext RTTI, then checks the supplied game's scriptable systems container for a live instance using the same registered name as Equipment-EX 1.3.3. The query is uncached and needs no Equipment-EX import. Its result is informational for underwear removal. Runtime verification with Equipment-EX enabled and disabled is pending.
+
 ## Codeware integration
 
 The installed `red4ext/plugins/Codeware/Codeware.dll` exposes `Main`, `Query`, and `Supports` in its PE export table. TransmogEX uses Codeware 1.21.6 through its REDscript declarations for session events, preview puppet resolution, and bounded stack capture. [Codeware on Nexus Mods](https://www.nexusmods.com/cyberpunk2077/mods/7780) · [Codeware API wiki](https://github.com/psiberx/cp2077-codeware/wiki)
 
 ## Default underwear removal
 
-Inspected on 2026-12-14 using a repository-local decompilation of the installed 2.50 vanilla bundle. The installed `r6/config/settings/options.json` declares `CensorNudity` as a pre-game setting. The module samples the effective permission from `IsNudityAllowed()` at the Codeware session start and separately on main-menu character creator initialization. The callback order and permission value still need in-game verification.
+Inspected on 2026-12-14 using a repository-local decompilation of the installed 2.50 vanilla bundle. The installed `r6/config/settings/options.json` declares `CensorNudity` as a pre-game setting. The module samples the effective permission from `IsNudityAllowed()` at the Codeware session start and separately on main-menu character creator initialization.
 
 Offline verification passed with the 0.5.32 standalone CLI against vanilla plus Codeware, including the public API consumer. The installed 0.5.32 compiler DLL also compiled TransmogEX with a repository-local copy of all 1,565 source files in the last successful game compile.
+
+In the user-launched December 14 test, `red4ext/logs/red4ext-2026-12-14-19-11-33.log` confirms plugin load and compiler success. `red4ext/logs/transmogex-2026-12-14-19-11-40.log` records `Allowed` at gameplay start and four controllable-V bottom failsafe blocks. Its first trace runs through Equipment-EX's outfit restore. The user confirmed the Immersive Way shower and supplied screenshots of the shower, Photo Mode, and a custom outfit in the wardrobe.
 
 | Path | Evidence and status |
 | --- | --- |
 | Gameplay and save restore | Both equipment failsafes give the known default item and queue `OnUnderwearEquipFailsafe`. Vanilla restore and equipment requests can attach or project the same records via `AddItemToSlot` and `EquipVisuals`. TransmogEX wraps these paths and clears exact default attachments on restore and session readiness. Static and offline compile checks cover the hook signatures. |
-| Menus and Photo Mode | The 2.50 wardrobe preview uses `SyncUnderwearToEquipmentSystem` and `RestorePuppetEquipment`. Photo Mode copies V's visible items through `PutOnFakeItem`. Character creation and ordinary inventory have their own puppet preview callbacks. The module uses these entry points. Visual behavior across all views remains pending. |
-| Immersive Way 1.7 | Its installed CET `init.lua` spawns `Character.TPP_Player_Cutscene_Female` through the dynamic entity system. The shared equipment guard recognizes the exact record. Whether the clone reaches this guard or uses a baked appearance is pending. [Immersive Way](https://www.nexusmods.com/cyberpunk2077/mods/30352) |
-| Camera and outfit compatibility | Immersive Third Person 2.0.1 and Equipment-EX 1.3.1 are installed. Outfit changes, mirrors, and camera behavior remain unverified in game. The installed Player Underwear Removal Extended CET 2.3.4 is a reference and should be disabled for the runtime comparison. [Immersive Third Person](https://www.nexusmods.com/cyberpunk2077/mods/32203) · [CET underwear remover](https://www.nexusmods.com/cyberpunk2077/mods/4605) |
+| Menus and Photo Mode | The 2.50 wardrobe preview uses `SyncUnderwearToEquipmentSystem` and `RestorePuppetEquipment`. Photo Mode copies V's visible items through `PutOnFakeItem`. The first run visually passed Photo Mode and showed the custom wardrobe outfit. Character creation, store previews, and returning from the wardrobe preview are pending. |
+| Immersive Way 1.7 | Its installed CET `init.lua` spawns `Character.TPP_Player_Cutscene_Female` through the dynamic entity system. The shower passed visually. The runtime log contains only controllable-V blocks, so the clone's exact appearance path and behavior after respawn are pending. [Immersive Way](https://www.nexusmods.com/cyberpunk2077/mods/30352) |
+| Camera and outfit compatibility | Immersive Third Person 2.0.1 and Equipment-EX 1.3.3 are installed. Mirrors, camera variants, and the censor-on comparison are pending. Disable the reference Player Underwear Removal Extended CET 2.3.4 for smoke tests. [Immersive Third Person](https://www.nexusmods.com/cyberpunk2077/mods/32203) · [CET underwear remover](https://www.nexusmods.com/cyberpunk2077/mods/4605) |
+
+The older REDscript remover v2.2.2 provides regression cases for quest dress and undress, wardrobe changes, and paperdoll updates. The current feature keeps its exact-item guards. Reproduce a failure and trace its source before changing their scope. [REDscript reference remover](https://www.nexusmods.com/cyberpunk2077/mods/9264)

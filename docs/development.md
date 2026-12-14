@@ -12,7 +12,7 @@
 | `cmake/` | Build verification. `VerifyPlugin.cmake` inspects the compiled DLL without loading it. |
 | `out/stage/` | Repository-local Release package laid out relative to the game root. |
 
-The DLL uses RED4ext's x64 ABI. `Supports` identifies the loader API, `Query` fills in the plugin and runtime metadata, and `Main` logs startup and registers the diagnostics bridge for RTTI post-registration. RED4ext supplies the logger. The REDscript features consume the same [public APIs](../scripts/redscript/README.md) available to dependent mods and own their gameplay lifecycle. [RED4ext plugin API](https://docs.red4ext.com/mod-developers/creating-a-plugin)
+The DLL uses RED4ext's x64 ABI. `Supports` identifies the loader API, `Query` fills in the plugin and runtime metadata, and `Main` logs startup and schedules the diagnostics and compatibility bindings for RTTI post-registration. The bindings marshal arguments and return values for the REDscript VM. The REDscript features consume the same [public APIs](../scripts/redscript/README.md) available to dependent mods and own their gameplay lifecycle. [RED4ext plugin API](https://docs.red4ext.com/mod-developers/creating-a-plugin)
 
 ## Configure, build, and stage
 
@@ -72,4 +72,5 @@ The repeatable offline graph indexes first-party code supported by Graphify's pa
 2. With the game closed, install the staged `red4ext/plugins/TransmogEX/` and `r6/scripts/TransmogEX/` directories for the agreed test. The tester disables the reference underwear remover in their mod manager.
 3. The user launches and exits the game. Check `red4ext/logs/` and `r6/logs/redscript_rCURRENT.log` from the same launch for `TransmogEX initialized`, compiler success, and the `[Underwear]` permission and suppression logs. [RED4ext logging](https://docs.red4ext.com/mod-developers/logging)
 4. Test both V body variants on new and existing saves. Toggle **Off → On → Off** across returns to the main menu in one launch. Compare character creation and gameplay with the game baseline while the censor is on. With it off, check first person, Immersive Third Person, mirrors, inventory and store previews, Photo Mode, and character creation.
-5. Reproduce the Immersive Way shower after the clone respawns. Change outfits and reload, confirm custom garments and unrelated characters retain their appearance, and repeat representative outfits with and without Equipment-EX. Record the runtime results and the clone's observed path in [compatibility notes](compatibility.md) before marking the feature release-ready.
+5. Reproduce the Immersive Way shower after the clone respawns. Exercise a quest dress and undress transition, change outfits, return from the wardrobe preview, then reload. Confirm custom garments and unrelated characters retain their appearance.
+6. Repeat representative checks with Equipment-EX enabled and disabled on separate launches. Look for one `[Compatibility]` outfit-service result per loaded session, `true` with Equipment-EX and `false` without it. Record the runtime results and the clone's observed path in [compatibility notes](compatibility.md) before marking the feature release-ready.
