@@ -81,13 +81,11 @@ local function update(elapsed)
         nextSeed = 1
         seeded = registered ~= 0
         if registered == 1 or registered == 2 then
-            equipmentStatus = "Equipment-EX available"
+            equipmentStatus = "Equipment-EX"
         elseif registered == 5 then
             equipmentStatus = "Equipment-EX · TXEX.NUDE already in use"
-        elseif IsDefined(presets.liveSystem()) then
-            equipmentStatus = "Equipment-EX · preset integration unavailable"
         else
-            equipmentStatus = "Equipment-EX unavailable"
+            equipmentStatus = "Shower preset integration unavailable"
         end
     end
     nextSeed = nextSeed - elapsed
@@ -126,20 +124,19 @@ end
 registerForEvent("onDraw", function()
     if not overlayOpen then return end
     if ImGui.Begin("TransmogEX") then
-        local mode = sessionReady and presets.nudeParts() ~= nil
+        local mode = sessionReady and presets.nudeAvailable()
         ImGui.Text(equipmentStatus)
         ImGui.Separator()
         if not adaptersReady then ImGui.Text("Interaction hooks unavailable") end
         local shower, showerChanged = ImGui.Checkbox("Showering", settings.shower)
         settings.shower = shower
         ImGui.SameLine()
-        ImGui.Text(mode and "Preset: Nude" or "Manual")
-        local showerSlotsChanged = shower and not mode and drawSlots("shower", settings.showerSlots)
+        ImGui.Text(mode and "Preset: Nude" or "Preset unavailable")
         ImGui.Separator()
         local toilet, toiletChanged = ImGui.Checkbox("Toilet", settings.toilet)
         settings.toilet = toilet
         local toiletSlotsChanged = toilet and drawSlots("toilet", settings.toiletSlots)
-        if showerChanged or toiletChanged or showerSlotsChanged or toiletSlotsChanged then saveSettings() end
+        if showerChanged or toiletChanged or toiletSlotsChanged then saveSettings() end
     end
     ImGui.End()
 end)

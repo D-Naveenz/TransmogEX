@@ -1,6 +1,5 @@
 module TransmogEX.Features.Underwear
 
-import TransmogEX.Compatibility.IsEquipmentExAvailable
 import TransmogEX.Diagnostics.{Info, Trace}
 import TransmogEX.Player.{GetPlayerPuppet, NudityPermission, PlayerPuppetRole, ReadNudityPermission}
 
@@ -54,8 +53,6 @@ private class UnderwearService extends ScriptableService {
       return;
     };
     let game = GetGameInstance();
-    // Scriptable systems are ready here. Equipment-EX availability is diagnostic only.
-    Info("Compatibility", "Equipment-EX outfit service available " + ToString(IsEquipmentExAvailable(game)));
     if this.AllowsGameplaySuppression() {
       this.ClearDefaultAttachments(
         GetPlayerPuppet(game, PlayerPuppetRole.Controllable),

@@ -105,8 +105,33 @@ local bridge = {
     end,
     IsReplacementHandled = function(_, name) return reservations[name].handled end,
     MarkReplacementHandled = function(_, name) reservations[name].handled = true end,
-    GetWardrobeList = function(_, object) return object.list end,
-    CaptureActiveOutfit = function() return { active = false, parts = {} } end,
+    CreateWardrobeEditControls = function(_, manager, instance)
+        if manager.headerMissing then return nil end
+        local controls = {
+            instance = instance,
+            attached = true,
+            IsAttached = function(self) return self.attached end,
+            SetState = function(self, selected, editing)
+                if editing and manager.failDuringEdit then error("test header failure") end
+                self.edit = selected and not editing
+                self.save = editing
+                self.cancel = editing
+                return self.attached
+            end,
+            Detach = function(self) self.attached = false end
+        }
+        manager.controls = controls
+        return controls
+    end,
+    CaptureActiveOutfit = function(_, system, id)
+        if not system:IsActive() then return { active = false } end
+        assert(not system:HasOutfit(id))
+        system:SaveOutfit(id, false)
+        if system.failCapture then return nil end
+        local parts = contents[id]
+        assert(system:DeleteOutfit(id))
+        return { active = true, lastUsed = system:GetLastUsedOutfit(), parts = parts }
+    end,
     IsWardrobeSearchFocused = function(_, screen) return screen.typing == true end,
     DecorateOutfitRow = function(_, row)
         if row.failDecoration then error("test decoration failure") end
@@ -116,8 +141,7 @@ local bridge = {
             row.label = info.displayName
             row.color = "MainColors.Yellow"
         end
-    end,
-    ShowWardrobeEditRows = function(_, list) return list:render() end
+    end
 }
 local systems = { [outfitClass] = system, [bridgeClass] = bridge }
 Game = {
@@ -227,43 +251,79 @@ assert(row.label == "Regular" and not row.icon)
 local function event(name)
     return { IsAction = function(_, action) return action == name end, Consume = function(self) self.consumed = true end }
 end
-local restored = false
-contents.REGULAR = {}
-system.IsBlocked = function() return false end
-system.IsActive = function() return false end
-system.GetLastUsedOutfit = function() return "" end
-system.LoadOutfit = function() return true end
-system.Deactivate = function() restored = true end
+local active, lastUsed, look, loads = false, "", {}, 0
+contents.REGULAR = { "saved regular" }
+system.IsBlocked = function(self) return self.blocked == true end
+system.IsActive = function() return active end
+system.GetLastUsedOutfit = function() return lastUsed end
+system.IsEquipped = function(_, name) return active and lastUsed == name end
+system.LoadOutfit = function(_, name)
+    loads = loads + 1
+    active, lastUsed, look = true, name, contents[name]
+    return true
+end
+system.SaveOutfit = function(self, name, overwrite)
+    return hook(outfitClass, "SaveOutfit", 2)(self, name, overwrite, function(id, canOverwrite)
+        if contents[id] and not canOverwrite then return false end
+        contents[id] = look
+        return true
+    end)
+end
+bridge.RestoreActiveOutfit = function(_, system, snapshot)
+    if system:IsBlocked() then return false end
+    active, lastUsed, look = snapshot.active, snapshot.lastUsed or "", snapshot.parts or {}
+    return true
+end
 manager.AccessOutfitSystem = function() return true end
 manager.PopulateList = function() end
-local function selectRegular()
-    wardrobeHooks.OnOutfitListEntryClick(manager, { entry = { Name = "REGULAR" }, action = event("click") }, function() end)
+local function selectOutfit(id, wrapped)
+    wardrobeHooks.OnOutfitListEntryClick(manager, { entry = { Name = id }, action = event("click") }, wrapped or function() end)
+end
+local function clickControl(command)
+    wardrobeHooks.Request(manager.controls, manager.controls.instance, command)
+end
+local function assertNoScratch()
+    for id in pairs(contents) do assert(not id:find("^TXEX%.__EDIT_CAPTURE_")) end
 end
 local screen = { m_isCursorOverManager = false }
 local edit = event("TXEX_EditOutfit")
-NewObject = function(class)
-    assert(class == "EquipmentEx.OutfitListEntryData")
-    return {}
-end
+manager.headerMissing = true
 wardrobeHooks.Setup(manager, system, screen, hints)
-selectRegular()
-assert(shown.TXEX_EditOutfit == "Edit")
+selectOutfit("REGULAR")
+wardrobeHooks.OnGlobalRelease(screen, edit, function() end)
+assert(not edit.consumed and loads == 0)
+manager.headerMissing = false
+wardrobeHooks.Setup(manager, system, screen, hints)
+selectOutfit("REGULAR")
+assert(shown.TXEX_EditOutfit == "Edit" and manager.controls.edit)
 wardrobeHooks.ShowButtonHints(manager, nil)
 assert(shown.TXEX_EditOutfit == "Edit")
 shown.drop_item = "Delete Outfit"
 wardrobeHooks.ShowButtonHints(manager, { Name = "TXEX.NUDE" })
 assert(shown.drop_item == nil)
-wardrobeHooks.OnGlobalRelease(screen, edit, function() end)
-assert(not edit.consumed and not restored)
-manager.list = { render = function() error("test refresh failure") end }
-wardrobeHooks.Setup(manager, system, screen, hints)
-selectRegular()
-wardrobeHooks.OnGlobalRelease(screen, edit, function() end)
-assert(restored and not edit.consumed)
-manager.list.render = function() return true end
-system.IsActive = function() return true end
-system.GetLastUsedOutfit = function() return "REGULAR" end
-system.IsEquipped = function(_, name) return name == "REGULAR" end
+active, lastUsed, look = true, "", { "unnamed accessory" }
+system.failCapture = true
+clickControl("Edit")
+assert(loads == 0 and look[1] == "unnamed accessory")
+assertNoScratch()
+system.failCapture = false
+manager.failDuringEdit = true
+clickControl("Edit")
+assert(loads == 1 and look[1] == "unnamed accessory" and manager.controls.edit)
+assertNoScratch()
+manager.failDuringEdit = false
+clickControl("Edit")
+assert(manager.controls.save and manager.controls.cancel and shown.TXEX_EditOutfit == nil)
+selectOutfit("TXEX.NUDE", never)
+look = { "discarded draft" }
+clickControl("Cancel")
+assert(look[1] == "unnamed accessory" and lastUsed == "" and contents.REGULAR[1] == "saved regular")
+assert(manager.controls.edit and not manager.controls.save)
+clickControl("Edit")
+look = { "new regular" }
+clickControl("Save")
+assert(contents.REGULAR[1] == "new regular" and manager.controls.edit)
+system:LoadOutfit("TXEX.NUDE")
 wardrobeHooks.Setup(manager, system, screen, hints)
 assert(shown.TXEX_EditOutfit == "Edit")
 screen.typing = true
@@ -271,7 +331,13 @@ wardrobeHooks.OnGlobalRelease(screen, edit, function() end)
 assert(not edit.consumed)
 screen.typing = false
 assert(wardrobeHooks.OnGlobalRelease(screen, edit, function() end))
-assert(edit.consumed and shown.TXEX_EditOutfit == nil)
+assert(edit.consumed and shown.TXEX_EditOutfit == nil and manager.controls.cancel)
+look = { "reserved update" }
+clickControl("Save")
+assert(contents["TXEX.NUDE"][1] == "reserved update")
+clickControl("Edit")
+look = { "unsaved on exit" }
 wardrobeHooks.OnUninitialize()
-assert(shown.TXEX_EditOutfit == nil)
+assert(look[1] == "reserved update" and shown.TXEX_EditOutfit == nil and not manager.controls.attached)
+assertNoScratch()
 print("TransmogEX preset tests passed")

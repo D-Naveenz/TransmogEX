@@ -36,6 +36,7 @@ Game = {
 package.loaded.presets = {
     bridge = function() return { CanChangeAppearance = function() return allowed end } end,
     liveSystem = function() return system end,
+    nudeAvailable = function() return preset ~= nil end,
     nudeParts = function() return preset end
 }
 
@@ -44,6 +45,12 @@ local configuration = clothing.defaults()
 clothing.configure(configuration)
 local legs, chest, feet, glasses = "AttachmentSlots.Legs", "AttachmentSlots.Chest",
     "AttachmentSlots.Feet", "OutfitSlots.Glasses"
+system = {
+    GetOutfitSlots = function() return { glasses } end,
+    IsBaseSlot = function() return false end,
+    GetItemSlot = function() return glasses end,
+    IsManagedSlot = function() return true end
+}
 
 items, owned = { [legs] = "pants", [chest] = "shirt", [feet] = "shoes" },
     { pants = true, shirt = true, shoes = true }
@@ -58,7 +65,10 @@ clothing.finish(toilet)
 assert(items[legs] == "new pants", "later slot changes must survive restoration")
 
 items[legs] = "pants"
-local shower = clothing.begin(actor, clothing.Shower, "manual", 20)
+assert(clothing.begin(actor, clothing.Shower, "preset-unavailable", 20) == 0)
+assert(items[legs] == "pants" and items[chest] == "shirt" and items[feet] == "shoes")
+preset = {}
+local shower = clothing.begin(actor, clothing.Shower, "empty-preset", 20)
 assert(items[legs] == nil and items[chest] == nil and items[feet] == nil)
 items[chest] = "shirt"
 clothing.reapply(shower)
@@ -66,12 +76,6 @@ assert(items[chest] == nil, "the original attachment can reappear during a pose 
 clothing.finish(shower)
 assert(items[legs] == "pants" and items[chest] == "shirt" and items[feet] == "shoes")
 
-system = {
-    GetOutfitSlots = function() return { glasses } end,
-    IsBaseSlot = function() return false end,
-    GetItemSlot = function() return glasses end,
-    IsManagedSlot = function() return true end
-}
 preset = { { GetItemID = function() return "glasses" end, GetSlotID = function() return glasses end } }
 shower = clothing.begin(actor, clothing.Shower, "preset", 50)
 assert(shower > 0 and items[glasses] == "preview:glasses" and items[chest] == nil)

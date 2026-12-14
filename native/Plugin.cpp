@@ -6,7 +6,6 @@
 #include <RED4ext/Api/v1/Sdk.hpp>
 #include <RED4ext/Api/v1/Version.hpp>
 
-#include "ScriptCompatibility.hpp"
 #include "ScriptDiagnostics.hpp"
 
 RED4EXT_C_EXPORT std::uint32_t RED4EXT_CALL Supports()
@@ -30,7 +29,6 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(
     if (reason == RED4ext::v1::EMainReason::Load)
     {
         sdk->logger->Info(handle, "TransmogEX initialized");
-        TransmogEX::RegisterScriptCompatibility();
         TransmogEX::RegisterScriptDiagnostics(handle, *sdk->logger);
     }
 

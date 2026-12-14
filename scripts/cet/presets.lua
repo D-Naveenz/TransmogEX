@@ -199,12 +199,14 @@ function M.seed()
     return result.Unavailable
 end
 
-function M.nudeParts()
+function M.nudeAvailable()
     local system = M.system()
     local name = CName.new("TXEX.NUDE")
-    if IsDefined(system) and reserved(name) and system:HasOutfit(name) then
-        return system:GetOutfitParts(name)
-    end
+    return IsDefined(system) and reserved(name) and system:HasOutfit(name)
+end
+
+function M.nudeParts()
+    if M.nudeAvailable() then return M.system():GetOutfitParts(CName.new("TXEX.NUDE")) end
 end
 
 function M.setEdit(id)
@@ -237,8 +239,6 @@ function M.override(class, name, count, callback, expected)
 end
 
 function M.installGuards()
-    if not IsDefined(Reflection.GetClass(CName.new(outfitClass))) then return false end
-
     saveSignatures = M.override(stateClass, "SaveOutfit", nil, function(self, name, ...)
         local arguments = { ... }
         local wrapped = table.remove(arguments)

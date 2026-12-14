@@ -4,8 +4,9 @@ local managerClass = "EquipmentEx.OutfitManagerController"
 local screenClass = "EquipmentEx.WardrobeScreenController"
 local popupClass = "EquipmentEx.OutfitSavePopup"
 local rowClass = "EquipmentEx.OutfitListEntryController"
-local saveID, cancelID = "TXEX.UI_SAVE", "TXEX.UI_CANCEL"
 local selected, draft, pendingRestore, view
+local pendingCapture
+local nextView, nextCapture = 0, 0
 local editAction = "TXEX_EditOutfit"
 local reported = {}
 
@@ -28,26 +29,25 @@ local function isCurrent(manager)
 end
 
 local function syncEditHint()
-    if not view or not IsDefined(view.hints) then return end
-    view.hints:RemoveButtonHint(action(editAction))
-    if selected and not draft and IsDefined(view.system) and view.system:HasOutfit(selected) then
-        view.hints:AddButtonHint(action(editAction), "Edit")
+    if not view then return false end
+    local hasSelection = selected ~= nil and IsDefined(view.system) and view.system:HasOutfit(selected)
+    local controlsReady = false
+    if IsDefined(view.controls) then
+        local ok, ready = pcall(function() return view.controls:SetState(hasSelection, draft ~= nil) end)
+        if not ok then reportOnce("Could not update wardrobe edit controls", ready) end
+        controlsReady = ok and ready == true
     end
+    if IsDefined(view.hints) then
+        view.hints:RemoveButtonHint(action(editAction))
+        if hasSelection and not draft and controlsReady then view.hints:AddButtonHint(action(editAction), "Edit") end
+    end
+    return controlsReady
 end
 
 local function restore(system, snapshot)
-    if system:IsBlocked() then return false end
-    if not snapshot.active then
-        system:Deactivate()
-        return true
-    end
-    system:UnequipAll()
-    for _, part in ipairs(snapshot.parts) do
-        system:EquipItem(part.item, part.slot)
-    end
-    system:SetLastUsedOutfit(snapshot.lastUsed)
-    system:TriggerActivationEvent(snapshot.lastUsed)
-    return true
+    local ok, restored = pcall(function() return presets.bridge():RestoreActiveOutfit(system, snapshot) end)
+    if not ok then reportOnce("Could not restore pre-edit outfit", restored) end
+    return ok and restored == true
 end
 
 local function clearDraft()
@@ -66,21 +66,30 @@ local function cancel(refresh)
     return false
 end
 
-local function populateDraft()
-    return presets.bridge():ShowWardrobeEditRows(view.list, draft.save, draft.cancel)
+local function cleanCapture()
+    if not pendingCapture then return end
+    local system, id = pendingCapture.system, pendingCapture.id
+    if not IsDefined(system) or not system:HasOutfit(id) or system:DeleteOutfit(id) then
+        pendingCapture = nil
+    end
 end
 
-local function populateOrRevert()
-    local ok, failure = pcall(populateDraft)
-    if ok and failure then return true end
-    print("[TransmogEX] Could not show outfit edit controls: " .. tostring(failure))
-    local manager = draft.manager
-    if not cancel(false) then
-        pendingRestore = { system = draft.system, snapshot = draft.snapshot }
-        clearDraft()
+local function capture(system)
+    cleanCapture()
+    if pendingCapture then return nil end
+    local id
+    repeat
+        nextCapture = nextCapture + 1
+        id = presets.intern("TXEX.__EDIT_CAPTURE_" .. nextCapture)
+    until not system:HasOutfit(id)
+    pendingCapture = { system = system, id = id }
+    local ok, snapshot = pcall(function() return presets.bridge():CaptureActiveOutfit(system, id) end)
+    cleanCapture()
+    if not ok or not IsDefined(snapshot) or pendingCapture then
+        reportOnce("Could not capture pre-edit outfit", snapshot)
+        return nil
     end
-    manager:PopulateList()
-    return false
+    return snapshot
 end
 
 local function enter(manager)
@@ -89,27 +98,32 @@ local function enter(manager)
     if not IsDefined(system) or not selected or draft or pendingRestore
         or manager.m_enabled == false or not system:HasOutfit(selected)
         or not manager:AccessOutfitSystem() then return false end
-    if not IsDefined(view.list) then
-        print("[TransmogEX] Outfit list controls are unavailable for editing")
+    if not IsDefined(view.controls) or not view.controls:IsAttached() then
+        reportOnce("Wardrobe edit controls", "header is unavailable")
         return false
     end
-    local save = NewObject("EquipmentEx.OutfitListEntryData")
-    local cancelRow = NewObject("EquipmentEx.OutfitListEntryData")
-    if not IsDefined(save) or not IsDefined(cancelRow) then return false end
-    local ok, snapshot = pcall(function() return presets.bridge():CaptureActiveOutfit(system) end)
-    if not ok then
-        reportOnce("Could not capture pre-edit outfit", snapshot)
-        return false
-    end
-    if not IsDefined(snapshot) or not system:LoadOutfit(selected) then return false end
-    draft = { manager = manager, system = system, id = selected, snapshot = snapshot, save = save, cancel = cancelRow }
+    local snapshot = capture(system)
+    if not IsDefined(snapshot) then return false end
+    draft = { manager = manager, system = system, id = selected, snapshot = snapshot }
     presets.setEdit(selected)
-    if not populateOrRevert() then return false end
-    syncEditHint()
+    local ok, ready = pcall(function()
+        if not system:LoadOutfit(selected) then return false end
+        return syncEditHint()
+    end)
+    if not ok or not ready then
+        reportOnce("Could not begin outfit edit", ready)
+        if not cancel(false) then
+            pendingRestore = { system = system, snapshot = snapshot }
+            clearDraft()
+        end
+        syncEditHint()
+        return false
+    end
     return true
 end
 
 function M.update()
+    cleanCapture()
     if pendingRestore and (not IsDefined(pendingRestore.system)
         or restore(pendingRestore.system, pendingRestore.snapshot)) then
         pendingRestore = nil
@@ -123,6 +137,7 @@ local function close()
     end
     selected = nil
     syncEditHint()
+    if view and IsDefined(view.controls) then view.controls:Detach() end
     view = nil
 end
 
@@ -130,18 +145,23 @@ function M.reset()
     close()
     M.update()
     pendingRestore = nil
+    pendingCapture = nil
 end
 
 function M.install()
     ObserveAfter(managerClass, "Setup", function(self, system, screen, hints)
         close()
-        local ok, list = pcall(function() return presets.bridge():GetWardrobeList(self) end)
-        if not ok then reportOnce("Could not resolve wardrobe list", list) end
+        nextView = nextView + 1
+        local ok, controls = pcall(function()
+            return presets.bridge():CreateWardrobeEditControls(self, nextView)
+        end)
+        if not ok then reportOnce("Could not attach wardrobe edit controls", controls) end
         view = {
+            instance = nextView,
             manager = self,
             system = IsDefined(system) and system or (self.m_outfitSystem or presets.liveSystem()),
             hints = IsDefined(hints) and hints or self.m_buttonHints,
-            list = ok and list or nil
+            controls = ok and controls or nil
         }
         if IsDefined(view.system) and view.system:IsActive() then
             local equipped = view.system:GetLastUsedOutfit()
@@ -158,9 +178,17 @@ function M.install()
         if not ok then reportOnce("Could not style wardrobe row", failure) end
     end)
 
-    presets.override(managerClass, "PopulateList", 0, function(self, wrapped)
-        wrapped()
-        if draft and isCurrent(self) then populateOrRevert() end
+    presets.override("TransmogEX.Wardrobe.WardrobeEditControls", "Request", 2, function(_, instance, command)
+        if not view or view.instance ~= instance then return end
+        if command == action("Edit") then
+            enter(view.manager)
+        elseif command == action("Save") and draft and presets.saveEdit(draft.system, draft.id) then
+            clearDraft()
+            view.manager:PopulateList()
+        elseif command == action("Cancel") and draft then
+            cancel(true)
+        end
+        syncEditHint()
     end)
 
     ObserveAfter(managerClass, "ShowButtonHints", function(self, entry)
@@ -177,19 +205,7 @@ function M.install()
         local system = view.system
         local id = evt.entry.Name
         local click = evt.action:IsAction(action("click"))
-        if draft then
-            if click and id == action(saveID)
-                and presets.saveEdit(system, draft.id) then
-                system:SetLastUsedOutfit(draft.id)
-                clearDraft()
-                self:PopulateList()
-                syncEditHint()
-            elseif click and id == action(cancelID) then
-                cancel(true)
-                syncEditHint()
-            end
-            return
-        end
+        if draft then return end
         if click then
             if system:HasOutfit(id) and not system:IsBlocked() then
                 selected = id

@@ -29,9 +29,8 @@ local settings
 M.groups = groups
 
 function M.defaults()
-    local defaults = { shower = true, toilet = true, showerSlots = {}, toiletSlots = {} }
+    local defaults = { shower = true, toilet = true, toiletSlots = {} }
     for _, group in ipairs(groups) do
-        defaults.showerSlots[group.key] = true
         defaults.toiletSlots[group.key] = group.toilet
     end
     return defaults
@@ -42,7 +41,8 @@ function M.configure(configuration)
 end
 
 function M.enabled(kind)
-    return settings and ((kind == M.Shower and settings.shower) or (kind == M.Toilet and settings.toilet))
+    return settings and ((kind == M.Shower and settings.shower and presets.nudeAvailable())
+        or (kind == M.Toilet and settings.toilet))
 end
 
 function M.allowed()
@@ -63,7 +63,7 @@ local function sameItem(a, b)
     return a == b or (a and b and tostring(a) == tostring(b))
 end
 
-local function slotPlan(kind, system, parts)
+local function slotPlan(system, parts)
     local slots, seen, wanted = {}, {}, {}
     local function add(slot)
         local key = tostring(slot)
@@ -73,13 +73,10 @@ local function slotPlan(kind, system, parts)
         end
         return key
     end
-    local manual = kind == M.Shower and settings.showerSlots or settings.toiletSlots
     for _, group in ipairs(groups) do
-        if parts or manual[group.key] then
+        if parts or settings.toiletSlots[group.key] then
             for _, name in ipairs(group.base) do add(TweakDBID.new("AttachmentSlots." .. name)) end
-            if IsDefined(system) then
-                for _, name in ipairs(group.extra) do add(TweakDBID.new("OutfitSlots." .. name)) end
-            end
+            for _, name in ipairs(group.extra) do add(TweakDBID.new("OutfitSlots." .. name)) end
         end
     end
     if parts then
@@ -153,6 +150,9 @@ end
 function M.begin(actor, kind, source, priority)
     if not M.enabled(kind) or not M.allowed() or not IsDefined(actor)
         or not actor:IsA("gamePuppet") then return 0 end
+    local parts = kind == M.Shower and presets.nudeParts() or nil
+    local system = parts and presets.liveSystem()
+    if kind == M.Shower and (not parts or not IsDefined(system)) then return 0 end
     local actorID = entityKey(actor)
     if active then
         if active.priority > priority or (active.priority == 50 and active.source ~= source) then return 0 end
@@ -161,9 +161,7 @@ function M.begin(actor, kind, source, priority)
         end
         M.finish()
     end
-    local system = presets.liveSystem()
-    local parts = kind == M.Shower and presets.nudeParts() or nil
-    local slots, wanted = slotPlan(kind, system, parts)
+    local slots, wanted = slotPlan(system, parts)
     nextHandle = nextHandle + 1
     active = { handle = nextHandle, entity = actor:GetEntityID(), actorID = actorID,
         kind = kind, source = source, priority = priority, changes = {}, slots = slots }
