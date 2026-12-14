@@ -11,6 +11,9 @@ This file tracks changes that affect players, mod integrators, and people buildi
 - Core default underwear suppression for V, controlled by the game's Nudity Censor setting. Smoke-tested in Photo Mode and Immersive Way's shower with a custom outfit also checked in the Equipment-EX wardrobe.
 - Reusable REDscript player and diagnostics modules. The core package stages these modules and uses redscript and Codeware.
 - Optional Equipment-EX outfit-service detection through the native compatibility module, reported once per gameplay session at readiness.
+- Equipment-EX wardrobe editing and reserved outfits, starting with the editable **Nude** shower preset. Equipment-EX retains the outfits if TransmogEX is removed.
+- Temporary shower and seated toilet clothing with a CET settings panel, Equipment-EX preset support, and manual slot groups.
+- Versioned APIs for other mods to register and update their reserved outfits and manage temporary interaction clothing.
 
 ### Changed
 

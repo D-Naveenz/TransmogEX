@@ -1,12 +1,20 @@
 # TransmogEX
 
-TransmogEX (Transmog Extended) is a Cyberpunk 2077 mod with independent core features and planned Equipment-EX wardrobe extensions.
+TransmogEX (Transmog Extended) is a Cyberpunk 2077 mod for wardrobe editing and temporary outfit changes during showers and seated toilet interactions.
 
 The first core feature suppresses V's built-in default underwear when **Nudity Censor** is off. It uses the game's setting and leaves custom garments and the original item records available. The [compatibility notes](docs/compatibility.md#default-underwear-removal) track in-game verification by view and mod.
 
 ## Install
 
-The current build targets Cyberpunk 2077 2.50 (`3.0.88.46235`). The development baseline uses RED4ext 1.31.1, redscript 0.5.32, and Codeware 1.21.6. Install those dependencies and merge the package's `red4ext/` and `r6/` folders into the game root. Use a single underwear remover during testing. The core feature runs independently of Equipment-EX and CET.
+The current build targets Cyberpunk 2077 2.50 (`3.0.88.46235`). The development baseline uses RED4ext 1.31.1, redscript 0.5.32, and Codeware 1.21.6. Merge the package's `red4ext/`, `r6/`, and `bin/` folders into the game root. Wardrobe editing and bathroom outfit changes use Cyber Engine Tweaks 1.38.1. The core underwear feature runs without Equipment-EX and CET.
+
+## Wardrobe and bathroom settings
+
+With Equipment-EX 1.3.3, select a saved outfit and use the wardrobe's **Edit** key hint. Make changes in the clothing grid, then choose **Save** or **Cancel**. Reserved outfits have a highlighted label. The **Nude** preset starts empty and can include any Equipment-EX clothing or accessories you want to keep during showers. An existing outfit called Nude remains a separate row.
+
+The **TransmogEX** CET overlay shows **Preset: Nude** when the reserved outfit is available or **Manual** with garment checkboxes otherwise. The toilet controls default to legwear. These settings apply to supported apartment and scripted showers, Native Interactions Framework showers, Flushing Etiquette seated toilets, and The Immersive Way shower and toilet scenes including Lizzie's variants. Use the existing hygiene add-on for hygiene and relief. Disable Immersive Striptease's toilet clothing option and other shower outfit switching while testing these features.
+
+Equipment-EX saves the outfits in the game save. If you remove TransmogEX, outfits such as `TXEX.NUDE` appear under their internal names as ordinary Equipment-EX outfits. See the [compatibility notes](docs/compatibility.md#wardrobe-and-bathroom-interactions) for verification status.
 
 See the [changelog](CHANGELOG.md) for project changes.
 
@@ -22,17 +30,19 @@ ctest --preset x64-release
 cmake --install out/build/windows-x64 --config Release
 ```
 
-The resulting DLL, REDscript modules, and license notices are staged under `out/stage/`. See the [development guide](docs/development.md) for Debug builds, script compilation, and runtime tests.
+The resulting DLL, REDscript modules, CET adapter, and license notices are staged under `out/stage/`. See the [development guide](docs/development.md) for Debug builds, script compilation, and runtime tests.
 
 ## Contributing
 
 Read the [development guide](docs/development.md) and the [compatibility notes](docs/compatibility.md) before making changes to the plugin or script integrations.
 
-Other REDscript mods can import the [TransmogEX player and diagnostics APIs](scripts/redscript/README.md) after declaring a TransmogEX dependency.
+Other mods can register reserved outfits and apply temporary interaction clothing through the [TransmogEX APIs](scripts/redscript/README.md).
 
 ## Credits
 
 TransmogEX builds on the Cyberpunk modding ecosystem, including RED4ext and psiberx's Equipment-EX and Codeware. [RED4ext](https://docs.red4ext.com/) · [Equipment-EX](https://github.com/psiberx/cp2077-equipment-ex) · [Codeware](https://github.com/psiberx/cp2077-codeware)
+
+Immersive Striptease by pruneface78 is the reference for toilet clothing behavior and garment checkboxes. Its companion hygiene add-on integrates The Immersive Way with Flushing Etiquette. [Immersive Striptease](https://www.nexusmods.com/cyberpunk2077/mods/39268) · [Make Immersive Showers Hygienic (Again)](https://www.nexusmods.com/cyberpunk2077/mods/39263)
 
 ## License
 

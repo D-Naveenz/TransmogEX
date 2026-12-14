@@ -33,3 +33,18 @@ add_subdirectory(native)
 
 install(DIRECTORY scripts/redscript/
   DESTINATION r6/scripts/TransmogEX CONFIGURATIONS Release FILES_MATCHING PATTERN "*.reds")
+install(DIRECTORY scripts/cet/
+  DESTINATION bin/x64/plugins/cyber_engine_tweaks/mods/TransmogEX
+  CONFIGURATIONS Release FILES_MATCHING PATTERN "*.lua")
+
+if(BUILD_TESTING)
+  find_program(TRANSMOGEX_LUA NAMES lua lua5.4 luajit)
+  if(TRANSMOGEX_LUA)
+    add_test(NAME transmogex.clothing
+      COMMAND "${TRANSMOGEX_LUA}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/cet/clothing.lua")
+    add_test(NAME transmogex.presets
+      COMMAND "${TRANSMOGEX_LUA}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/cet/presets.lua")
+    set_tests_properties(transmogex.clothing transmogex.presets
+      PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+  endif()
+endif()
