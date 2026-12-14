@@ -3,12 +3,20 @@ local M = {}
 local managerClass = "EquipmentEx.OutfitManagerController"
 local screenClass = "EquipmentEx.WardrobeScreenController"
 local popupClass = "EquipmentEx.OutfitSavePopup"
+local rowClass = "EquipmentEx.OutfitListEntryController"
 local saveID, cancelID = "TXEX.UI_SAVE", "TXEX.UI_CANCEL"
 local selected, draft, pendingRestore, view
 local editAction = "delete_wardrobe_set"
 
 local function action(name)
     return CName.new(name)
+end
+
+local function readField(object, name)
+    local bridge = presets.bridge()
+    if IsDefined(bridge) then
+        return FromVariant(bridge:ReadWardrobeField(ToVariant(object), action(name)))
+    end
 end
 
 local function isCurrent(manager)
@@ -29,10 +37,12 @@ local function titleRow(id, title, position)
 end
 
 local function capture(system)
+    local state = readField(system, "m_state")
+    if not IsDefined(state) then return nil end
     return {
         active = system:IsActive(),
         lastUsed = system:GetLastUsedOutfit(),
-        parts = presets.copyParts(system.m_state:GetParts())
+        parts = presets.copyParts(state:GetParts())
     }
 end
 
@@ -67,17 +77,49 @@ local function cancel(refresh)
     return false
 end
 
+local function populateDraft()
+    local source, dataView = view.source, view.dataView
+    local entries = source:GetArray()
+    source:Clear()
+    source:AppendItem(titleRow(saveID, "Save", 1))
+    source:AppendItem(titleRow(cancelID, "Cancel", 2))
+    for _, entry in ipairs(entries) do
+        if draft.system:HasOutfit(entry.Name) then
+            entry.IsRemovable = false
+            source:AppendItem(entry)
+        end
+    end
+    dataView:UpdateView()
+end
+
+local function populateOrRevert()
+    local ok, failure = pcall(populateDraft)
+    if ok then return true end
+    print("[TransmogEX] Could not show outfit edit controls: " .. tostring(failure))
+    local manager = draft.manager
+    if not cancel(false) then
+        pendingRestore = { system = draft.system, snapshot = draft.snapshot }
+        clearDraft()
+    end
+    manager:PopulateList()
+    return false
+end
+
 local function enter(manager)
     if not isCurrent(manager) then return false end
     local system = view.system
     if not IsDefined(system) or not selected or draft or pendingRestore
         or manager.m_enabled == false or not system:HasOutfit(selected)
         or not manager:AccessOutfitSystem() then return false end
+    if not IsDefined(view.source) or not IsDefined(view.dataView) then
+        print("[TransmogEX] Outfit list controls are unavailable for editing")
+        return false
+    end
     local snapshot = capture(system)
-    if not system:LoadOutfit(selected) then return false end
+    if not snapshot or not system:LoadOutfit(selected) then return false end
     draft = { manager = manager, system = system, id = selected, snapshot = snapshot }
     presets.setEdit(selected)
-    manager:PopulateList()
+    if not populateOrRevert() then return false end
     manager:ShowButtonHints(nil)
     return true
 end
@@ -110,40 +152,31 @@ function M.install()
         view = {
             manager = self,
             system = IsDefined(system) and system or (self.m_outfitSystem or presets.liveSystem()),
-            hints = IsDefined(hints) and hints or self.m_buttonHints
+            hints = IsDefined(hints) and hints or self.m_buttonHints,
+            source = readField(self, "m_outfitListDataSource"),
+            dataView = readField(self, "m_outfitListDataView")
         }
     end)
 
-    presets.override(managerClass, "AppendToList", 2, function(self, id, updateView, wrapped)
-        wrapped(id, false)
-        local info = presets.info(id)
-        if info and info.isReserved then
-            local entries = self.m_outfitListDataSource:GetArray()
-            local entry = entries[#entries]
-            if IsDefined(entry) then
-                entry.Title = info.displayName .. " [Reserved]"
-                entry.Color = action("MainColors.Yellow")
-                entry.IsRemovable = false
-            end
+    presets.override(rowClass, "UpdateView", 0, function(self, wrapped)
+        local entry = readField(self, "m_data")
+        local info = IsDefined(entry) and presets.info(entry.Name)
+        local reserved = info and info.isReserved == true
+        if reserved then
+            entry.Title = info.displayName
+            entry.Color = action("MainColors.Yellow")
+            entry.IsRemovable = false
         end
-        if updateView then self.m_outfitListDataView:UpdateView() end
+        wrapped()
+        local bridge = presets.bridge()
+        if IsDefined(bridge) then
+            bridge:ShowReservedIcon(self, reserved == true)
+        end
     end)
 
     presets.override(managerClass, "PopulateList", 0, function(self, wrapped)
         wrapped()
-        if not draft then return end
-        local source = self.m_outfitListDataSource
-        local entries = source:GetArray()
-        source:Clear()
-        source:AppendItem(titleRow(saveID, "Save", 1))
-        source:AppendItem(titleRow(cancelID, "Cancel", 2))
-        for _, entry in ipairs(entries) do
-            if draft.system:HasOutfit(entry.Name) then
-                entry.IsRemovable = false
-                source:AppendItem(entry)
-            end
-        end
-        self.m_outfitListDataView:UpdateView()
+        if draft and isCurrent(self) then populateOrRevert() end
     end)
 
     presets.override(managerClass, "ShowButtonHints", 1, function(self, entry, wrapped)
@@ -151,6 +184,10 @@ function M.install()
         if not isCurrent(self) or not IsDefined(view.hints) then return result end
         local hints = view.hints
         hints:RemoveButtonHint(action(editAction))
+        if IsDefined(entry) then
+            local info = presets.info(entry.Name)
+            if info and info.isReserved then hints:RemoveButtonHint(action("drop_item")) end
+        end
         if selected and not draft and IsDefined(view.system) and view.system:HasOutfit(selected) then
             hints:AddButtonHint(action(editAction), "Edit")
         end

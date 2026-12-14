@@ -37,6 +37,7 @@ private class PresetReservation {
   public persistent let title: CName;
   public persistent let owner: CName;
   public persistent let credential: CName;
+  public persistent let replacementHandled: Bool;
 }
 
 public class WardrobeSystem extends ScriptableSystem {
@@ -75,6 +76,42 @@ public class WardrobeSystem extends ScriptableSystem {
     return IsDefined(left) && IsDefined(right) && Equals(left, right);
   }
 
+  public func ReadWardrobeField(object: Variant, field: CName) -> Variant {
+    let type = Reflection.GetClassOf(object, true);
+    if IsDefined(type) {
+      let property = type.GetProperty(field);
+      if IsDefined(property) {
+        return property.GetValue(object);
+      };
+    };
+    return ToVariant(null);
+  }
+
+  public func ShowReservedIcon(controller: ref<inkLogicController>, visible: Bool) {
+    let root = controller.GetRootCompoundWidget();
+    if !IsDefined(root) {
+      return;
+    };
+    let icon = root.GetWidget(n"TXEX_ReservedLock") as inkImage;
+    if !IsDefined(icon) && visible {
+      icon = new inkImage();
+      icon.SetName(n"TXEX_ReservedLock");
+      icon.SetAtlasResource(r"base\\gameplay\\gui\\common\\icons\\atlas_common.inkatlas");
+      icon.SetTexturePart(n"ico_locked");
+      icon.SetSize(22.0, 22.0);
+      icon.SetAnchor(inkEAnchor.CenterRight);
+      icon.SetAnchorPoint(1.0, 0.5);
+      icon.SetMargin(0.0, 0.0, 14.0, 0.0);
+      icon.SetInteractive(false);
+      icon.SetStyle(r"base\\gameplay\\gui\\common\\main_colors.inkstyle");
+      icon.BindProperty(n"tintColor", n"MainColors.Yellow");
+      icon.Reparent(root);
+    };
+    if IsDefined(icon) {
+      icon.SetVisible(visible);
+    };
+  }
+
   public func UnsubscribeShowerChoice(board: ref<IBlackboard>, listener: ref<CallbackHandle>) {
     let handle = listener;
     board.UnregisterListenerVariant(GetAllBlackboardDefs().UIInteractions.LastAttemptedChoice, handle);
@@ -105,6 +142,18 @@ public class WardrobeSystem extends ScriptableSystem {
   private func MatchesOwner(id: CName, credential: String) -> Bool {
     let entry = this.Find(id);
     return IsDefined(entry) && NotEquals(credential, "") && Equals(entry.credential, StringToName(credential));
+  }
+
+  private func IsReplacementHandled(id: CName) -> Bool {
+    let entry = this.Find(id);
+    return IsDefined(entry) && entry.replacementHandled;
+  }
+
+  private func MarkReplacementHandled(id: CName) {
+    let entry = this.Find(id);
+    if IsDefined(entry) {
+      entry.replacementHandled = true;
+    };
   }
 
   private func RecordPreset(id: CName, title: String, owner: String, credential: String) {

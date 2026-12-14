@@ -49,8 +49,10 @@ Reflection = {
 }
 Override = function(class, name, func) hooks[class .. "." .. name] = func end
 
-local contents = { NORMAL = {} }
+local contents = { NORMAL = {}, NUDE = { "legacy" }, ["NUDE(P)"] = { "keep" },
+    ["Uniform"] = {}, ["UNIFORM"] = {} }
 local reservations = {}
+local deniedDelete
 local bridgeClass = "TransmogEX.Wardrobe.WardrobeSystem"
 local outfitClass = "EquipmentEx.OutfitSystem"
 local stateClass = "EquipmentEx.OutfitState"
@@ -73,6 +75,16 @@ NewObject = function(class)
 end
 local system = {
     HasOutfit = function(_, name) return contents[name] ~= nil end,
+    GetOutfits = function()
+        local names = {}
+        for name in pairs(contents) do names[#names + 1] = name end
+        return names
+    end,
+    DeleteOutfit = function(_, name)
+        if name == deniedDelete or not contents[name] then return false end
+        contents[name] = nil
+        return true
+    end,
     AddOutfit = function(self, id, parts, overwrite)
         return hook(outfitClass, "AddOutfit", 3)(self, id, parts, overwrite, function(name, items, canOverwrite)
             if contents[name] and not canOverwrite then return false end
@@ -90,7 +102,11 @@ local bridge = {
         reservations[name] = {
             isReserved = true, displayName = label, ownerNamespace = owner, credential = credential
         }
-    end
+    end,
+    IsReplacementHandled = function(_, name) return reservations[name].handled end,
+    MarkReplacementHandled = function(_, name) reservations[name].handled = true end,
+    ReadWardrobeField = function(_, object, name) return object.fields and object.fields[name] end,
+    ShowReservedIcon = function(_, row, visible) row.icon = visible end
 }
 local systems = { [outfitClass] = system, [bridgeClass] = bridge }
 Game = {
@@ -108,6 +124,11 @@ assert(presets.installGuards())
 presets.enable()
 assert(presets.seed() == 1 and presets.seed() == 2)
 assert(reservations["TXEX.NUDE"].displayName == "Nude")
+assert(contents.NUDE == nil and contents["NUDE(P)"][1] == "keep")
+contents["TXEX.NUDE"][1] = "saved accessory"
+contents.NUDE = { "created later" }
+assert(presets.seed() == 2 and contents.NUDE[1] == "created later")
+assert(contents["TXEX.NUDE"][1] == "saved accessory")
 assert(pool["TXEX.NUDE"] and not pool[probe])
 assert(Game.NameToString(CName.new(probe)) == "")
 
@@ -115,6 +136,19 @@ local register = hook(bridgeClass, "Register", 5)
 local update = hook(bridgeClass, "UpdateOwned", 3)
 assert(register(bridge, "TXEX", "NUDE", "Other", "TransmogEX", {}) == 6)
 assert(register(bridge, "example", "uniform", "Nude", "owner", {}) == 1)
+assert(contents.NUDE == nil and contents["TXEX.NUDE"][1] == "saved accessory")
+assert(register(bridge, "example", "exact", "Uniform", "owner", {}) == 1)
+assert(contents.Uniform == nil and contents.UNIFORM)
+contents.CORPO = {}
+deniedDelete = "CORPO"
+assert(register(bridge, "example", "retry", "Corpo", "owner", {}) == 1)
+assert(contents.CORPO and not reservations["EXAMPLE.RETRY"].handled)
+deniedDelete = nil
+assert(register(bridge, "example", "retry", "Corpo", "owner", {}) == 2)
+assert(contents.CORPO == nil and reservations["EXAMPLE.RETRY"].handled)
+contents.MAID, contents.maid = {}, {}
+assert(register(bridge, "example", "ambiguous", "Maid", "owner", {}) == 1)
+assert(contents.MAID and contents.maid)
 assert(register(bridge, "example", "uniform", "Changed", "owner", {}) == 2)
 assert(reservations["EXAMPLE.UNIFORM"].displayName == "Nude")
 assert(register(bridge, "example", "uniform", "Changed", "other", {}) == 6)
@@ -145,6 +179,9 @@ local wardrobeHooks = {}
 presets.override = function(_, method, _, handler) wardrobeHooks[method] = handler end
 ObserveAfter = function(_, method, handler) wardrobeHooks[method] = handler end
 ObserveBefore = ObserveAfter
+FromVariant = function(value) return value end
+ToVariant = FromVariant
+EnumInt = FromVariant
 require("wardrobe").install()
 local manager = {}
 local entry = {}
@@ -164,4 +201,57 @@ assert(calls == 3)
 wardrobeHooks.OnUninitialize()
 assert(wardrobeHooks.ShowButtonHints(manager, entry, original))
 assert(calls == 4)
+
+local row = { fields = { m_data = { Name = "TXEX.NUDE", Title = "TXEX.NUDE", IsRemovable = true } } }
+local function draw()
+    row.label = row.fields.m_data.Title
+    row.color = row.fields.m_data.Color or "MainColors.Red"
+end
+wardrobeHooks.UpdateView(row, draw)
+assert(row.label == "Nude" and row.color == "MainColors.Yellow" and row.icon and not row.fields.m_data.IsRemovable)
+row.fields.m_data = { Name = "REGULAR", Title = "Regular", IsRemovable = true }
+wardrobeHooks.UpdateView(row, draw)
+assert(row.label == "Regular" and row.color == "MainColors.Red" and not row.icon and row.fields.m_data.IsRemovable)
+
+NewObject = function() return {} end
+local function event(name)
+    return { IsAction = function(_, action) return action == name end, Consume = function(self) self.consumed = true end }
+end
+local entries, restored = {}, false
+contents.REGULAR = {}
+system.IsBlocked = function() return false end
+system.IsActive = function() return false end
+system.GetLastUsedOutfit = function() return "" end
+system.LoadOutfit = function() return true end
+system.Deactivate = function() restored = true end
+system.fields = { m_state = { GetParts = function() return {} end } }
+manager.AccessOutfitSystem = function() return true end
+manager.ShowButtonHints = function() end
+manager.PopulateList = function() end
+local function selectRegular()
+    wardrobeHooks.OnOutfitListEntryClick(manager, { entry = row.fields.m_data, action = event("click") }, function() end)
+end
+local screen = { m_isCursorOverManager = true }
+local edit = event("delete_wardrobe_set")
+wardrobeHooks.Setup(manager, system, screen, hints)
+selectRegular()
+wardrobeHooks.OnGlobalRelease(screen, edit, function() end)
+assert(not edit.consumed and not restored)
+manager.fields = {
+    m_outfitListDataSource = {
+        GetArray = function() return entries end,
+        Clear = function() entries = {} end,
+        AppendItem = function(_, value) entries[#entries + 1] = value end
+    },
+    m_outfitListDataView = { UpdateView = function() error("test refresh failure") end }
+}
+wardrobeHooks.Setup(manager, system, screen, hints)
+selectRegular()
+wardrobeHooks.OnGlobalRelease(screen, edit, function() end)
+assert(restored and not edit.consumed)
+manager.fields.m_outfitListDataView.UpdateView = function() end
+selectRegular()
+assert(wardrobeHooks.OnGlobalRelease(screen, edit, function() end))
+assert(edit.consumed and entries[1].Title == "Save" and entries[2].Title == "Cancel")
+wardrobeHooks.OnUninitialize()
 print("TransmogEX preset tests passed")

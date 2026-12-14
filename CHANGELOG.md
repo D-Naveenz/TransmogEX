@@ -6,6 +6,7 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ### Fixed
 
+- Restore the Equipment-EX edit controls through the live list data source. Display every reserved preset by its registered label with a yellow tint and lock icon.
 - Use stable Equipment-EX outfit IDs when checking write protection, capture wardrobe controls after setup, and show readable reservation and shower status labels.
 - Release the CET shower choice listener through redscript when leaving a session.
 
@@ -21,5 +22,7 @@ This file tracks changes that affect players, mod integrators, and people buildi
 - Versioned APIs for other mods to register and update their reserved outfits and manage temporary interaction clothing.
 
 ### Changed
+
+- Reserved preset registration now replaces a regular outfit with the same display label once per save and managed preset. The regular outfit's contents are discarded.
 
 - The native plugin and pinned RED4ext.SDK now build in production C++23 mode. Building from source requires MSVC 14.52 or later.

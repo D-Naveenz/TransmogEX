@@ -131,6 +131,38 @@ local function materialize(bridge, system, parts)
     return converted
 end
 
+local function replaceRegularOutfit(bridge, system, id)
+    if bridge:IsReplacementHandled(id) then return false end
+    local info = bridge:GetPresetInfo(id)
+    if not info.isReserved or not system:HasOutfit(id) then return false end
+    local exact, folded
+    local matches = 0
+    local label = info.displayName
+    for _, candidate in ipairs(system:GetOutfits()) do
+        if candidate ~= id and not reserved(candidate) then
+            local name = M.name(candidate)
+            if name == label then
+                exact = candidate
+                break
+            elseif name:lower() == label:lower() then
+                folded = candidate
+                matches = matches + 1
+            end
+        end
+    end
+    local target = exact or (matches == 1 and folded or nil)
+    if target then
+        if not system:DeleteOutfit(target) then
+            print("[TransmogEX] Could not replace regular outfit for " .. M.name(id))
+            return false
+        end
+    elseif matches > 1 then
+        print("[TransmogEX] Multiple regular outfits match " .. M.name(id) .. " by case")
+    end
+    bridge:MarkReplacementHandled(id)
+    return target ~= nil
+end
+
 local function register(bridge, owner, key, title, credential, parts, internal)
     local system = installed and M.liveSystem() or nil
     if not IsDefined(system) or not bridge:IsReady() or not verifyGuards() then return result.Unavailable end
@@ -143,7 +175,9 @@ local function register(bridge, owner, key, title, credential, parts, internal)
     local id = M.intern(owner .. "." .. key)
     if system:HasOutfit(id) then
         if not reserved(id) then return result.Conflict end
-        return bridge:MatchesOwner(id, credential) and result.AlreadyRegistered or result.Denied
+        if not bridge:MatchesOwner(id, credential) then return result.Denied end
+        if replaceRegularOutfit(bridge, system, id) then system:TriggerOutfitListEvent() end
+        return result.AlreadyRegistered
     end
     if reserved(id) and not bridge:MatchesOwner(id, credential) then return result.Denied end
     local initial = materialize(bridge, system, parts)
@@ -152,6 +186,7 @@ local function register(bridge, owner, key, title, credential, parts, internal)
         return result.Conflict
     end
     bridge:RecordPreset(id, title, owner, credential)
+    replaceRegularOutfit(bridge, system, id)
     system:TriggerOutfitListEvent()
     return result.Created
 end

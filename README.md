@@ -10,7 +10,7 @@ The current build targets Cyberpunk 2077 2.50 (`3.0.88.46235`). The development 
 
 ## Wardrobe and bathroom settings
 
-With Equipment-EX 1.3.3, select a saved outfit and use the wardrobe's **Edit** key hint. Make changes in the clothing grid, then choose **Save** or **Cancel**. Reserved outfits have a highlighted label. The **Nude** preset starts empty and can include any Equipment-EX clothing or accessories you want to keep during showers. An existing outfit called Nude remains a separate row.
+With Equipment-EX 1.3.3, select a saved outfit and use the wardrobe's **Edit** key hint. Make changes in the clothing grid, then choose **Save** or **Cancel**. Reserved outfits have a yellow label and lock icon. The **Nude** preset starts empty and can include any Equipment-EX clothing or accessories you want to keep during showers. On registration, TransmogEX replaces a regular **Nude** with its reserved outfit and discards the regular outfit's contents. The same replacement applies to presets registered by other mods.
 
 The **TransmogEX** CET overlay shows **Preset: Nude** when the reserved outfit is available or **Manual** with garment checkboxes otherwise. The toilet controls default to legwear. These settings apply to supported apartment and scripted showers, Native Interactions Framework showers, Flushing Etiquette seated toilets, and The Immersive Way shower and toilet scenes including Lizzie's variants. Use the existing hygiene add-on for hygiene and relief. Disable Immersive Striptease's toilet clothing option and other shower outfit switching while testing these features.
 
