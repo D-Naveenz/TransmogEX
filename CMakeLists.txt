@@ -36,6 +36,7 @@ install(DIRECTORY scripts/redscript/
 install(DIRECTORY scripts/cet/
   DESTINATION bin/x64/plugins/cyber_engine_tweaks/mods/TransmogEX
   CONFIGURATIONS Release FILES_MATCHING PATTERN "*.lua")
+install(FILES input/TransmogEX.xml DESTINATION r6/input CONFIGURATIONS Release)
 
 if(BUILD_TESTING)
   find_program(TRANSMOGEX_LUA NAMES lua lua5.4 luajit)

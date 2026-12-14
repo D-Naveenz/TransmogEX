@@ -1,6 +1,9 @@
 module TransmogEX.Wardrobe
 
 import TransmogEX.Player.{NudityPermission, ReadNudityPermission}
+import Codeware.UI.HubTextInput
+@if(ModuleExists("EquipmentEx"))
+import EquipmentEx.{OutfitPart, OutfitSystem}
 @if(ModuleExists("FlushingEtiquette"))
 import FlushingEtiquette.FEPlaces
 
@@ -30,6 +33,17 @@ public class PresetInfo {
   public let displayName: String;
   public let ownerNamespace: String;
   public let isReserved: Bool;
+}
+
+public class WardrobeListAccess {
+  public let source: ref<ScriptableDataSource>;
+  public let view: ref<ScriptableDataView>;
+}
+
+public class WardrobeOutfitSnapshot {
+  public let active: Bool;
+  public let lastUsed: CName;
+  public let parts: array<ref<PresetPart>>;
 }
 
 private class PresetReservation {
@@ -76,18 +90,117 @@ public class WardrobeSystem extends ScriptableSystem {
     return IsDefined(left) && IsDefined(right) && Equals(left, right);
   }
 
-  public func ReadWardrobeField(object: Variant, field: CName) -> Variant {
-    let type = Reflection.GetClassOf(object, true);
+  private func ReadWardrobeField(object: ref<IScriptable>, field: CName) -> Variant {
+    return this.ReadField(ToVariant(object), field);
+  }
+
+  private func ReadField(owner: Variant, field: CName) -> Variant {
+    let type = Reflection.GetClassOf(owner, true);
     if IsDefined(type) {
       let property = type.GetProperty(field);
       if IsDefined(property) {
-        return property.GetValue(object);
+        return property.GetValue(owner);
       };
     };
     return ToVariant(null);
   }
 
-  public func ShowReservedIcon(controller: ref<inkLogicController>, visible: Bool) {
+  public func GetWardrobeList(controller: ref<inkLogicController>) -> ref<WardrobeListAccess> {
+    let source = FromVariant<ref<ScriptableDataSource>>(this.ReadWardrobeField(controller, n"m_outfitListDataSource"));
+    let view = FromVariant<ref<ScriptableDataView>>(this.ReadWardrobeField(controller, n"m_outfitListDataView"));
+    if !IsDefined(source) || !IsDefined(view) {
+      return null;
+    };
+    let list = new WardrobeListAccess();
+    list.source = source;
+    list.view = view;
+    return list;
+  }
+
+  public func IsWardrobeSearchFocused(controller: ref<IScriptable>) -> Bool {
+    let input = FromVariant<ref<HubTextInput>>(this.ReadWardrobeField(controller, n"m_searchInput"));
+    return IsDefined(input) && input.IsFocused();
+  }
+
+  @if(ModuleExists("EquipmentEx"))
+  public func CaptureActiveOutfit(systemObject: ref<IScriptable>) -> ref<WardrobeOutfitSnapshot> {
+    let system = systemObject as OutfitSystem;
+    if !IsDefined(system) {
+      return null;
+    };
+    let snapshot = new WardrobeOutfitSnapshot();
+    snapshot.active = system.IsActive();
+    snapshot.lastUsed = system.GetLastUsedOutfit();
+    if snapshot.active {
+      let state = this.ReadWardrobeField(system, n"m_state");
+      let parts = this.ReadField(state, n"m_parts");
+      let empty: array<ref<OutfitPart>>;
+      if !Equals(VariantTypeName(parts), VariantTypeName(ToVariant(empty))) {
+        return null;
+      };
+      for source in FromVariant<array<ref<OutfitPart>>>(parts) {
+        let part = new PresetPart();
+        part.item = source.GetItemID();
+        part.slot = source.GetSlotID();
+        ArrayPush(snapshot.parts, part);
+      };
+    };
+    return snapshot;
+  }
+
+  @if(!ModuleExists("EquipmentEx"))
+  public func CaptureActiveOutfit(systemObject: ref<IScriptable>) -> ref<WardrobeOutfitSnapshot> = null;
+
+  private func SetEditRow(type: ref<ReflectionClass>, row: ref<IScriptable>, id: CName, title: String, position: Int32) {
+    type.GetProperty(n"Name").SetValue(row, id);
+    type.GetProperty(n"Title").SetValue(row, title);
+    type.GetProperty(n"Color").SetValue(row, n"MainColors.ActiveBlue");
+    type.GetProperty(n"Postition").SetValue(row, position);
+  }
+
+  public func ShowWardrobeEditRows(list: ref<WardrobeListAccess>, save: ref<IScriptable>, cancel: ref<IScriptable>) -> Bool {
+    if !IsDefined(list) || !IsDefined(list.source) || !IsDefined(list.view)
+      || !IsDefined(save) || !IsDefined(cancel) {
+      return false;
+    };
+    let type = Reflection.GetClass(n"EquipmentEx.OutfitListEntryData");
+    if !IsDefined(type) || !IsDefined(type.GetProperty(n"Name")) || !IsDefined(type.GetProperty(n"Title"))
+      || !IsDefined(type.GetProperty(n"Color")) || !IsDefined(type.GetProperty(n"Postition"))
+      || !IsDefined(type.GetProperty(n"IsRemovable")) {
+      return false;
+    };
+    this.SetEditRow(type, save, n"TXEX.UI_SAVE", "Save", 1);
+    this.SetEditRow(type, cancel, n"TXEX.UI_CANCEL", "Cancel", 2);
+    let entries = list.source.GetArray();
+    let name = type.GetProperty(n"Name");
+    let removable = type.GetProperty(n"IsRemovable");
+    list.source.Clear();
+    list.source.AppendItem(save);
+    list.source.AppendItem(cancel);
+    for entry in entries {
+      if NotEquals(FromVariant<CName>(name.GetValue(entry)), n"") {
+        removable.SetValue(entry, false);
+        list.source.AppendItem(entry);
+      };
+    };
+    list.view.EnableSorting();
+    list.view.Sort();
+    list.view.DisableSorting();
+    return true;
+  }
+
+  public func DecorateOutfitRow(controller: ref<inkLogicController>) {
+    let label = controller.GetChildWidgetByPath(n"titleAndCheckbox/FilterName") as inkText;
+    if !IsDefined(label) {
+      return;
+    };
+    // Equipment-EX has just drawn its own label, which contains the outfit ID.
+    let reservation = this.Find(StringToName(label.GetText()));
+    let visible = IsDefined(reservation);
+    if visible {
+      label.SetText(NameToString(reservation.title));
+      label.BindProperty(n"tintColor", n"MainColors.Yellow");
+    };
     let root = controller.GetRootCompoundWidget();
     if !IsDefined(root) {
       return;

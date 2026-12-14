@@ -38,7 +38,7 @@ If CMake finds Lua on PATH, CTest also runs the preset and clothing tests with m
 
 Debug compilation uses `/Z7` to embed debug information in object files. This avoids the compiler's shared PDB writer, which produced C1902 on the local SDK rebuild. The linker still generates a Debug PDB for the plugin.
 
-The Release install command stages the plugin at `out/stage/red4ext/plugins/TransmogEX/TransmogEX.dll` with its license notices, the REDscript modules at `out/stage/r6/scripts/TransmogEX/`, and the CET adapter at `out/stage/bin/x64/plugins/cyber_engine_tweaks/mods/TransmogEX/`. Build, CTest, and staging run entirely in the repository.
+The Release install command stages the plugin at `out/stage/red4ext/plugins/TransmogEX/TransmogEX.dll` with its license notices, the REDscript modules at `out/stage/r6/scripts/TransmogEX/`, the CET adapter at `out/stage/bin/x64/plugins/cyber_engine_tweaks/mods/TransmogEX/`, and the input definition at `out/stage/r6/input/TransmogEX.xml`. Build, CTest, and staging run entirely in the repository.
 
 ## Compile scripts offline
 
@@ -78,3 +78,4 @@ The repeatable offline graph indexes first-party code supported by Graphify's pa
 6. Repeat representative checks with Equipment-EX enabled and disabled on separate launches. Look for one `[Compatibility]` outfit-service result per loaded session, `true` with Equipment-EX and `false` without it. Record the runtime results and the clone's observed path in [compatibility notes](compatibility.md) before marking the feature release-ready.
 7. Edit a regular outfit and the reserved Nude outfit. Test save, cancel, closing the screen, preset persistence, and individual and bulk deletion. With two consumer mods, verify owner updates and rejected writes from the other mod. Use a disposable save to verify that the outfits are ordinary Equipment-EX outfits after removing TransmogEX and its dependents.
 8. Exercise the vanilla H10 shower, its scripted Playing for Time shower, apartment showers recognized by their enter action, a standard NIF shower, a Flushing Etiquette seated toilet, and The Immersive Way and Lizzie's variants. Check accessory retention, pose switching, immediate exit, save reload, and the censor setting. Verify that standing flushes leave clothing alone and that hygiene and relief still run once through the original integration.
+9. Confirm re INPUT Mod Loader merged `TXEX_EditOutfit` into the UI menu context. Use the loader log under `red4ext/plugins/input_loader/` and inspect its generated context and mapping files. Check the hint on entering the wardrobe with a saved outfit equipped and after moving the pointer to the clothing grid. Test Z or Y/Triangle and search-box focus.

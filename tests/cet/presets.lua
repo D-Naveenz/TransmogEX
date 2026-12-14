@@ -105,8 +105,19 @@ local bridge = {
     end,
     IsReplacementHandled = function(_, name) return reservations[name].handled end,
     MarkReplacementHandled = function(_, name) reservations[name].handled = true end,
-    ReadWardrobeField = function(_, object, name) return object.fields and object.fields[name] end,
-    ShowReservedIcon = function(_, row, visible) row.icon = visible end
+    GetWardrobeList = function(_, object) return object.list end,
+    CaptureActiveOutfit = function() return { active = false, parts = {} } end,
+    IsWardrobeSearchFocused = function(_, screen) return screen.typing == true end,
+    DecorateOutfitRow = function(_, row)
+        if row.failDecoration then error("test decoration failure") end
+        local info = reservations[row.label]
+        row.icon = info ~= nil
+        if info then
+            row.label = info.displayName
+            row.color = "MainColors.Yellow"
+        end
+    end,
+    ShowWardrobeEditRows = function(_, list) return list:render() end
 }
 local systems = { [outfitClass] = system, [bridgeClass] = bridge }
 Game = {
@@ -180,78 +191,87 @@ presets.override = function(_, method, _, handler) wardrobeHooks[method] = handl
 ObserveAfter = function(_, method, handler) wardrobeHooks[method] = handler end
 ObserveBefore = ObserveAfter
 FromVariant = function(value) return value end
-ToVariant = FromVariant
+ToVariant = function() error("CET cannot box this controller handle") end
 EnumInt = FromVariant
 require("wardrobe").install()
 local manager = {}
-local entry = {}
-local calls = 0
-local function original(value)
-    assert(value == entry)
-    calls = calls + 1
-    return true
-end
+system.IsActive = function() return false end
+local shown = {}
+local hints = {
+    AddButtonHint = function(_, name, title) shown[name] = title end,
+    RemoveButtonHint = function(_, name) shown[name] = nil end
+}
 wardrobeHooks.Setup(manager, system, nil, nil)
-assert(wardrobeHooks.ShowButtonHints(manager, entry, original))
-assert(calls == 1)
-local hints = { RemoveButtonHint = function() calls = calls + 1 end }
+wardrobeHooks.ShowButtonHints(manager, nil)
 wardrobeHooks.Setup(manager, system, nil, hints)
-assert(wardrobeHooks.ShowButtonHints(manager, entry, original))
-assert(calls == 3)
+wardrobeHooks.ShowButtonHints(manager, nil)
+assert(shown.TXEX_EditOutfit == nil)
 wardrobeHooks.OnUninitialize()
-assert(wardrobeHooks.ShowButtonHints(manager, entry, original))
-assert(calls == 4)
 
-local row = { fields = { m_data = { Name = "TXEX.NUDE", Title = "TXEX.NUDE", IsRemovable = true } } }
-local function draw()
-    row.label = row.fields.m_data.Title
-    row.color = row.fields.m_data.Color or "MainColors.Red"
+local row = {}
+local function draw(name)
+    row.label = name
+    row.color = "MainColors.Red"
+    wardrobeHooks.UpdateView(row)
 end
-wardrobeHooks.UpdateView(row, draw)
-assert(row.label == "Nude" and row.color == "MainColors.Yellow" and row.icon and not row.fields.m_data.IsRemovable)
-row.fields.m_data = { Name = "REGULAR", Title = "Regular", IsRemovable = true }
-wardrobeHooks.UpdateView(row, draw)
-assert(row.label == "Regular" and row.color == "MainColors.Red" and not row.icon and row.fields.m_data.IsRemovable)
+draw("TXEX.NUDE")
+assert(row.label == "Nude" and row.color == "MainColors.Yellow" and row.icon)
+draw("EXAMPLE.RETRY")
+assert(row.label == "Corpo" and row.color == "MainColors.Yellow" and row.icon)
+draw("Regular")
+assert(row.label == "Regular" and row.color == "MainColors.Red" and not row.icon)
+row.failDecoration = true
+draw("Regular")
+assert(row.label == "Regular" and not row.icon)
 
-NewObject = function() return {} end
 local function event(name)
     return { IsAction = function(_, action) return action == name end, Consume = function(self) self.consumed = true end }
 end
-local entries, restored = {}, false
+local restored = false
 contents.REGULAR = {}
 system.IsBlocked = function() return false end
 system.IsActive = function() return false end
 system.GetLastUsedOutfit = function() return "" end
 system.LoadOutfit = function() return true end
 system.Deactivate = function() restored = true end
-system.fields = { m_state = { GetParts = function() return {} end } }
 manager.AccessOutfitSystem = function() return true end
-manager.ShowButtonHints = function() end
 manager.PopulateList = function() end
 local function selectRegular()
-    wardrobeHooks.OnOutfitListEntryClick(manager, { entry = row.fields.m_data, action = event("click") }, function() end)
+    wardrobeHooks.OnOutfitListEntryClick(manager, { entry = { Name = "REGULAR" }, action = event("click") }, function() end)
 end
-local screen = { m_isCursorOverManager = true }
-local edit = event("delete_wardrobe_set")
+local screen = { m_isCursorOverManager = false }
+local edit = event("TXEX_EditOutfit")
+NewObject = function(class)
+    assert(class == "EquipmentEx.OutfitListEntryData")
+    return {}
+end
 wardrobeHooks.Setup(manager, system, screen, hints)
 selectRegular()
+assert(shown.TXEX_EditOutfit == "Edit")
+wardrobeHooks.ShowButtonHints(manager, nil)
+assert(shown.TXEX_EditOutfit == "Edit")
+shown.drop_item = "Delete Outfit"
+wardrobeHooks.ShowButtonHints(manager, { Name = "TXEX.NUDE" })
+assert(shown.drop_item == nil)
 wardrobeHooks.OnGlobalRelease(screen, edit, function() end)
 assert(not edit.consumed and not restored)
-manager.fields = {
-    m_outfitListDataSource = {
-        GetArray = function() return entries end,
-        Clear = function() entries = {} end,
-        AppendItem = function(_, value) entries[#entries + 1] = value end
-    },
-    m_outfitListDataView = { UpdateView = function() error("test refresh failure") end }
-}
+manager.list = { render = function() error("test refresh failure") end }
 wardrobeHooks.Setup(manager, system, screen, hints)
 selectRegular()
 wardrobeHooks.OnGlobalRelease(screen, edit, function() end)
 assert(restored and not edit.consumed)
-manager.fields.m_outfitListDataView.UpdateView = function() end
-selectRegular()
+manager.list.render = function() return true end
+system.IsActive = function() return true end
+system.GetLastUsedOutfit = function() return "REGULAR" end
+system.IsEquipped = function(_, name) return name == "REGULAR" end
+wardrobeHooks.Setup(manager, system, screen, hints)
+assert(shown.TXEX_EditOutfit == "Edit")
+screen.typing = true
+wardrobeHooks.OnGlobalRelease(screen, edit, function() end)
+assert(not edit.consumed)
+screen.typing = false
 assert(wardrobeHooks.OnGlobalRelease(screen, edit, function() end))
-assert(edit.consumed and entries[1].Title == "Save" and entries[2].Title == "Cancel")
+assert(edit.consumed and shown.TXEX_EditOutfit == nil)
 wardrobeHooks.OnUninitialize()
+assert(shown.TXEX_EditOutfit == nil)
 print("TransmogEX preset tests passed")

@@ -6,6 +6,8 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ### Fixed
 
+- Add a dedicated Input Loader action for Equipment-EX's Edit hint and shortcut. Render managed labels and lock icons after Equipment-EX finishes drawing each row.
+- Keep Equipment-EX wardrobe labels visible if a decoration hook fails, and convert controller handles to variants inside redscript.
 - Restore the Equipment-EX edit controls through the live list data source. Display every reserved preset by its registered label with a yellow tint and lock icon.
 - Use stable Equipment-EX outfit IDs when checking write protection, capture wardrobe controls after setup, and show readable reservation and shower status labels.
 - Release the CET shower choice listener through redscript when leaving a session.

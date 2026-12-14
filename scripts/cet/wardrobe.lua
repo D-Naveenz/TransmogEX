@@ -6,16 +6,17 @@ local popupClass = "EquipmentEx.OutfitSavePopup"
 local rowClass = "EquipmentEx.OutfitListEntryController"
 local saveID, cancelID = "TXEX.UI_SAVE", "TXEX.UI_CANCEL"
 local selected, draft, pendingRestore, view
-local editAction = "delete_wardrobe_set"
+local editAction = "TXEX_EditOutfit"
+local reported = {}
 
 local function action(name)
     return CName.new(name)
 end
 
-local function readField(object, name)
-    local bridge = presets.bridge()
-    if IsDefined(bridge) then
-        return FromVariant(bridge:ReadWardrobeField(ToVariant(object), action(name)))
+local function reportOnce(operation, failure)
+    if not reported[operation] then
+        reported[operation] = true
+        print("[TransmogEX] " .. operation .. ": " .. tostring(failure))
     end
 end
 
@@ -26,24 +27,12 @@ local function isCurrent(manager)
     return IsDefined(bridge) and bridge:IsSameWardrobeController(view.manager, manager)
 end
 
-local function titleRow(id, title, position)
-    local entry = NewObject("EquipmentEx.OutfitListEntryData")
-    entry.Name = presets.intern(id)
-    entry.Title = title
-    entry.Color = action("MainColors.ActiveBlue")
-    entry.Postition = position
-    entry.Action = Enum.new("EquipmentEx.OutfitListAction", "Save")
-    return entry
-end
-
-local function capture(system)
-    local state = readField(system, "m_state")
-    if not IsDefined(state) then return nil end
-    return {
-        active = system:IsActive(),
-        lastUsed = system:GetLastUsedOutfit(),
-        parts = presets.copyParts(state:GetParts())
-    }
+local function syncEditHint()
+    if not view or not IsDefined(view.hints) then return end
+    view.hints:RemoveButtonHint(action(editAction))
+    if selected and not draft and IsDefined(view.system) and view.system:HasOutfit(selected) then
+        view.hints:AddButtonHint(action(editAction), "Edit")
+    end
 end
 
 local function restore(system, snapshot)
@@ -54,7 +43,7 @@ local function restore(system, snapshot)
     end
     system:UnequipAll()
     for _, part in ipairs(snapshot.parts) do
-        system:EquipItem(part:GetItemID(), part:GetSlotID())
+        system:EquipItem(part.item, part.slot)
     end
     system:SetLastUsedOutfit(snapshot.lastUsed)
     system:TriggerActivationEvent(snapshot.lastUsed)
@@ -78,23 +67,12 @@ local function cancel(refresh)
 end
 
 local function populateDraft()
-    local source, dataView = view.source, view.dataView
-    local entries = source:GetArray()
-    source:Clear()
-    source:AppendItem(titleRow(saveID, "Save", 1))
-    source:AppendItem(titleRow(cancelID, "Cancel", 2))
-    for _, entry in ipairs(entries) do
-        if draft.system:HasOutfit(entry.Name) then
-            entry.IsRemovable = false
-            source:AppendItem(entry)
-        end
-    end
-    dataView:UpdateView()
+    return presets.bridge():ShowWardrobeEditRows(view.list, draft.save, draft.cancel)
 end
 
 local function populateOrRevert()
     local ok, failure = pcall(populateDraft)
-    if ok then return true end
+    if ok and failure then return true end
     print("[TransmogEX] Could not show outfit edit controls: " .. tostring(failure))
     local manager = draft.manager
     if not cancel(false) then
@@ -111,16 +89,23 @@ local function enter(manager)
     if not IsDefined(system) or not selected or draft or pendingRestore
         or manager.m_enabled == false or not system:HasOutfit(selected)
         or not manager:AccessOutfitSystem() then return false end
-    if not IsDefined(view.source) or not IsDefined(view.dataView) then
+    if not IsDefined(view.list) then
         print("[TransmogEX] Outfit list controls are unavailable for editing")
         return false
     end
-    local snapshot = capture(system)
-    if not snapshot or not system:LoadOutfit(selected) then return false end
-    draft = { manager = manager, system = system, id = selected, snapshot = snapshot }
+    local save = NewObject("EquipmentEx.OutfitListEntryData")
+    local cancelRow = NewObject("EquipmentEx.OutfitListEntryData")
+    if not IsDefined(save) or not IsDefined(cancelRow) then return false end
+    local ok, snapshot = pcall(function() return presets.bridge():CaptureActiveOutfit(system) end)
+    if not ok then
+        reportOnce("Could not capture pre-edit outfit", snapshot)
+        return false
+    end
+    if not IsDefined(snapshot) or not system:LoadOutfit(selected) then return false end
+    draft = { manager = manager, system = system, id = selected, snapshot = snapshot, save = save, cancel = cancelRow }
     presets.setEdit(selected)
     if not populateOrRevert() then return false end
-    manager:ShowButtonHints(nil)
+    syncEditHint()
     return true
 end
 
@@ -137,6 +122,7 @@ local function close()
         clearDraft()
     end
     selected = nil
+    syncEditHint()
     view = nil
 end
 
@@ -149,29 +135,27 @@ end
 function M.install()
     ObserveAfter(managerClass, "Setup", function(self, system, screen, hints)
         close()
+        local ok, list = pcall(function() return presets.bridge():GetWardrobeList(self) end)
+        if not ok then reportOnce("Could not resolve wardrobe list", list) end
         view = {
             manager = self,
             system = IsDefined(system) and system or (self.m_outfitSystem or presets.liveSystem()),
             hints = IsDefined(hints) and hints or self.m_buttonHints,
-            source = readField(self, "m_outfitListDataSource"),
-            dataView = readField(self, "m_outfitListDataView")
+            list = ok and list or nil
         }
+        if IsDefined(view.system) and view.system:IsActive() then
+            local equipped = view.system:GetLastUsedOutfit()
+            if view.system:HasOutfit(equipped) and view.system:IsEquipped(equipped) then selected = equipped end
+        end
+        syncEditHint()
     end)
 
-    presets.override(rowClass, "UpdateView", 0, function(self, wrapped)
-        local entry = readField(self, "m_data")
-        local info = IsDefined(entry) and presets.info(entry.Name)
-        local reserved = info and info.isReserved == true
-        if reserved then
-            entry.Title = info.displayName
-            entry.Color = action("MainColors.Yellow")
-            entry.IsRemovable = false
-        end
-        wrapped()
-        local bridge = presets.bridge()
-        if IsDefined(bridge) then
-            bridge:ShowReservedIcon(self, reserved == true)
-        end
+    ObserveAfter(rowClass, "UpdateView", function(self)
+        local ok, failure = pcall(function()
+            local bridge = presets.bridge()
+            if IsDefined(bridge) then bridge:DecorateOutfitRow(self) end
+        end)
+        if not ok then reportOnce("Could not style wardrobe row", failure) end
     end)
 
     presets.override(managerClass, "PopulateList", 0, function(self, wrapped)
@@ -179,19 +163,13 @@ function M.install()
         if draft and isCurrent(self) then populateOrRevert() end
     end)
 
-    presets.override(managerClass, "ShowButtonHints", 1, function(self, entry, wrapped)
-        local result = wrapped(entry)
-        if not isCurrent(self) or not IsDefined(view.hints) then return result end
-        local hints = view.hints
-        hints:RemoveButtonHint(action(editAction))
+    ObserveAfter(managerClass, "ShowButtonHints", function(self, entry)
+        if not isCurrent(self) or not IsDefined(view.hints) then return end
         if IsDefined(entry) then
             local info = presets.info(entry.Name)
-            if info and info.isReserved then hints:RemoveButtonHint(action("drop_item")) end
+            if info and info.isReserved then view.hints:RemoveButtonHint(action("drop_item")) end
         end
-        if selected and not draft and IsDefined(view.system) and view.system:HasOutfit(selected) then
-            hints:AddButtonHint(action(editAction), "Edit")
-        end
-        return result
+        syncEditHint()
     end)
 
     presets.override(managerClass, "OnOutfitListEntryClick", 1, function(self, evt, wrapped)
@@ -205,10 +183,10 @@ function M.install()
                 system:SetLastUsedOutfit(draft.id)
                 clearDraft()
                 self:PopulateList()
-                self:ShowButtonHints(nil)
+                syncEditHint()
             elseif click and id == action(cancelID) then
                 cancel(true)
-                self:ShowButtonHints(nil)
+                syncEditHint()
             end
             return
         end
@@ -221,13 +199,16 @@ function M.install()
         end
         local info = presets.info(id)
         if evt.action:IsAction(action("drop_item")) and info and info.isReserved then return end
-        return wrapped(evt)
+        local result = wrapped(evt)
+        if click then syncEditHint() end
+        return result
     end)
 
     presets.override(screenClass, "OnGlobalRelease", 1, function(self, event, wrapped)
         local manager = view and view.manager
         if event:IsAction(action(editAction)) and IsDefined(manager)
-            and self.m_isCursorOverManager and not IsDefined(manager.m_popupToken) and enter(manager) then
+            and not IsDefined(manager.m_popupToken)
+            and not presets.bridge():IsWardrobeSearchFocused(self) and enter(manager) then
             event:Consume()
             return true
         end
