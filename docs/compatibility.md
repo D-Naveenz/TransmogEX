@@ -1,0 +1,45 @@
+# Cyberpunk 2077 compatibility notes
+
+## Observed local setup
+
+Inspected on 2026-12-14. All game paths below are relative to `C:\Program Files (x86)\Steam\steamapps\common\Cyberpunk 2077`. The existing logs establish the local baseline. The TransmogEX manual runtime smoke test is **pending**.
+
+| Component | Observed version | Local evidence |
+| --- | --- | --- |
+| Cyberpunk 2077 | 2.50, executable version `3.0.88.46235` | `bin/x64/Cyberpunk2077.exe` fixed numeric version fields and the RED4ext loader log. |
+| RED4ext | 1.31.1 | `red4ext/logs/red4ext-2026-12-14-01-54-25.log`. |
+| redscript | 0.5.32 | Vortex's `vortex.deployment.json`. `r6/logs/redscript_rCURRENT.log` recorded successful compilation to `r6/cache/final.redscripts.modded` in the inspected run. |
+| Equipment-EX | 1.3.1 | Vortex's `vortex.deployment.json` and the installed bundle at `r6/scripts/EquipmentEx/`. |
+| Codeware | 1.21.6 | `red4ext/plugins/Codeware/Codeware.log`. Scripting declarations ship as `.reds` sources under `red4ext/plugins/Codeware/Scripts/`. |
+| ArchiveXL and TweakXL | 1.28.13 and 1.12.2 | The same RED4ext loader log records both successful loads. |
+| Cyber Engine Tweaks | 1.38.1 | `bin/x64/plugins/cyber_engine_tweaks/cyber_engine_tweaks.log` recorded it against executable version `3.0.88.46235`. |
+
+The pinned SDK commit `73092eaace95f65a5859eaadef1da5bc4682f23e` defines `RED4EXT_V1_RUNTIME_VERSION_2_50` for these executable version fields. The plugin declares that exact runtime in `Query` and uses loader API v1, which RED4ext 1.31.1 accepts. Recheck the SDK and the installed stack when the game is updated. [Pinned runtime header](https://github.com/D-Naveenz/RED4ext.SDK/blob/73092eaace95f65a5859eaadef1da5bc4682f23e/include/RED4ext/Api/v1/Runtime.hpp) · [RED4ext 1.31.1 loader source](https://github.com/wopss/RED4ext/blob/v1.31.1/src/dll/Systems/PluginSystem.cpp)
+
+## Loader and script lifecycle
+
+| Layer | Readiness rule |
+| --- | --- |
+| RED4ext | The loader calls `Query` for metadata and `Main(Load)` during early initialization. Use the provided logger at load. For future calls into RTTI or other game services, choose a game state where the relevant service is ready. A player or loaded save may require an additional session event. |
+| redscript | Compilation resolves modules, classes, and native declarations. In the installed setup, RED4ext recorded plugin loads before invoking `scc`. A compiled module can still need a live session and initialized systems when its functions are called. Resolve `GameInstance` and scriptable systems within that lifecycle and check that references exist before using them. |
+| CET | Access `Game`, reflected game types, and `GetMod()` from `onInit` or later. Use session events for operations that require an attached player. Release retained player references when the session ends. |
+
+These are readiness checks for each layer. Cross-mod calls should depend on the interface and lifecycle they actually need. [RED4ext custom game states](https://docs.red4ext.com/mod-developers/custom-game-states) · [redscript tooling](https://github.com/jac3km4/redscript) · [CET lifecycle guidance](https://wiki.redmodding.org/cyber-engine-tweaks/upgrade-guide) · [NativeDB](https://nativedb.red4ext.com/)
+
+## Equipment-EX integration
+
+The installed `r6/scripts/EquipmentEx/EquipmentEx.reds` declares `module EquipmentEx`. Companion files `EquipmentEx.Global.reds` and `EquipmentEx.Localization.reds` contain global wrappers and localization. The bundle checks for Codeware 1.21.4, ArchiveXL 1.28.12, and TweakXL 1.12.2 through their `Require` methods. [Equipment-EX on Nexus Mods](https://www.nexusmods.com/cyberpunk2077/mods/6945) · [Equipment-EX upstream](https://github.com/psiberx/cp2077-equipment-ex)
+
+| Need | Entry points observed in the installed bundle |
+| --- | --- |
+| Inventory and wardrobe | `InventoryHelper.GetInstance(game)` resolves the scriptable helper. `GetAvailableItems()` returns inventory UI data. The helper also exposes `GetPlayerItems`, `GetStashItems`, and `GetWardrobeItems`. |
+| Find a saved outfit | `OutfitSystem.GetInstance(game)` resolves the scriptable outfit system. Use `GetOutfits()` for names, `HasOutfit(name)` to check existence, and `GetOutfitParts(name)` for saved parts. `OutfitState.GetOutfit(name)` is used internally by the system. |
+| Equip an item | `OutfitSystem.EquipItem` accepts a `TweakDBID` or `ItemID` and an optional slot, and returns `Bool`. |
+| Apply an outfit | `OutfitSystem.LoadOutfit(name)` applies a saved outfit and returns `false` when blocked or when the outfit is missing. |
+| Save an outfit | `OutfitSystem.SaveOutfit(name, overwrite)` saves the active outfit. The overwrite argument is optional and the result is a `Bool`. |
+
+Treat the installed bundle as the local source of truth and check signatures against the version a feature will support. Outfit persistence, player-session timing, and coexistence with other inventory wrappers still need feature-specific runtime verification. [Upstream OutfitSystem](https://github.com/psiberx/cp2077-equipment-ex/blob/master/scripts/OutfitSystem.reds)
+
+## Codeware integration
+
+The installed `red4ext/plugins/Codeware/Codeware.dll` exposes `Main`, `Query`, and `Supports` in its PE export table. Codeware documents a scripting interface for redscript and CET. Use that interface when a feature needs it. The presence of C++ headers alone does not establish a callable DLL interface. The foundation has no Codeware runtime dependency. [Codeware on Nexus Mods](https://www.nexusmods.com/cyberpunk2077/mods/7780) · [Codeware upstream](https://github.com/psiberx/cp2077-codeware) · [Codeware API wiki](https://github.com/psiberx/cp2077-codeware/wiki)
