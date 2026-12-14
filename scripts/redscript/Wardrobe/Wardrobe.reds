@@ -1,7 +1,7 @@
 module TransmogEX.Wardrobe
 
 import TransmogEX.Player.{NudityPermission, ReadNudityPermission}
-import Codeware.UI.{HubTextInput, inkCustomController, SimpleButton}
+import Codeware.UI.HubTextInput
 import EquipmentEx.{OutfitPart, OutfitSystem}
 @if(ModuleExists("FlushingEtiquette"))
 import FlushingEtiquette.FEPlaces
@@ -39,16 +39,16 @@ public class WardrobeOutfitSnapshot {
   public let parts: array<ref<PresetPart>>;
 }
 
-public class WardrobeEditControls {
+public class WardrobeEditControls extends inkLogicController {
   private let header: wref<inkCompoundWidget>;
   private let title: wref<inkWidget>;
   private let row: ref<inkHorizontalPanel>;
-  private let edit: ref<SimpleButton>;
-  private let save: ref<SimpleButton>;
-  private let cancel: ref<SimpleButton>;
-  private let instance: Int32;
+  private let edit: wref<inkWidget>;
+  private let save: wref<inkWidget>;
+  private let cancel: wref<inkWidget>;
+  private let pendingAction: CName;
 
-  public func Attach(manager: ref<inkLogicController>, instance: Int32) -> Bool {
+  public func Attach(manager: ref<inkLogicController>) -> Bool {
     this.header = manager.GetChildWidgetByPath(n"header") as inkCompoundWidget;
     if !IsDefined(this.header) {
       return false;
@@ -57,15 +57,15 @@ public class WardrobeEditControls {
     if !IsDefined(this.title) {
       return false;
     };
-    this.instance = instance;
     this.row = new inkHorizontalPanel();
     this.row.SetName(n"TXEX_EditActions");
     this.row.SetChildMargin(inkMargin(0.0, 0.0, 8.0, 0.0));
     this.row.Reparent(this.header, 0);
+    this.row.AttachController(this);
     this.title.Reparent(this.row, 0);
-    this.edit = this.AddButton(n"TXEX_Edit", "Edit", n"OnEdit");
-    this.save = this.AddButton(n"TXEX_Save", "Save", n"OnSave");
-    this.cancel = this.AddButton(n"TXEX_Cancel", "Cancel", n"OnCancel");
+    this.edit = this.AddButton(n"TXEX_Edit", "Edit", n"OnEditRelease");
+    this.save = this.AddButton(n"TXEX_Save", "Save", n"OnSaveRelease");
+    this.cancel = this.AddButton(n"TXEX_Cancel", "Cancel", n"OnCancelRelease");
     if !this.SetState(false, false) {
       this.Detach();
       return false;
@@ -73,32 +73,52 @@ public class WardrobeEditControls {
     return true;
   }
 
-  private func AddButton(name: CName, label: String, callback: CName) -> ref<SimpleButton> {
-    let button = SimpleButton.Create();
-    button.SetName(name);
-    button.SetText(label);
-    let widget = button.GetRootWidget();
-    if !IsDefined(widget) {
-      return null;
-    };
-    let text = button.GetChildWidgetByPath(n"label") as inkText;
-    if IsDefined(text) {
-      text.SetFontSize(28);
-    };
+  private func AddButton(name: CName, label: String, callback: CName) -> wref<inkWidget> {
+    let widget = new inkCanvas();
+    widget.SetName(name);
     widget.SetSize(108.0, 42.0);
     widget.SetAffectsLayoutWhenHidden(false);
-    button.RegisterToCallback(n"OnBtnClick", this, callback);
-    button.Reparent(this.row);
-    return button;
+    widget.SetInteractive(true);
+    this.AddButtonShape(widget, n"cell_bg", n"MainColors.Fullscreen_PrimaryBackgroundDarkest");
+    this.AddButtonShape(widget, n"cell_fg", n"MainColors.Red");
+    let text = new inkText();
+    text.SetName(n"label");
+    text.SetText(label);
+    text.SetFontFamily("base\\gameplay\\gui\\fonts\\raj\\raj.inkfontfamily");
+    text.SetFontStyle(n"Medium");
+    text.SetFontSize(28);
+    text.SetAnchor(inkEAnchor.Fill);
+    text.SetHorizontalAlignment(textHorizontalAlignment.Center);
+    text.SetVerticalAlignment(textVerticalAlignment.Center);
+    text.SetStyle(r"base\\gameplay\\gui\\common\\main_colors.inkstyle");
+    text.BindProperty(n"tintColor", n"MainColors.Blue");
+    text.SetInteractive(false);
+    text.Reparent(widget);
+    widget.Reparent(this.row);
+    widget.RegisterToCallback(n"OnRelease", this, callback);
+    return widget;
+  }
+
+  private func AddButtonShape(button: ref<inkCanvas>, part: CName, color: CName) {
+    let shape = new inkImage();
+    shape.SetAtlasResource(r"base\\gameplay\\gui\\common\\shapes\\atlas_shapes_sync.inkatlas");
+    shape.SetTexturePart(part);
+    shape.SetAnchor(inkEAnchor.Fill);
+    shape.SetNineSliceScale(true);
+    shape.SetNineSliceGrid(inkMargin(0.0, 0.0, 10.0, 0.0));
+    shape.SetStyle(r"base\\gameplay\\gui\\common\\main_colors.inkstyle");
+    shape.BindProperty(n"tintColor", color);
+    shape.SetInteractive(false);
+    shape.Reparent(button);
   }
 
   public func SetState(hasSelection: Bool, editing: Bool) -> Bool {
     if !this.IsAttached() {
       return false;
     };
-    this.edit.GetRootWidget().SetVisible(hasSelection && !editing);
-    this.save.GetRootWidget().SetVisible(editing);
-    this.cancel.GetRootWidget().SetVisible(editing);
+    this.edit.SetVisible(hasSelection && !editing);
+    this.save.SetVisible(editing);
+    this.cancel.SetVisible(editing);
     return true;
   }
 
@@ -108,24 +128,20 @@ public class WardrobeEditControls {
       && this.HasButton(this.edit) && this.HasButton(this.save) && this.HasButton(this.cancel);
   }
 
-  private func HasButton(button: ref<SimpleButton>) -> Bool {
-    if IsDefined(button) {
-      let root = button.GetRootWidget();
-      let row: wref<inkWidget> = this.row;
-      return IsDefined(root) && Equals(root.GetParentWidget(), row);
-    };
-    return false;
+  private func HasButton(button: wref<inkWidget>) -> Bool {
+    let row: wref<inkWidget> = this.row;
+    return IsDefined(button) && Equals(button.GetParentWidget(), row);
   }
 
   public func Detach() {
     if IsDefined(this.edit) {
-      this.edit.UnregisterFromCallback(n"OnBtnClick", this, n"OnEdit");
+      this.edit.UnregisterFromCallback(n"OnRelease", this, n"OnEditRelease");
     };
     if IsDefined(this.save) {
-      this.save.UnregisterFromCallback(n"OnBtnClick", this, n"OnSave");
+      this.save.UnregisterFromCallback(n"OnRelease", this, n"OnSaveRelease");
     };
     if IsDefined(this.cancel) {
-      this.cancel.UnregisterFromCallback(n"OnBtnClick", this, n"OnCancel");
+      this.cancel.UnregisterFromCallback(n"OnRelease", this, n"OnCancelRelease");
     };
     if IsDefined(this.header) && IsDefined(this.row) {
       if IsDefined(this.title) {
@@ -139,14 +155,26 @@ public class WardrobeEditControls {
     this.cancel = null;
     this.header = null;
     this.title = null;
+    this.pendingAction = n"";
   }
 
-  private cb func OnEdit() { this.Request(this.instance, n"Edit"); }
-  private cb func OnSave() { this.Request(this.instance, n"Save"); }
-  private cb func OnCancel() { this.Request(this.instance, n"Cancel"); }
+  private cb func OnEditRelease(event: ref<inkPointerEvent>) { this.QueueAction(this.edit, event); }
+  private cb func OnSaveRelease(event: ref<inkPointerEvent>) { this.QueueAction(this.save, event); }
+  private cb func OnCancelRelease(event: ref<inkPointerEvent>) { this.QueueAction(this.cancel, event); }
 
-  // The wardrobe adapter routes both the buttons and the keyboard shortcut to the same draft.
-  public func Request(instance: Int32, command: CName) {}
+  private func QueueAction(button: wref<inkWidget>, event: ref<inkPointerEvent>) {
+    if event.IsAction(n"click") && IsDefined(button) && button.IsVisible() {
+      this.pendingAction = button.GetName();
+      event.Consume();
+    };
+  }
+
+  // CET reads this after pointer dispatch, so it can safely change the wardrobe UI.
+  public func TakeAction() -> CName {
+    let command = this.pendingAction;
+    this.pendingAction = n"";
+    return command;
+  }
 }
 
 private class PresetReservation {
@@ -211,9 +239,9 @@ public class WardrobeSystem extends ScriptableSystem {
     return ToVariant(null);
   }
 
-  public func CreateWardrobeEditControls(manager: ref<inkLogicController>, instance: Int32) -> ref<WardrobeEditControls> {
+  public func CreateWardrobeEditControls(manager: ref<inkLogicController>) -> ref<WardrobeEditControls> {
     let controls = new WardrobeEditControls();
-    return controls.Attach(manager, instance) ? controls : null;
+    return controls.Attach(manager) ? controls : null;
   }
 
   public func IsWardrobeSearchFocused(controller: ref<IScriptable>) -> Bool {

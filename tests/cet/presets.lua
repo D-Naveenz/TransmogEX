@@ -105,10 +105,9 @@ local bridge = {
     end,
     IsReplacementHandled = function(_, name) return reservations[name].handled end,
     MarkReplacementHandled = function(_, name) reservations[name].handled = true end,
-    CreateWardrobeEditControls = function(_, manager, instance)
+    CreateWardrobeEditControls = function(_, manager)
         if manager.headerMissing then return nil end
         local controls = {
-            instance = instance,
             attached = true,
             IsAttached = function(self) return self.attached end,
             SetState = function(self, selected, editing)
@@ -118,7 +117,15 @@ local bridge = {
                 self.cancel = editing
                 return self.attached
             end,
-            Detach = function(self) self.attached = false end
+            TakeAction = function(self)
+                local command = self.pendingAction
+                self.pendingAction = nil
+                return command
+            end,
+            Detach = function(self)
+                self.attached = false
+                self.pendingAction = nil
+            end
         }
         manager.controls = controls
         return controls
@@ -217,7 +224,8 @@ ObserveBefore = ObserveAfter
 FromVariant = function(value) return value end
 ToVariant = function() error("CET cannot box this controller handle") end
 EnumInt = FromVariant
-require("wardrobe").install()
+local wardrobe = require("wardrobe")
+wardrobe.install()
 local manager = {}
 system.IsActive = function() return false end
 local shown = {}
@@ -280,7 +288,8 @@ local function selectOutfit(id, wrapped)
     wardrobeHooks.OnOutfitListEntryClick(manager, { entry = { Name = id }, action = event("click") }, wrapped or function() end)
 end
 local function clickControl(command)
-    wardrobeHooks.Request(manager.controls, manager.controls.instance, command)
+    manager.controls.pendingAction = "TXEX_" .. command
+    wardrobe.update()
 end
 local function assertNoScratch()
     for id in pairs(contents) do assert(not id:find("^TXEX%.__EDIT_CAPTURE_")) end
@@ -312,7 +321,9 @@ clickControl("Edit")
 assert(loads == 1 and look[1] == "unnamed accessory" and manager.controls.edit)
 assertNoScratch()
 manager.failDuringEdit = false
-clickControl("Edit")
+manager.controls.pendingAction = "TXEX_Edit"
+assert(loads == 1 and not manager.controls.save)
+wardrobe.update()
 assert(manager.controls.save and manager.controls.cancel and shown.TXEX_EditOutfit == nil)
 selectOutfit("TXEX.NUDE", never)
 look = { "discarded draft" }
@@ -337,7 +348,10 @@ clickControl("Save")
 assert(contents["TXEX.NUDE"][1] == "reserved update")
 clickControl("Edit")
 look = { "unsaved on exit" }
+manager.controls.pendingAction = "TXEX_Save"
 wardrobeHooks.OnUninitialize()
+wardrobe.update()
 assert(look[1] == "reserved update" and shown.TXEX_EditOutfit == nil and not manager.controls.attached)
+assert(contents["TXEX.NUDE"][1] == "reserved update")
 assertNoScratch()
 print("TransmogEX preset tests passed")

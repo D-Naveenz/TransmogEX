@@ -12,7 +12,7 @@
 | `cmake/` | Build verification. `VerifyPlugin.cmake` inspects the compiled DLL without loading it. |
 | `out/stage/` | Repository-local Release package laid out relative to the game root. |
 
-The DLL uses RED4ext's x64 ABI. `Supports` identifies the loader API, `Query` fills in the plugin and runtime metadata, and `Main` logs startup and schedules the diagnostics binding for RTTI post-registration. The REDscript features consume the same [public APIs](../scripts/redscript/README.md) available to dependent mods and own their gameplay lifecycle. The wardrobe adapter adds Codeware buttons to the existing Equipment-EX header after outfit-manager setup. CET routes button clicks and the Edit shortcut through the same draft state. [RED4ext plugin API](https://docs.red4ext.com/mod-developers/creating-a-plugin)
+The DLL uses RED4ext's x64 ABI. `Supports` identifies the loader API, `Query` fills in the plugin and runtime metadata, and `Main` logs startup and schedules the diagnostics binding for RTTI post-registration. The REDscript features consume the same [public APIs](../scripts/redscript/README.md) available to dependent mods and own their gameplay lifecycle. The wardrobe adapter adds ink widgets to the existing Equipment-EX header after outfit-manager setup. The pointer callback records an action on that wardrobe instance. CET polls it after input dispatch and routes both pointer actions and the shortcut through the same draft state. [RED4ext plugin API](https://docs.red4ext.com/mod-developers/creating-a-plugin)
 
 ## Configure, build, and stage
 

@@ -6,7 +6,7 @@ local popupClass = "EquipmentEx.OutfitSavePopup"
 local rowClass = "EquipmentEx.OutfitListEntryController"
 local selected, draft, pendingRestore, view
 local pendingCapture
-local nextView, nextCapture = 0, 0
+local nextCapture = 0
 local editAction = "TXEX_EditOutfit"
 local reported = {}
 
@@ -128,6 +128,18 @@ function M.update()
         or restore(pendingRestore.system, pendingRestore.snapshot)) then
         pendingRestore = nil
     end
+    if not view or not IsDefined(view.controls) then return end
+    local command = view.controls:TakeAction()
+    if command == action("TXEX_Edit") then
+        enter(view.manager)
+    elseif command == action("TXEX_Save") and draft and presets.saveEdit(draft.system, draft.id) then
+        clearDraft()
+        view.manager:PopulateList()
+        syncEditHint()
+    elseif command == action("TXEX_Cancel") and draft then
+        cancel(true)
+        syncEditHint()
+    end
 end
 
 local function close()
@@ -151,13 +163,11 @@ end
 function M.install()
     ObserveAfter(managerClass, "Setup", function(self, system, screen, hints)
         close()
-        nextView = nextView + 1
         local ok, controls = pcall(function()
-            return presets.bridge():CreateWardrobeEditControls(self, nextView)
+            return presets.bridge():CreateWardrobeEditControls(self)
         end)
         if not ok then reportOnce("Could not attach wardrobe edit controls", controls) end
         view = {
-            instance = nextView,
             manager = self,
             system = IsDefined(system) and system or (self.m_outfitSystem or presets.liveSystem()),
             hints = IsDefined(hints) and hints or self.m_buttonHints,
@@ -178,19 +188,6 @@ function M.install()
         if not ok then reportOnce("Could not style wardrobe row", failure) end
     end)
 
-    presets.override("TransmogEX.Wardrobe.WardrobeEditControls", "Request", 2, function(_, instance, command)
-        if not view or view.instance ~= instance then return end
-        if command == action("Edit") then
-            enter(view.manager)
-        elseif command == action("Save") and draft and presets.saveEdit(draft.system, draft.id) then
-            clearDraft()
-            view.manager:PopulateList()
-        elseif command == action("Cancel") and draft then
-            cancel(true)
-        end
-        syncEditHint()
-    end)
-
     ObserveAfter(managerClass, "ShowButtonHints", function(self, entry)
         if not isCurrent(self) or not IsDefined(view.hints) then return end
         if IsDefined(entry) then
@@ -207,6 +204,7 @@ function M.install()
         local click = evt.action:IsAction(action("click"))
         if draft then return end
         if click then
+            if IsDefined(view.controls) then view.controls:TakeAction() end
             if system:HasOutfit(id) and not system:IsBlocked() then
                 selected = id
             elseif tonumber(EnumInt(evt.entry.Action)) == 1 then
