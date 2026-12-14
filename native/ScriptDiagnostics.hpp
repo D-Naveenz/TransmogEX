@@ -4,5 +4,5 @@
 
 namespace TransmogEX
 {
-void RegisterScriptDiagnostics(RED4ext::v1::PluginHandle handle, const RED4ext::v1::Logger& logger);
+	void RegisterScriptDiagnostics(RED4ext::v1::PluginHandle handle, const RED4ext::v1::Logger& logger);
 }
