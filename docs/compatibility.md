@@ -46,7 +46,9 @@ The installed `r6/scripts/EquipmentEx/EquipmentEx.reds` declares `module Equipme
 
 Treat the installed bundle as the local source of truth and check signatures against the version a feature will support. Outfit persistence, player-session timing, and coexistence with other inventory wrappers still need feature-specific runtime verification. [Upstream OutfitSystem](https://github.com/psiberx/cp2077-equipment-ex/blob/master/scripts/OutfitSystem.reds)
 
-`TransmogEX.Compatibility.IsEquipmentExAvailable(game)` resolves the `EquipmentEx.OutfitSystem` class through RED4ext RTTI, then checks the supplied game's scriptable systems container for a live instance using the same registered name as Equipment-EX 1.3.3. The query is uncached and needs no Equipment-EX import. Its result is informational for underwear removal. Runtime verification with Equipment-EX enabled and disabled is pending.
+`TransmogEX.Compatibility.IsEquipmentExAvailable(game)` resolves the `EquipmentEx.OutfitSystem` class through RED4ext RTTI, then checks the supplied game's scriptable systems container for a live instance using the same registered name as Equipment-EX 1.3.3. The query is uncached and needs no Equipment-EX import. Its result is informational for underwear removal.
+
+Two user-launched tests on December 14 verified the detector at `Session/Ready`. The logs in `red4ext/logs/` record one result per session. `transmogex-2026-12-14-19-58-39.log` reports `true` with Equipment-EX enabled and four controllable-V failsafe blocks. `transmogex-2026-12-14-20-05-56.log` reports `false` with Equipment-EX disabled and thirteen blocks. Both launches compiled REDscript successfully and recorded the permission as `Allowed`.
 
 ## Codeware integration
 
@@ -66,5 +68,7 @@ In the user-launched December 14 test, `red4ext/logs/red4ext-2026-12-14-19-11-33
 | Menus and Photo Mode | The 2.50 wardrobe preview uses `SyncUnderwearToEquipmentSystem` and `RestorePuppetEquipment`. Photo Mode copies V's visible items through `PutOnFakeItem`. The first run visually passed Photo Mode and showed the custom wardrobe outfit. Character creation, store previews, and returning from the wardrobe preview are pending. |
 | Immersive Way 1.7 | Its installed CET `init.lua` spawns `Character.TPP_Player_Cutscene_Female` through the dynamic entity system. The shower passed visually. The runtime log contains only controllable-V blocks, so the clone's exact appearance path and behavior after respawn are pending. [Immersive Way](https://www.nexusmods.com/cyberpunk2077/mods/30352) |
 | Camera and outfit compatibility | Immersive Third Person 2.0.1 and Equipment-EX 1.3.3 are installed. Mirrors, camera variants, and the censor-on comparison are pending. Disable the reference Player Underwear Removal Extended CET 2.3.4 for smoke tests. [Immersive Third Person](https://www.nexusmods.com/cyberpunk2077/mods/32203) · [CET underwear remover](https://www.nexusmods.com/cyberpunk2077/mods/4605) |
+
+The user reproduced a camera interaction on December 14 by forcing third person during an Immersive Way scene. Their screenshot shows the clone performing the shower animation and the original V, used as the free-moving first-person camera, clipping into the floor. The user also observed the camera passing through walls. This is tracked as a camera-mod interaction outside the underwear feature's scope. The suppression logs still contain only controllable-V blocks.
 
 The older REDscript remover v2.2.2 provides regression cases for quest dress and undress, wardrobe changes, and paperdoll updates. The current feature keeps its exact-item guards. Reproduce a failure and trace its source before changing their scope. [REDscript reference remover](https://www.nexusmods.com/cyberpunk2077/mods/9264)
