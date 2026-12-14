@@ -28,7 +28,7 @@ local function isCurrent(manager)
     return IsDefined(bridge) and bridge:IsSameWardrobeController(view.manager, manager)
 end
 
-local function syncEditHint()
+local function syncEditControls()
     if not view then return false end
     local hasSelection = selected ~= nil and IsDefined(view.system) and view.system:HasOutfit(selected)
     local controlsReady = false
@@ -38,8 +38,11 @@ local function syncEditHint()
         controlsReady = ok and ready == true
     end
     if IsDefined(view.hints) then
-        view.hints:RemoveButtonHint(action(editAction))
-        if hasSelection and not draft and controlsReady then view.hints:AddButtonHint(action(editAction), "Edit") end
+        if controlsReady and (draft or hasSelection) then
+            view.hints:AddButtonHint(action(editAction), draft and "Save" or "Edit")
+        else
+            view.hints:RemoveButtonHint(action(editAction))
+        end
     end
     return controlsReady
 end
@@ -108,7 +111,7 @@ local function enter(manager)
     presets.setEdit(selected)
     local ok, ready = pcall(function()
         if not system:LoadOutfit(selected) then return false end
-        return syncEditHint()
+        return syncEditControls()
     end)
     if not ok or not ready then
         reportOnce("Could not begin outfit edit", ready)
@@ -116,9 +119,17 @@ local function enter(manager)
             pendingRestore = { system = system, snapshot = snapshot }
             clearDraft()
         end
-        syncEditHint()
+        syncEditControls()
         return false
     end
+    return true
+end
+
+local function save()
+    if not draft or not presets.saveEdit(draft.system, draft.id) then return false end
+    clearDraft()
+    view.manager:PopulateList()
+    syncEditControls()
     return true
 end
 
@@ -132,13 +143,11 @@ function M.update()
     local command = view.controls:TakeAction()
     if command == action("TXEX_Edit") then
         enter(view.manager)
-    elseif command == action("TXEX_Save") and draft and presets.saveEdit(draft.system, draft.id) then
-        clearDraft()
-        view.manager:PopulateList()
-        syncEditHint()
+    elseif command == action("TXEX_Save") then
+        save()
     elseif command == action("TXEX_Cancel") and draft then
         cancel(true)
-        syncEditHint()
+        syncEditControls()
     end
 end
 
@@ -148,7 +157,7 @@ local function close()
         clearDraft()
     end
     selected = nil
-    syncEditHint()
+    syncEditControls()
     if view and IsDefined(view.controls) then view.controls:Detach() end
     view = nil
 end
@@ -177,7 +186,7 @@ function M.install()
             local equipped = view.system:GetLastUsedOutfit()
             if view.system:HasOutfit(equipped) and view.system:IsEquipped(equipped) then selected = equipped end
         end
-        syncEditHint()
+        syncEditControls()
     end)
 
     ObserveAfter(rowClass, "UpdateView", function(self)
@@ -194,7 +203,7 @@ function M.install()
             local info = presets.info(entry.Name)
             if info and info.isReserved then view.hints:RemoveButtonHint(action("drop_item")) end
         end
-        syncEditHint()
+        syncEditControls()
     end)
 
     presets.override(managerClass, "OnOutfitListEntryClick", 1, function(self, evt, wrapped)
@@ -214,7 +223,7 @@ function M.install()
         local info = presets.info(id)
         if evt.action:IsAction(action("drop_item")) and info and info.isReserved then return end
         local result = wrapped(evt)
-        if click then syncEditHint() end
+        if click then syncEditControls() end
         return result
     end)
 
@@ -222,9 +231,18 @@ function M.install()
         local manager = view and view.manager
         if event:IsAction(action(editAction)) and IsDefined(manager)
             and not IsDefined(manager.m_popupToken)
-            and not presets.bridge():IsWardrobeSearchFocused(self) and enter(manager) then
-            event:Consume()
-            return true
+            and not presets.bridge():IsWardrobeSearchFocused(self) then
+            if IsDefined(view.controls) then view.controls:TakeAction() end
+            local handled
+            if draft then
+                handled = save()
+            else
+                handled = enter(manager)
+            end
+            if handled then
+                event:Consume()
+                return true
+            end
         end
         return wrapped(event)
     end)

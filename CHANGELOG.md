@@ -6,6 +6,7 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ### Fixed
 
+- Switch the wardrobe shortcut and its hint from **Edit** to **Save** during an outfit draft, then restore **Edit** after saving or cancelling.
 - Handle wardrobe header clicks through ink pointer events and apply them after input dispatch to avoid the native custom-callback crash.
 - Add a dedicated Input Loader action for Equipment-EX's Edit hint and shortcut. Render managed labels and lock icons after Equipment-EX finishes drawing each row.
 - Keep Equipment-EX wardrobe labels visible if a decoration hook fails, and convert controller handles to variants inside redscript.

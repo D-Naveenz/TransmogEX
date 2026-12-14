@@ -324,16 +324,19 @@ manager.failDuringEdit = false
 manager.controls.pendingAction = "TXEX_Edit"
 assert(loads == 1 and not manager.controls.save)
 wardrobe.update()
-assert(manager.controls.save and manager.controls.cancel and shown.TXEX_EditOutfit == nil)
+assert(manager.controls.save and manager.controls.cancel and shown.TXEX_EditOutfit == "Save")
+wardrobeHooks.ShowButtonHints(manager, nil)
+wardrobeHooks.ShowItemButtonHints(screen, nil, function() end)
+assert(shown.TXEX_EditOutfit == "Save")
 selectOutfit("TXEX.NUDE", never)
 look = { "discarded draft" }
 clickControl("Cancel")
 assert(look[1] == "unnamed accessory" and lastUsed == "" and contents.REGULAR[1] == "saved regular")
-assert(manager.controls.edit and not manager.controls.save)
+assert(manager.controls.edit and not manager.controls.save and shown.TXEX_EditOutfit == "Edit")
 clickControl("Edit")
 look = { "new regular" }
 clickControl("Save")
-assert(contents.REGULAR[1] == "new regular" and manager.controls.edit)
+assert(contents.REGULAR[1] == "new regular" and manager.controls.edit and shown.TXEX_EditOutfit == "Edit")
 system:LoadOutfit("TXEX.NUDE")
 wardrobeHooks.Setup(manager, system, screen, hints)
 assert(shown.TXEX_EditOutfit == "Edit")
@@ -342,10 +345,17 @@ wardrobeHooks.OnGlobalRelease(screen, edit, function() end)
 assert(not edit.consumed)
 screen.typing = false
 assert(wardrobeHooks.OnGlobalRelease(screen, edit, function() end))
-assert(edit.consumed and shown.TXEX_EditOutfit == nil and manager.controls.cancel)
+assert(edit.consumed and shown.TXEX_EditOutfit == "Save" and manager.controls.cancel)
 look = { "reserved update" }
-clickControl("Save")
-assert(contents["TXEX.NUDE"][1] == "reserved update")
+local save = event("TXEX_EditOutfit")
+system.blocked = true
+wardrobeHooks.OnGlobalRelease(screen, save, function() end)
+assert(not save.consumed and shown.TXEX_EditOutfit == "Save")
+assert(contents["TXEX.NUDE"][1] == "saved accessory")
+system.blocked = false
+assert(wardrobeHooks.OnGlobalRelease(screen, save, function() end))
+assert(save.consumed and contents["TXEX.NUDE"][1] == "reserved update")
+assert(manager.controls.edit and not manager.controls.save and shown.TXEX_EditOutfit == "Edit")
 clickControl("Edit")
 look = { "unsaved on exit" }
 manager.controls.pendingAction = "TXEX_Save"
