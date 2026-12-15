@@ -1,6 +1,14 @@
 # Cyberpunk 2077 compatibility notes
 
-## Observed local setup
+## Cyberpunk 2077 2.51
+
+Inspected on 2026-12-15. The installed executable reports product version 2.51 and numeric file version `3.0.88.65183`. Installed components include RED4ext 1.32.0, redscript 0.5.32, Codeware 1.22.1, Equipment-EX 1.3.3, ArchiveXL 1.29.1, TweakXL 1.13.0, and CET 1.39.2. The executable and updated mod versions come from the file resources and local script declarations. [RED4ext 1.32.0 release](https://github.com/wopss/RED4ext/releases/tag/v1.32.0)
+
+The DLL declares `3.0.88.65183` in `Query` through loader API v1 and keeps the existing SDK pin. The installed 2.51 address map lacks the SDK hash for `CGlobalFunction_ctor`. Script diagnostics now use the installed Codeware API's `ModLog` and write to the TransmogEX channel under `r6/logs/mods/`. The DLL startup message still goes to RED4ext. [RED4ext address compatibility findings](https://github.com/wopss/RED4ext/issues/171)
+
+Both CTest presets passed. The patched scripts and public API consumers compiled offline with the copied 2.51 script bundle and 1,584 installed and local sources. The available re INPUT Mod Loader 1.1.0 startup log and merged input files predate the update. Verify input merging, RED4ext startup, and the new script diagnostics log on the next 2.51 launch. [Input Loader 0.2.7 for 2.51](https://www.nexusmods.com/cyberpunk2077/mods/4575?tab=files)
+
+## Cyberpunk 2077 2.50 baseline
 
 Inspected on 2026-12-14. All game paths below are relative to `C:\Program Files (x86)\Steam\steamapps\common\Cyberpunk 2077`. The existing logs establish the local baseline and the [first TransmogEX smoke-test result](#default-underwear-removal).
 
@@ -14,7 +22,7 @@ Inspected on 2026-12-14. All game paths below are relative to `C:\Program Files 
 | ArchiveXL and TweakXL | 1.28.13 and 1.12.2 | The same RED4ext loader log records both successful loads. |
 | Cyber Engine Tweaks | 1.38.1 | `bin/x64/plugins/cyber_engine_tweaks/cyber_engine_tweaks.log` recorded it against executable version `3.0.88.46235`. |
 
-The pinned SDK commit `73092eaace95f65a5859eaadef1da5bc4682f23e` defines `RED4EXT_V1_RUNTIME_VERSION_2_50` for these executable version fields. The plugin declares that exact runtime in `Query` and uses loader API v1, which RED4ext 1.31.1 accepts. Recheck the SDK and the installed stack when the game is updated. [Pinned runtime header](https://github.com/D-Naveenz/RED4ext.SDK/blob/73092eaace95f65a5859eaadef1da5bc4682f23e/include/RED4ext/Api/v1/Runtime.hpp) · [RED4ext 1.31.1 loader source](https://github.com/wopss/RED4ext/blob/v1.31.1/src/dll/Systems/PluginSystem.cpp)
+The 2.50 build used `RED4EXT_V1_RUNTIME_VERSION_2_50` from the pinned SDK commit `73092eaace95f65a5859eaadef1da5bc4682f23e`. RED4ext 1.31.1 accepted that declaration through loader API v1. [Pinned runtime header](https://github.com/D-Naveenz/RED4ext.SDK/blob/73092eaace95f65a5859eaadef1da5bc4682f23e/include/RED4ext/Api/v1/Runtime.hpp) · [RED4ext 1.31.1 loader source](https://github.com/wopss/RED4ext/blob/v1.31.1/src/dll/Systems/PluginSystem.cpp)
 
 ## Native C++ standard
 

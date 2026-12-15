@@ -1,11 +1,9 @@
 module TransmogEX.Diagnostics
 
-private native func WriteNativeLog(message: String) -> Void
-
-/// Write an informational entry to the TransmogEX RED4ext log after the plugin and scripts are loaded.
-/// Use a stable source label to identify the calling mod or feature. The bridge consumes the text during the call.
+/// Write an informational entry to the TransmogEX Codeware mod log.
+/// Use a stable source label to identify the calling mod or feature.
 public func Info(source: String, message: String) -> Void {
-  WriteNativeLog("[" + source + "] " + message);
+  ModLog(n"TransmogEX", "[" + source + "] " + message);
 }
 
 /// Write an informational entry with up to 12 frames from the current REDscript call stack.

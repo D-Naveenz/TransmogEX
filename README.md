@@ -6,7 +6,7 @@ The first core feature suppresses V's built-in default underwear when **Nudity C
 
 ## Install
 
-The current build targets Cyberpunk 2077 2.50 (`3.0.88.46235`). The development baseline uses RED4ext 1.31.1, redscript 0.5.32, Codeware 1.21.6, and Equipment-EX 1.3.3. Equipment-EX is required for redscript compilation. Merge the package's `red4ext/`, `r6/`, and `bin/` folders into the game root. Wardrobe editing and bathroom outfit changes use Cyber Engine Tweaks 1.38.1. The wardrobe's Edit binding uses the supplied `r6/input/TransmogEX.xml` through re INPUT Mod Loader 1.1.0.
+The current build targets Cyberpunk 2077 2.51 (`3.0.88.65183`). The development baseline uses RED4ext 1.32.0, redscript 0.5.32, Codeware 1.22.1, and Equipment-EX 1.3.3. Equipment-EX is required for redscript compilation. Merge the package's `red4ext/`, `r6/`, and `bin/` folders into the game root. Wardrobe editing and bathroom outfit changes use Cyber Engine Tweaks 1.39.2. The wardrobe shortcut uses `r6/input/TransmogEX.xml` and requires an input loader compatible with 2.51. [Input Loader 0.2.7](https://www.nexusmods.com/cyberpunk2077/mods/4575?tab=files)
 
 ## Wardrobe and bathroom settings
 

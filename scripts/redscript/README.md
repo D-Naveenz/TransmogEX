@@ -7,9 +7,9 @@ The package stages these directories under `r6/scripts/TransmogEX/`. Declare Tra
 | `TransmogEX.Compatibility.IsEquipmentExAvailable` | `IsEquipmentExAvailable(game: GameInstance) -> Bool` checks that the required Equipment-EX dependency has a live outfit system for the supplied session. Call at `Session/Ready` or later. |
 | `TransmogEX.Player.{ReadNudityPermission, NudityPermission}` | `ReadNudityPermission(game: GameInstance) -> NudityPermission` reads the game's effective permission. Results are `Allowed`, `Disallowed`, or `Unavailable` when the customization system is absent. |
 | `TransmogEX.Player.{GetPlayerPuppet, PlayerPuppetRole}` | `GetPlayerPuppet(game: GameInstance, role: PlayerPuppetRole) -> wref<gamePuppet>` resolves `Controllable`, `Inventory`, `PhotoMode`, or `Customization`. Check `IsDefined` before use. Resolve previews after their corresponding initialization and release references when they close. |
-| `TransmogEX.Diagnostics.{Info, Trace}` | `Info(source: String, message: String) -> Void` writes to the TransmogEX RED4ext log with the supplied source. `Trace(source: String, message: String) -> Void` includes up to 12 REDscript stack frames. Use a stable source name for your mod or feature. |
+| `TransmogEX.Diagnostics.{Info, Trace}` | `Info(source: String, message: String) -> Void` writes to Codeware's TransmogEX mod log under `r6/logs/mods/`. `Trace(source: String, message: String) -> Void` includes up to 12 REDscript stack frames. Use a stable source name for your mod or feature. |
 
-The player and compatibility functions are read-only. Features decide when to read or cache engine state. The diagnostics module uses the RED4ext logging bridge. The underwear feature owns its hooks, policy, and counters in `TransmogEX.Features.Underwear`.
+The player and compatibility functions are read-only. Features decide when to read or cache engine state. The underwear feature owns its hooks, policy, and counters in `TransmogEX.Features.Underwear`.
 
 ## Reserved outfits
 

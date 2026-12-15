@@ -26,6 +26,7 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ### Changed
 
+- Target Cyberpunk 2077 2.51 with RED4ext 1.32.0. REDscript diagnostics now use Codeware's TransmogEX mod log.
 - Require Equipment-EX at redscript compile time. Shower clothing uses the reserved **Nude** preset and skips the clothing change if the preset is unavailable.
 - Reserved preset registration now replaces a regular outfit with the same display label once per save and managed preset. The regular outfit's contents are discarded.
 

@@ -2,11 +2,8 @@
 #include <RED4ext/Api/ApiVersion.hpp>
 #include <RED4ext/Api/v1/EMainReason.hpp>
 #include <RED4ext/Api/v1/PluginInfo.hpp>
-#include <RED4ext/Api/v1/Runtime.hpp>
 #include <RED4ext/Api/v1/Sdk.hpp>
 #include <RED4ext/Api/v1/Version.hpp>
-
-#include "ScriptDiagnostics.hpp"
 
 RED4EXT_C_EXPORT std::uint32_t RED4EXT_CALL Supports()
 {
@@ -20,7 +17,7 @@ RED4EXT_C_EXPORT void RED4EXT_CALL Query(RED4ext::v1::PluginInfo* info)
     info->author = L"Naveen Dharmathunga and TransmogEX contributors";
     info->version = RED4EXT_V1_SEMVER(
         TRANSMOGEX_VERSION_MAJOR, TRANSMOGEX_VERSION_MINOR, TRANSMOGEX_VERSION_PATCH);
-    info->runtime = RED4EXT_V1_RUNTIME_VERSION_2_50;
+    info->runtime = RED4EXT_V1_FILEVER(3, 0, 88, 65183); // Cyberpunk 2077 2.51
 }
 
 RED4EXT_C_EXPORT bool RED4EXT_CALL Main(
@@ -29,7 +26,6 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(
     if (reason == RED4ext::v1::EMainReason::Load)
     {
         sdk->logger->Info(handle, "TransmogEX initialized");
-        TransmogEX::RegisterScriptDiagnostics(handle, *sdk->logger);
     }
 
     return true;
