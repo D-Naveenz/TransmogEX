@@ -80,6 +80,7 @@ public class WardrobeEditControls extends IScriptable {
   private let lockedRows: array<ref<WardrobeLockedRow>>;
   private let hasSelection: Bool;
   private let editing: Bool;
+  private let stockDraftRow: Bool;
   private let draft: CName;
   private let pendingAction: WardrobeButtonCommand;
   private let ready: Bool;
@@ -114,6 +115,12 @@ public class WardrobeEditControls extends IScriptable {
   }
 
   public func IsReady() -> Bool = IsDefined(this.list) && this.ready;
+
+  public func UsesStockDraftRow() -> Bool = this.editing && this.stockDraftRow;
+
+  public func IsStockDraftActionRow(row: ref<inkLogicController>) -> Bool {
+    return this.UsesStockDraftRow() && WardrobeEditControls.IsActionRow(row);
+  }
 
   public func SetState(hasSelection: Bool, editing: Bool, opt draft: CName) {
     if this.editing && !editing {
@@ -214,13 +221,22 @@ public class WardrobeEditControls extends IScriptable {
       };
       return;
     };
+    this.UnlockRow(root);
+    if this.stockDraftRow {
+      label.SetText(GetLocalizedTextByKey(n"UI-Wardrobe-SaveSet"));
+      return;
+    };
     if !IsDefined(actionRow) {
       actionRow = this.MountActionRow(root);
-      if !IsDefined(actionRow) {
-        return;
-      };
     };
-    this.UnlockRow(root);
+    if !IsDefined(actionRow) || !this.HasValidButtons(actionRow.panel, root) {
+      this.stockDraftRow = true;
+      for mounted in this.actionRows {
+        this.HideButtons(mounted);
+      };
+      label.SetText(GetLocalizedTextByKey(n"UI-Wardrobe-SaveSet"));
+      return;
+    };
     root.SetState(n"Default");
     actionRow.Show();
   }
@@ -235,7 +251,11 @@ public class WardrobeEditControls extends IScriptable {
   }
 
   private func MountActionRow(root: ref<inkCompoundWidget>) -> ref<WardrobeActionRow> {
-    let panel = root.GetWidget(n"TXEX_EditActions") as inkHorizontalPanel;
+    let existing = root.GetWidget(n"TXEX_EditActions");
+    let panel = existing as inkHorizontalPanel;
+    if IsDefined(existing) && !IsDefined(panel) {
+      return null;
+    };
     if !IsDefined(panel) {
       panel = new inkHorizontalPanel();
       panel.SetName(n"TXEX_EditActions");
@@ -247,8 +267,8 @@ public class WardrobeEditControls extends IScriptable {
       this.AddButton(panel, n"TXEX_Cancel", GetLocalizedTextByKey(n"Common-Access-Close"), false);
       panel.Reparent(root);
     };
-    let rowWidget: wref<inkWidget> = root;
-    if NotEquals(panel.GetParentWidget(), rowWidget) {
+    if !this.HasValidButtons(panel, root) {
+      panel.SetVisible(false);
       return null;
     };
     for button in [panel.GetWidget(n"TXEX_Save"), panel.GetWidget(n"TXEX_Cancel")] {
@@ -261,6 +281,18 @@ public class WardrobeEditControls extends IScriptable {
     actionRow.panel = panel;
     ArrayPush(this.actionRows, actionRow);
     return actionRow;
+  }
+
+  private func HasValidButtons(panel: wref<inkHorizontalPanel>, root: wref<inkWidget>) -> Bool {
+    if !IsDefined(panel) || NotEquals(panel.GetParentWidget(), root) {
+      return false;
+    };
+    let panelWidget: wref<inkWidget> = panel;
+    let save = panel.GetWidget(n"TXEX_Save") as inkCanvas;
+    let cancel = panel.GetWidget(n"TXEX_Cancel") as inkCanvas;
+    return IsDefined(save) && IsDefined(cancel)
+      && Equals(save.GetParentWidget(), panelWidget) && Equals(cancel.GetParentWidget(), panelWidget)
+      && save.IsInteractive() && cancel.IsInteractive();
   }
 
   public func ApplyRowState(row: ref<inkLogicController>) {
@@ -370,7 +402,7 @@ public class WardrobeEditControls extends IScriptable {
   }
 
   private cb func OnButtonRelease(event: ref<inkPointerEvent>) {
-    if this.editing && event.IsAction(n"click") {
+    if this.editing && !this.stockDraftRow && event.IsAction(n"click") {
       let button = event.GetCurrentTarget();
       if IsDefined(button) && IsDefined(button.GetParentWidget()) && button.GetParentWidget().IsVisible() {
         if Equals(this.pendingAction, WardrobeButtonCommand.None) {
@@ -399,6 +431,7 @@ public class WardrobeEditControls extends IScriptable {
 
   public func Detach() {
     this.editing = false;
+    this.stockDraftRow = false;
     if IsDefined(this.screen) {
       this.screen.UnregisterFromGlobalInputCallback(n"OnPreOnRelease", this, n"OnShortcutRelease");
     };

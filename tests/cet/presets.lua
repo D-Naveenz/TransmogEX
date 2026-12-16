@@ -121,9 +121,19 @@ local bridge = {
                 self.save = editing
             end,
             Owns = function(_, row) return row.manager == manager end,
+            UsesStockDraftRow = function(self) return self.save and self.stockDraftRow == true end,
+            IsStockDraftActionRow = function(self, row) return self:UsesStockDraftRow() and row.kind == 2 end,
             DrawRow = function(self, row)
                 row.draft = self.draft
-                if row.kind == 2 then manager.actionRowMissing = false end
+                if row.kind ~= 2 then return end
+                manager.actionRowMissing = false
+                if self.save and not self.stockDraftRow and not self.mounted then
+                    self.mountAttempts = (self.mountAttempts or 0) + 1
+                    self.stockDraftRow = manager.failMount == true
+                    self.mounted = not self.stockDraftRow
+                end
+                row.splitVisible = self.save and self.mounted == true
+                row.stockLabel = self.edit and "Edit Outfit" or "Save Outfit"
             end,
             ApplyRowState = function(self, row)
                 row.locked = row.kind ~= 2
@@ -499,4 +509,69 @@ assert(look[1] == "reserved update" and shown.TXEX_EditOutfit == nil and not man
 assert(shown.back == "Close" and contents["TXEX.NUDE"][1] == "reserved update")
 assert(not screen.preRelease and not shortcut())
 assertNoScratch()
+
+wardrobeHooks.Setup(manager, system, screen, hints)
+clickRow(0, "REGULAR")
+local actionRow = { manager = manager, kind = 2 }
+wardrobeHooks.OnRefresh(actionRow)
+assert(actionRow.stockLabel == "Edit Outfit" and not actionRow.splitVisible)
+manager.failMount = true
+assert(shortcut())
+wardrobe.update()
+wardrobeHooks.OnRefresh(actionRow)
+assert(manager.controls:UsesStockDraftRow() and manager.controls.mountAttempts == 1)
+assert(actionRow.stockLabel == "Save Outfit" and not actionRow.splitVisible)
+local forwarded = 0
+for _, method in ipairs({ "OnHoverOver", "OnHoverOut", "OnRelease" }) do
+    wardrobeHooks[method](actionRow, event("click"), function() forwarded = forwarded + 1 end)
+    wardrobeHooks[method]({ manager = manager, kind = 0 }, event("click"), never)
+end
+assert(forwarded == 3)
+wardrobeHooks.ShowButtonHints(manager, { Name = "", Action = 2 }, function() end)
+assert(shown.click == "Save Outfit" and shown.back == "Cancel Editing")
+look = { "saved from stock row" }
+local savesBeforeStockClick = saves
+manager.popup = true
+clickRow(2, "", never)
+wardrobe.update()
+assert(saves == savesBeforeStockClick and manager.controls:UsesStockDraftRow())
+manager.popup = false
+clickRow(0, "TXEX.NUDE", never)
+clickRow(2, "", never, "drop_item")
+clickRow(2, "", never)
+assert(saves == savesBeforeStockClick)
+wardrobe.update()
+assert(saves == savesBeforeStockClick + 1 and contents.REGULAR[1] == "saved from stock row")
+assert(shown.TXEX_EditOutfit == "Edit" and shown.click == nil)
+
+manager.failMount = false
+assert(shortcut())
+wardrobe.update()
+wardrobeHooks.OnRefresh(actionRow)
+assert(manager.controls:UsesStockDraftRow() and manager.controls.mountAttempts == 1 and not actionRow.splitVisible)
+look = { "discarded in stock layout" }
+assert(back(host, nil, never))
+wardrobe.update()
+assert(look[1] == "saved from stock row" and shown.TXEX_EditOutfit == "Edit")
+assert(shortcut())
+wardrobe.update()
+look = { "saved from stock shortcut" }
+assert(shortcut())
+wardrobe.update()
+assert(contents.REGULAR[1] == "saved from stock shortcut")
+clickRow(1, "")
+wardrobeHooks.OnRefresh(actionRow)
+assert(actionRow.stockLabel == "Save Outfit" and not actionRow.splitVisible)
+clickRow(2, "", openPopup)
+assert(popupOpened == 4)
+
+wardrobeHooks.OnUninitialize(screen)
+wardrobeHooks.Setup(manager, system, screen, hints)
+clickRow(0, "REGULAR")
+assert(shortcut())
+wardrobe.update()
+wardrobeHooks.OnRefresh(actionRow)
+assert(not manager.controls:UsesStockDraftRow() and actionRow.splitVisible)
+assert(manager.controls.mountAttempts == 1)
+wardrobeHooks.OnUninitialize(screen)
 print("TransmogEX preset tests passed")

@@ -26,6 +26,8 @@ The 13:02 report records a fault in the same allocator during text layout for Eq
 
 In the 13:14 launch with the corrected UI enabled, the user rapidly repeated **Z → Esc → Z** on the same preset without a crash. Both comparison launches ended with normal RED4ext shutdowns and generated no new crash reports. The results point to the earlier draft button bar lifecycle. The exact origin of the allocator fault remains unconfirmed.
 
+If the split action row fails widget validation, TransmogEX keeps Equipment-EX's stock row visible until Wardrobe closes. The draft's **Save Outfit** click uses the same save operation as the shortcut. The Lua regression test simulates a failed mount. A native crash still requires the stock Equipment-EX comparison. [Diagnostic procedure](development.md#isolate-wardrobe-ui-crashes)
+
 ## Cyberpunk 2077 2.50 baseline
 
 Inspected on 2026-12-14. All game paths below are relative to `C:\Program Files (x86)\Steam\steamapps\common\Cyberpunk 2077`. The existing logs establish the local baseline and the [first TransmogEX smoke-test result](#default-underwear-removal).

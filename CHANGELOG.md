@@ -6,6 +6,7 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ### Fixed
 
+- Use the stock action row to save an outfit draft if the two-button bar cannot mount. The Edit, Save, and Cancel Editing shortcuts still work in that session.
 - Defer mounting the wardrobe's split controls until a draft opens and compare the panel's parent using the same widget reference type.
 - Keep the wardrobe's draft controls mounted when cancelling and reopening a draft on the same preset.
 - Avoid re-equipping the selected outfit when starting a draft. Cancelling an unchanged draft now leaves its equipment in place.

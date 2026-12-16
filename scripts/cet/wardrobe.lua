@@ -54,6 +54,10 @@ local function syncHints()
         view.hints:AddButtonHint(action("back"), "Cancel Editing")
     elseif not draft and view.cancelHint then
         view.cancelHint = nil
+        if view.stockSaveHint then
+            view.stockSaveHint = nil
+            view.hints:RemoveButtonHint(action("click"))
+        end
         view.hints:AddButtonHint(action("back"), view.closeLabel)
     end
 end
@@ -222,7 +226,8 @@ function M.install()
     ObserveAfter(rowClass, "OnRefresh", drawRow)
     for _, method in ipairs({ "OnHoverOver", "OnHoverOut", "OnRelease" }) do
         presets.override(rowClass, method, 1, function(self, event, wrapped)
-            if draft and IsDefined(view.controls) and view.controls:Owns(self) then return end
+            if draft and IsDefined(view.controls) and view.controls:Owns(self)
+                and not view.controls:IsStockDraftActionRow(self) then return end
             return wrapped(event)
         end)
     end
@@ -239,7 +244,17 @@ function M.install()
     end)
     presets.override(managerClass, "ShowButtonHints", 1, function(self, entry, wrapped)
         if not isCurrent(self) then return wrapped(entry) end
-        if draft and IsDefined(entry) then return end
+        if draft and IsDefined(entry) then
+            if tonumber(EnumInt(entry.Action)) == saveRow and view.controls:UsesStockDraftRow() then
+                wrapped(entry)
+                if IsDefined(view.hints) then
+                    view.hints:AddButtonHint(action("click"), "Save Outfit")
+                    view.stockSaveHint = true
+                end
+            end
+            return
+        end
+        view.stockSaveHint = nil
         wrapped(entry)
         if not IsDefined(view.hints) then return end
         if IsDefined(entry) then
@@ -257,7 +272,12 @@ function M.install()
         local id = evt.entry.Name
         local kind = tonumber(EnumInt(evt.entry.Action))
         local click = evt.action:IsAction(action("click"))
-        if draft then return end
+        if draft then
+            if click and kind == saveRow and view.controls:UsesStockDraftRow() and inputAvailable() then
+                view.pendingAction = view.pendingAction or saveCommand
+            end
+            return
+        end
         if click and kind == saveRow then
             reconcileSelection()
             if selected then
