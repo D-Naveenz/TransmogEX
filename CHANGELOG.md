@@ -6,6 +6,8 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ### Fixed
 
+- Keep **Save / Close** hidden until an outfit draft starts, and route **Edit** and **Save** shortcuts without passing an empty name through CET.
+- Restore **Edit Outfit**, its hint, and reserved preset labels when Equipment-EX draws or refreshes its virtual list.
 - Keep the edited preset checked while you change clothing. Preset rows stay locked until you save or cancel, and reserved rows have space for a lock icon beside their label.
 - Switch the wardrobe shortcut and its hint from **Edit** to **Save** during an outfit draft, then restore **Edit** after saving or cancelling.
 - Handle wardrobe header clicks through ink pointer events and apply them after input dispatch to avoid the native custom-callback crash.

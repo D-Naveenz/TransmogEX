@@ -2,6 +2,12 @@ module TransmogEX.Wardrobe
 
 import EquipmentEx.OutfitListAction
 
+private enum WardrobeButtonCommand {
+  None = 0,
+  Save = 2,
+  Cancel = 3
+}
+
 private class WardrobeLockedRow {
   public let root: wref<inkWidget>;
   public let interactive: Bool;
@@ -17,19 +23,22 @@ private class WardrobeLockedRow {
 }
 
 public class WardrobeEditControls extends inkLogicController {
+  private let managerRoot: wref<inkWidget>;
   private let list: wref<inkWidget>;
   private let pair: ref<inkHorizontalPanel>;
   private let actionTitle: wref<inkWidget>;
   private let actionTitleOpacity: Float;
   private let lockedRows: array<ref<WardrobeLockedRow>>;
-  private let selected: CName;
+  private let hasSelection: Bool;
+  private let editing: Bool;
   private let draft: CName;
-  private let pendingAction: CName;
+  private let pendingAction: WardrobeButtonCommand;
   private let ready: Bool;
 
   public func Attach(manager: ref<inkLogicController>) -> Bool {
+    this.managerRoot = manager.GetRootWidget();
     this.list = manager.GetChildWidgetByPath(n"scroll_wrapper/scroll_area/outfit_list");
-    return IsDefined(this.list);
+    return IsDefined(this.managerRoot) && IsDefined(this.list);
   }
 
   public static func IsInside(child: wref<inkWidget>, ancestor: wref<inkWidget>) -> Bool {
@@ -45,26 +54,34 @@ public class WardrobeEditControls extends inkLogicController {
   }
 
   public func Owns(row: ref<inkLogicController>) -> Bool {
-    return WardrobeEditControls.IsInside(row.GetRootWidget(), this.list);
+    return WardrobeEditControls.IsInside(row.GetRootWidget(), this.managerRoot);
   }
 
   public func IsReady() -> Bool = IsDefined(this.list) && this.ready;
 
-  public func SetState(selected: CName, draft: CName) {
-    if NotEquals(this.draft, n"") && Equals(draft, n"") {
+  public func SetState(hasSelection: Bool, editing: Bool, opt draft: CName) {
+    if this.editing && !editing {
       this.UnlockRows();
       this.HideButtons();
     };
-    this.selected = selected;
+    this.hasSelection = hasSelection;
+    this.editing = editing;
     this.draft = draft;
   }
 
-  public static func GetEntry(row: ref<inkLogicController>) -> ref<IScriptable> {
-    return FromVariant<ref<IScriptable>>(WardrobeEditControls.ReadField(row, n"m_data"));
+  private static func ReadRowField(row: ref<inkLogicController>, field: CName) -> Variant {
+    let item = row as inkVirtualCompoundItemController;
+    if IsDefined(item) {
+      return WardrobeEditControls.ReadVariantField(item.GetData(), field);
+    };
+    return ToVariant(null);
   }
 
   public static func ReadField(object: ref<IScriptable>, field: CName) -> Variant {
-    let owner = ToVariant(object);
+    return WardrobeEditControls.ReadVariantField(ToVariant(object), field);
+  }
+
+  private static func ReadVariantField(owner: Variant, field: CName) -> Variant {
     let type = Reflection.GetClassOf(owner, true);
     if IsDefined(type) {
       let property = type.GetProperty(field);
@@ -75,21 +92,51 @@ public class WardrobeEditControls extends inkLogicController {
     return ToVariant(null);
   }
 
+  public static func IsActionRow(row: ref<inkLogicController>) -> Bool {
+    let value = WardrobeEditControls.ReadRowField(row, n"Action");
+    if Equals(FromVariant<OutfitListAction>(value), OutfitListAction.Save) {
+      return true;
+    };
+    // Equipment-EX gives the leading Save Outfit row no checkbox.
+    let item = row as inkVirtualCompoundItemController;
+    let checkbox = row.GetChildWidgetByPath(n"titleAndCheckbox/checkbox");
+    return IsDefined(item) && item.GetIndex() == 0u && IsDefined(checkbox) && !checkbox.IsVisible();
+  }
+
+  public static func GetOutfitId(row: ref<inkLogicController>, label: ref<inkText>) -> CName {
+    let name = FromVariant<CName>(WardrobeEditControls.ReadRowField(row, n"Name"));
+    if NotEquals(name, n"") {
+      return name;
+    };
+    // The legacy renderer writes the ID into a preset's label before decoration.
+    let checkbox = row.GetChildWidgetByPath(n"titleAndCheckbox/checkbox");
+    return IsDefined(checkbox) && checkbox.IsVisible() ? StringToName(label.GetText()) : n"";
+  }
+
   public func DrawRow(row: ref<inkLogicController>) {
     let root = row.GetRootCompoundWidget();
-    let entry = WardrobeEditControls.GetEntry(row);
-    if !IsDefined(root) || !IsDefined(entry) {
+    let title = row.GetChildWidgetByPath(n"titleAndCheckbox");
+    let label = row.GetChildWidgetByPath(n"titleAndCheckbox/FilterName") as inkText;
+    if !IsDefined(root) || !IsDefined(title) || !IsDefined(label) {
       return;
     };
-    if NotEquals(FromVariant<OutfitListAction>(WardrobeEditControls.ReadField(entry, n"Action")), OutfitListAction.Save) {
-      if IsDefined(this.pair) && Equals(this.pair.GetParentWidget(), root) {
+    if !WardrobeEditControls.IsActionRow(row) {
+      if IsDefined(this.pair) && Equals(this.pair.GetParentWidget() as inkCompoundWidget, root) {
         this.HideButtons();
+      };
+      if this.editing {
+        let check = row.GetChildWidgetByPath(n"titleAndCheckbox/checkbox/checkbox");
+        if IsDefined(check) {
+          check.SetVisible(Equals(WardrobeEditControls.GetOutfitId(row, label), this.draft));
+        };
       };
       return;
     };
-    let title = row.GetChildWidgetByPath(n"titleAndCheckbox");
-    let label = row.GetChildWidgetByPath(n"titleAndCheckbox/FilterName") as inkText;
-    if !IsDefined(title) || !IsDefined(label) {
+    this.ready = true;
+    if !this.editing {
+      if this.hasSelection {
+        label.SetText("Edit Outfit");
+      };
       return;
     };
     if !IsDefined(this.pair) {
@@ -103,47 +150,33 @@ public class WardrobeEditControls extends inkLogicController {
       this.AddButton(n"TXEX_Save", "Save", true);
       this.AddButton(n"TXEX_Cancel", GetLocalizedTextByKey(n"Common-Access-Close"), false);
     };
-    if NotEquals(this.pair.GetParentWidget(), root) {
+    if NotEquals(this.pair.GetParentWidget() as inkCompoundWidget, root) {
       this.HideButtons();
       this.pair.Reparent(root);
     };
-    this.ready = Equals(this.pair.GetParentWidget(), root);
-    if !this.ready {
+    if NotEquals(this.pair.GetParentWidget() as inkCompoundWidget, root) {
       return;
     };
-    if NotEquals(this.draft, n"") {
-      if !IsDefined(this.actionTitle) {
-        this.actionTitle = title;
-        this.actionTitleOpacity = title.GetOpacity();
-        title.SetOpacity(0.0);
-      };
-      this.pair.SetVisible(true);
-    } else if NotEquals(this.selected, n"") {
-      label.SetText("Edit Outfit");
+    if !IsDefined(this.actionTitle) {
+      this.actionTitle = title;
+      this.actionTitleOpacity = title.GetOpacity();
+      title.SetOpacity(0.0);
     };
+    this.pair.SetVisible(true);
   }
 
   public func ApplyRowState(row: ref<inkLogicController>) {
-    if Equals(this.draft, n"") {
-      return;
-    };
-    let entry = WardrobeEditControls.GetEntry(row);
-    if !IsDefined(entry) {
+    if !this.editing {
       return;
     };
     let root = row.GetRootWidget();
-    let action = FromVariant<OutfitListAction>(WardrobeEditControls.ReadField(entry, n"Action"));
-    if Equals(action, OutfitListAction.Save) {
+    if WardrobeEditControls.IsActionRow(row) {
       this.UnlockRow(root);
       root.SetState(n"Default");
       return;
     };
-    let name = FromVariant<CName>(WardrobeEditControls.ReadField(entry, n"Name"));
-    let isDraft = Equals(action, OutfitListAction.Equip) && Equals(name, this.draft);
     let check = row.GetChildWidgetByPath(n"titleAndCheckbox/checkbox/checkbox");
-    if IsDefined(check) {
-      check.SetVisible(isDraft);
-    };
+    let isDraft = IsDefined(check) && check.IsVisible();
     this.LockRow(root, row);
     root.SetState(isDraft ? n"Selected" : n"Default");
     root.SetOpacity(isDraft ? 1.0 : 0.45);
@@ -209,7 +242,7 @@ public class WardrobeEditControls extends inkLogicController {
     text.SetHorizontalAlignment(textHorizontalAlignment.Center);
     text.SetVerticalAlignment(textVerticalAlignment.Center);
     text.SetStyle(r"base\\gameplay\\gui\\common\\main_colors.inkstyle");
-    text.BindProperty(n"tintColor", n"MainColors.ActiveBlue");
+    text.BindProperty(n"tintColor", n"MainColors.Blue");
     text.SetInteractive(false);
     text.Reparent(widget);
     widget.Reparent(this.pair);
@@ -247,25 +280,23 @@ public class WardrobeEditControls extends inkLogicController {
   }
 
   private cb func OnButtonRelease(event: ref<inkPointerEvent>) {
-    if NotEquals(this.draft, n"") && this.pair.IsVisible() && event.IsAction(n"click") {
+    if this.editing && this.pair.IsVisible() && event.IsAction(n"click") {
       let button = event.GetCurrentTarget();
       if IsDefined(button) {
-        this.QueueAction(button.GetName());
+        if Equals(this.pendingAction, WardrobeButtonCommand.None) {
+          this.pendingAction = Equals(button.GetName(), n"TXEX_Save")
+            ? WardrobeButtonCommand.Save
+            : WardrobeButtonCommand.Cancel;
+        };
         event.Consume();
       };
     };
   }
 
-  public func QueueAction(command: CName) {
-    if Equals(this.pendingAction, n"") {
-      this.pendingAction = command;
-    };
-  }
-
-  public func TakeAction() -> CName {
+  public func TakeAction() -> Int32 {
     let command = this.pendingAction;
-    this.pendingAction = n"";
-    return command;
+    this.pendingAction = WardrobeButtonCommand.None;
+    return EnumInt(command);
   }
 
   private func HideButtons() {
@@ -277,6 +308,10 @@ public class WardrobeEditControls extends inkLogicController {
       this.pair.SetVisible(false);
       this.TintFrame(this.pair.GetWidget(n"TXEX_Save") as inkCompoundWidget, n"MainColors.Red");
       this.TintFrame(this.pair.GetWidget(n"TXEX_Cancel") as inkCompoundWidget, n"MainColors.Red");
+      let parent = this.pair.GetParentWidget() as inkCompoundWidget;
+      if IsDefined(parent) {
+        parent.RemoveChild(this.pair);
+      };
     };
   }
 
@@ -291,14 +326,11 @@ public class WardrobeEditControls extends inkLogicController {
           button.UnregisterFromCallback(n"OnLeave", this, n"OnButtonLeave");
         };
       };
-      let parent = this.pair.GetParentWidget() as inkCompoundWidget;
-      if IsDefined(parent) {
-        parent.RemoveChild(this.pair);
-      };
       this.pair = null;
     };
     this.list = null;
-    this.pendingAction = n"";
+    this.managerRoot = null;
+    this.pendingAction = WardrobeButtonCommand.None;
     this.ready = false;
   }
 }

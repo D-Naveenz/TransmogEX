@@ -9,6 +9,7 @@ local pendingCapture
 local nextCapture = 0
 local editAction = "TXEX_EditOutfit"
 local equipRow, unequipRow, saveRow = 0, 1, 2
+local editCommand, saveCommand, cancelCommand = 1, 2, 3
 local reported = {}
 
 local function action(name)
@@ -62,7 +63,11 @@ end
 local function syncControls()
     if not view then return end
     if IsDefined(view.controls) then
-        view.controls:SetState(selected or action(""), draft and draft.id or action(""))
+        if draft then
+            view.controls:SetState(true, true, draft.id)
+        else
+            view.controls:SetState(selected ~= nil, false)
+        end
         view.manager:RefreshList(false)
     end
     syncHints()
@@ -172,13 +177,15 @@ function M.update()
         pendingRestore = nil
     end
     if not view or not IsDefined(view.controls) then return end
-    local command = view.controls:TakeAction()
-    if not command or command == action("") or not inputAvailable() then return end
-    if command == action("TXEX_Edit") then
+    local buttonCommand = view.controls:TakeAction()
+    local command = view.pendingAction or buttonCommand
+    view.pendingAction = nil
+    if command == 0 or not inputAvailable() then return end
+    if command == editCommand then
         enter(view.manager)
-    elseif command == action("TXEX_Save") then
+    elseif command == saveCommand then
         save()
-    elseif command == action("TXEX_Cancel") and draft and cancel(true) then
+    elseif command == cancelCommand and draft and cancel(true) then
         syncControls()
     end
 end
@@ -225,24 +232,24 @@ function M.install()
         syncControls()
     end)
 
-    ObserveAfter(rowClass, "UpdateView", function(self)
+    local function drawRow(self)
+        if view and IsDefined(view.controls) and view.controls:Owns(self) then
+            local drawn, failure = pcall(function()
+                view.controls:DrawRow(self)
+                if draft then view.controls:ApplyRowState(self) end
+            end)
+            if not drawn then reportOnce("Could not draw wardrobe actions", failure) end
+            syncHints()
+        end
         local ok, failure = pcall(function()
             local bridge = presets.bridge()
             if IsDefined(bridge) then bridge:DecorateOutfitRow(self) end
         end)
         if not ok then reportOnce("Could not style wardrobe row", failure) end
-        if view and IsDefined(view.controls) and view.controls:Owns(self) then
-            local drawn, errorMessage = pcall(function() view.controls:DrawRow(self) end)
-            if not drawn then reportOnce("Could not draw wardrobe actions", errorMessage) end
-            syncHints()
-        end
-    end)
+    end
 
-    ObserveAfter(rowClass, "UpdateState", function(self)
-        if draft and IsDefined(view.controls) and view.controls:Owns(self) then
-            view.controls:ApplyRowState(self)
-        end
-    end)
+    ObserveAfter(rowClass, "OnDataChanged", drawRow)
+    ObserveAfter(rowClass, "OnRefresh", drawRow)
     for _, method in ipairs({ "OnHoverOver", "OnHoverOut", "OnRelease" }) do
         presets.override(rowClass, method, 1, function(self, event, wrapped)
             if draft and IsDefined(view.controls) and view.controls:Owns(self) then return end
@@ -283,15 +290,18 @@ function M.install()
         if draft then return end
         if click and kind == saveRow then
             reconcileSelection()
-            if selected and controlsReady() then
-                if inputAvailable() then view.controls:QueueAction(action("TXEX_Edit")) end
-                return
+            if selected then
+                if controlsReady() then
+                    if inputAvailable() then view.pendingAction = editCommand end
+                    return
+                end
+                reportOnce("Wardrobe edit controls", "the Save Outfit row has not mounted")
             end
         end
         local info = presets.info(id)
         if evt.action:IsAction(action("drop_item")) and info and info.isReserved then return end
         local canSelect = click and not system:IsBlocked()
-        if canSelect and IsDefined(view.controls) then view.controls:TakeAction() end
+        if canSelect then view.pendingAction = nil end
         local result = wrapped(evt)
         if canSelect then
             if kind == equipRow and system:HasOutfit(id) and system:IsEquipped(id) then
@@ -309,7 +319,7 @@ function M.install()
             and not presets.bridge():IsWardrobeSearchFocused(self) then
             reconcileSelection()
             if draft or (selected and controlsReady()) then
-                view.controls:QueueAction(action(draft and "TXEX_Save" or "TXEX_Edit"))
+                view.pendingAction = view.pendingAction or (draft and saveCommand or editCommand)
                 event:Consume()
                 return true
             end
@@ -323,8 +333,7 @@ function M.install()
                     view.screen:RequestSetFocus(nil)
                 else
                     -- Back takes precedence over an action that has not run yet.
-                    view.controls:TakeAction()
-                    view.controls:QueueAction(action("TXEX_Cancel"))
+                    view.pendingAction = cancelCommand
                 end
                 return true
             end

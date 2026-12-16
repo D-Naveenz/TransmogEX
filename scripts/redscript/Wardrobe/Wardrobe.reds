@@ -2,7 +2,7 @@ module TransmogEX.Wardrobe
 
 import TransmogEX.Player.{NudityPermission, ReadNudityPermission}
 import Codeware.UI.{CustomPopupManager, HubTextInput}
-import EquipmentEx.{OutfitListAction, OutfitPart, OutfitSystem}
+import EquipmentEx.{OutfitPart, OutfitSystem}
 @if(ModuleExists("FlushingEtiquette"))
 import FlushingEtiquette.FEPlaces
 
@@ -100,8 +100,9 @@ public class WardrobeSystem extends ScriptableSystem {
       return true;
     };
     let popups = CustomPopupManager.GetInstance();
-    return IsDefined(popups)
-      && ArraySize(FromVariant<array<CName>>(WardrobeEditControls.ReadField(popups, n"m_notificationQueues"))) > 0;
+    return IsDefined(popups) && ArrayContains(
+      FromVariant<array<CName>>(WardrobeEditControls.ReadField(popups, n"m_notificationQueues")), n"menu_popup"
+    );
   }
 
   public func CreateWardrobeEditControls(manager: ref<inkLogicController>) -> ref<WardrobeEditControls> {
@@ -158,11 +159,7 @@ public class WardrobeSystem extends ScriptableSystem {
     if !IsDefined(label) {
       return;
     };
-    let entry = WardrobeEditControls.GetEntry(controller);
-    let reservation: ref<PresetReservation>;
-    if IsDefined(entry) && Equals(FromVariant<OutfitListAction>(WardrobeEditControls.ReadField(entry, n"Action")), OutfitListAction.Equip) {
-      reservation = this.Find(FromVariant<CName>(WardrobeEditControls.ReadField(entry, n"Name")));
-    };
+    let reservation = this.Find(WardrobeEditControls.GetOutfitId(controller, label));
     let visible = IsDefined(reservation);
     if visible {
       label.SetText(NameToString(reservation.title));

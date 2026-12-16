@@ -5,6 +5,7 @@ local pool = {}
 local nameIdentity = { __eq = function(a, b) return a.identity == b.identity end }
 CName = {
     new = function(value)
+        if value == "" then error("Wardrobe state and commands must not depend on an empty CET CName") end
         if value == probe then return setmetatable({ identity = value }, nameIdentity) end
         return value
     end,
@@ -110,23 +111,25 @@ local bridge = {
         local controls = {
             attached = true,
             IsReady = function(self) return self.attached and not manager.actionRowMissing end,
-            SetState = function(self, selected, draft)
-                if draft ~= "" and manager.failDuringEdit then error("test action row failure") end
-                self.selected, self.draft = selected, draft
-                self.edit = selected ~= "" and draft == ""
-                self.save = draft ~= ""
+            SetState = function(self, hasSelection, editing, draft)
+                assert(type(hasSelection) == "boolean" and type(editing) == "boolean")
+                assert(editing == (draft ~= nil))
+                if editing and manager.failDuringEdit then error("test action row failure") end
+                self.hasSelection, self.draft = hasSelection, draft
+                self.edit = hasSelection and not editing
+                self.save = editing
             end,
             Owns = function(_, row) return row.manager == manager end,
-            DrawRow = function(self, row) row.draft = self.draft end,
+            DrawRow = function(self, row)
+                row.draft = self.draft
+                if row.kind == 2 then manager.actionRowMissing = false end
+            end,
             ApplyRowState = function(self, row)
                 row.locked = row.kind ~= 2
                 row.checked = row.kind == 0 and row.id == self.draft
             end,
-            QueueAction = function(self, command)
-                self.pendingAction = self.pendingAction or command
-            end,
             TakeAction = function(self)
-                local command = self.pendingAction
+                local command = self.pendingAction or 0
                 self.pendingAction = nil
                 return command
             end,
@@ -258,7 +261,7 @@ local row = {}
 local function draw(name)
     row.label = name
     row.color = "MainColors.Red"
-    wardrobeHooks.UpdateView(row)
+    wardrobeHooks.OnDataChanged(row)
 end
 draw("TXEX.NUDE")
 assert(row.label == "Nude" and row.color == "MainColors.Yellow" and row.icon)
@@ -309,7 +312,7 @@ local function clickRow(kind, id, wrapped, input)
         end)
 end
 local function clickControl(command)
-    manager.controls:QueueAction("TXEX_" .. command)
+    manager.controls.pendingAction = command
     wardrobe.update()
 end
 local function assertNoScratch()
@@ -337,17 +340,18 @@ manager.actionRowMissing = true
 wardrobeHooks.Setup(manager, system, screen, hints)
 clickRow(2, "", openPopup)
 assert(popupOpened == 2 and not shortcut())
-manager.actionRowMissing = false
-wardrobeHooks.Setup(manager, system, screen, hints)
-assert(shown.TXEX_EditOutfit == "Edit" and manager.controls.selected == "REGULAR")
+wardrobeHooks.OnDataChanged({ manager = {}, kind = 2 })
+assert(not shortcut())
+wardrobeHooks.OnRefresh({ manager = manager, kind = 2 })
+assert(shown.TXEX_EditOutfit == "Edit" and manager.controls.edit and not manager.controls.save)
 wardrobeHooks.ShowButtonHints(manager, { Name = "TXEX.NUDE", Action = 0 }, function()
     shown.drop_item = "Delete Outfit"
 end)
-assert(shown.drop_item == nil and manager.controls.selected == "REGULAR")
+assert(shown.drop_item == nil and manager.controls.edit and not manager.controls.save)
 wardrobeHooks.ShowButtonHints(manager, { Name = "EXAMPLE.UNIFORM", Action = 0 }, function()
     shown.click = "Equip"
 end)
-assert(shown.click == "Equip" and manager.controls.selected == "REGULAR")
+assert(shown.click == "Equip" and manager.controls.edit and not manager.controls.save)
 wardrobeHooks.ShowButtonHints(manager, { Name = "", Action = 2 }, function() shown.click = nil end)
 assert(shown.click == "Edit Outfit")
 
@@ -377,12 +381,11 @@ end
 local recycled = { manager = manager, id = "REGULAR", kind = 0 }
 look, lastUsed = { "discarded draft" }, ""
 wardrobeHooks.OnOutfitPartUpdated(manager)
-wardrobeHooks.UpdateView(recycled)
-wardrobeHooks.UpdateState(recycled)
+wardrobeHooks.OnDataChanged(recycled)
 assert(recycled.locked and recycled.checked and recycled.draft == "REGULAR")
 for _, candidate in ipairs({ { 0, "TXEX.NUDE" }, { 1, "" }, { 2, "" } }) do
     recycled.kind, recycled.id = candidate[1], candidate[2]
-    wardrobeHooks.UpdateState(recycled)
+    wardrobeHooks.OnRefresh(recycled)
     assert(not recycled.checked and recycled.locked == (candidate[1] ~= 2))
     clickRow(candidate[1], candidate[2], never)
     clickRow(candidate[1], candidate[2], never, "drop_item")
@@ -415,11 +418,11 @@ assert(back(host, nil, ordinaryBack) == "stock")
 assert(shortcut())
 wardrobe.update()
 look = { "new regular" }
-clickControl("Save")
+clickControl(2)
 assert(contents.REGULAR[1] == "new regular" and manager.controls.edit)
 lastUsed = ""
 wardrobeHooks.OnOutfitPartUpdated(manager)
-assert(not manager.controls.edit and shown.TXEX_EditOutfit == nil)
+assert(not manager.controls.edit and not manager.controls.save and shown.TXEX_EditOutfit == nil)
 clickRow(2, "", openPopup)
 assert(popupOpened == 3)
 clickRow(0, "REGULAR")
@@ -443,7 +446,7 @@ assert(contents["TXEX.NUDE"][1] == "reserved update" and manager.controls.edit)
 assert(shortcut())
 wardrobe.update()
 look = { "cancelled with Close" }
-clickControl("Cancel")
+clickControl(3)
 assert(look[1] == "reserved update" and manager.controls.edit)
 assert(shortcut())
 wardrobe.update()
@@ -455,7 +458,7 @@ assert(look[1] == "reserved update" and manager.controls.edit)
 assert(shortcut())
 wardrobe.update()
 look = { "unsaved on exit" }
-manager.controls:QueueAction("TXEX_Save")
+manager.controls.pendingAction = 2
 wardrobeHooks.OnUninitialize({})
 assert(manager.controls.attached)
 wardrobeHooks.OnUninitialize(screen)
