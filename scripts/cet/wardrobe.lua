@@ -5,8 +5,6 @@ local screenClass = "EquipmentEx.WardrobeScreenController"
 local popupClass = "EquipmentEx.OutfitSavePopup"
 local rowClass = "EquipmentEx.OutfitListEntryController"
 local selected, draft, pendingRestore, view
-local pendingCapture
-local nextCapture = 0
 local editAction = "TXEX_EditOutfit"
 local equipRow, unequipRow, saveRow = 0, 1, 2
 local editCommand, saveCommand, cancelCommand = 1, 2, 3
@@ -106,26 +104,9 @@ local function cancel()
     return false
 end
 
-local function cleanCapture()
-    if not pendingCapture then return end
-    local system, id = pendingCapture.system, pendingCapture.id
-    if not IsDefined(system) or not system:HasOutfit(id) or system:DeleteOutfit(id) then
-        pendingCapture = nil
-    end
-end
-
 local function capture(system)
-    cleanCapture()
-    if pendingCapture then return nil end
-    local id
-    repeat
-        nextCapture = nextCapture + 1
-        id = presets.intern("TXEX.__EDIT_CAPTURE_" .. nextCapture)
-    until not system:HasOutfit(id)
-    pendingCapture = { system = system, id = id }
-    local ok, snapshot = pcall(function() return presets.bridge():CaptureActiveOutfit(system, id) end)
-    cleanCapture()
-    if not ok or not IsDefined(snapshot) or pendingCapture then
+    local ok, snapshot = pcall(function() return presets.bridge():CaptureSelectedOutfit(system, selected) end)
+    if not ok or not IsDefined(snapshot) then
         reportOnce("Could not capture pre-edit outfit", snapshot)
         return nil
     end
@@ -143,17 +124,10 @@ local function enter(manager)
     if not IsDefined(snapshot) then return false end
     draft = { system = system, id = selected, snapshot = snapshot }
     presets.setEdit(selected)
-    local ok, loaded = pcall(function()
-        if not system:LoadOutfit(selected) then return false end
-        syncControls()
-        return true
-    end)
-    if not ok or not loaded then
-        reportOnce("Could not begin outfit edit", loaded)
-        if not cancel() then
-            pendingRestore = { system = system, snapshot = snapshot }
-            clearDraft()
-        end
+    local ok, failure = pcall(syncControls)
+    if not ok then
+        reportOnce("Could not begin outfit edit", failure)
+        clearDraft()
         syncControls()
         return false
     end
@@ -168,7 +142,6 @@ local function save()
 end
 
 function M.update()
-    cleanCapture()
     if pendingRestore and (not IsDefined(pendingRestore.system)
         or restore(pendingRestore.system, pendingRestore.snapshot)) then
         pendingRestore = nil
@@ -203,7 +176,6 @@ function M.reset()
     close()
     M.update()
     pendingRestore = nil
-    pendingCapture = nil
 end
 
 function M.install()

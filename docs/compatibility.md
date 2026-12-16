@@ -18,6 +18,14 @@ In the 11:58 launch, the reserved label and Edit hint appeared, but the action r
 
 In the 12:19 launch, the user confirmed the action row and shortcut worked. They reported that the stock frame showed through the draft buttons and that Z could stop responding after clicking **Close** on the same preset. The refinement hides the stock row widgets during a draft, clears focus before removing the draft controls, and uses Ink's `OnPreOnRelease` callback for the existing shortcut. The in-game result is pending.
 
+The 12:40 crash report for **Z → Esc → Z** records an access violation in the game's slab allocator on `redDispatcher8`, with `gamePuppetUpdaterSystem` on the stack. Equipment-EX 1.3.3's `EquipItem` cycles the visual attachment even when the item is already equipped. The follow-up opens the draft without saving a temporary outfit or loading the selected preset again. Cancelling updates only the clothing that differs from the captured preset. The crash recurred after this change.
+
+The crash recurred in `20261216-125517-crash-tid22628-01.txt` with the same faulting allocator instruction. This time the stack includes `ink::ControllerProcessor::PassiveTick`. The wardrobe now keeps each draft button panel under the virtual row that owns it and changes its visibility across drafts. Its callback target has a screen lifetime and stays separate from the panel.
+
+The 13:02 report records a fault in the same allocator during text layout for Equipment-EX's `FilterName` row label. The launch also produced a redscript warning about the split panel's parent comparison. The follow-up compares widget references of the same type and defers mounting the split controls until a draft begins. In the 13:09 launch, CET logged that TransmogEX's wardrobe UI hooks were disabled. The user opened Wardrobe on the same save and rapidly switched presets without a crash. [Diagnostic procedure](development.md#isolate-wardrobe-ui-crashes)
+
+In the 13:14 launch with the corrected UI enabled, the user rapidly repeated **Z → Esc → Z** on the same preset without a crash. Both comparison launches ended with normal RED4ext shutdowns and generated no new crash reports. The results point to the earlier draft button bar lifecycle. The exact origin of the allocator fault remains unconfirmed.
+
 ## Cyberpunk 2077 2.50 baseline
 
 Inspected on 2026-12-14. All game paths below are relative to `C:\Program Files (x86)\Steam\steamapps\common\Cyberpunk 2077`. The existing logs establish the local baseline and the [first TransmogEX smoke-test result](#default-underwear-removal).

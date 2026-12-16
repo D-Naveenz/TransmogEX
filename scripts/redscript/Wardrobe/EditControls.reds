@@ -29,14 +29,54 @@ private struct WardrobeStockWidget {
   public let affectsLayoutWhenHidden: Bool;
 }
 
-public class WardrobeEditControls extends inkLogicController {
+private class WardrobeActionRow {
+  public let root: wref<inkCompoundWidget>;
+  public let panel: wref<inkHorizontalPanel>;
+  private let stockWidgets: array<WardrobeStockWidget>;
+
+  public func Show() {
+    if ArraySize(this.stockWidgets) == 0 {
+      let index = 0;
+      while index < this.root.GetNumChildren() {
+        let child = this.root.GetWidgetByIndex(index);
+        if IsDefined(child) && NotEquals(child as inkHorizontalPanel, this.panel) {
+          ArrayPush(this.stockWidgets, new WardrobeStockWidget(
+            child, child.IsVisible(), child.GetAffectsLayoutWhenHidden()
+          ));
+        };
+        index += 1;
+      };
+    };
+    for stock in this.stockWidgets {
+      if IsDefined(stock.widget) {
+        stock.widget.SetAffectsLayoutWhenHidden(stock.visible || stock.affectsLayoutWhenHidden);
+        stock.widget.SetVisible(false);
+      };
+    };
+    this.panel.SetVisible(true);
+  }
+
+  public func Hide() {
+    if IsDefined(this.panel) {
+      this.panel.SetVisible(false);
+    };
+    for stock in this.stockWidgets {
+      if IsDefined(stock.widget) {
+        stock.widget.SetAffectsLayoutWhenHidden(stock.affectsLayoutWhenHidden);
+        stock.widget.SetVisible(stock.visible);
+      };
+    };
+    ArrayClear(this.stockWidgets);
+  }
+}
+
+public class WardrobeEditControls extends IScriptable {
   private let manager: wref<inkLogicController>;
   private let screen: wref<inkIGameController>;
   private let wardrobe: wref<WardrobeSystem>;
   private let managerRoot: wref<inkWidget>;
   private let list: wref<inkWidget>;
-  private let pair: ref<inkHorizontalPanel>;
-  private let stockWidgets: array<WardrobeStockWidget>;
+  private let actionRows: array<ref<WardrobeActionRow>>;
   private let lockedRows: array<ref<WardrobeLockedRow>>;
   private let hasSelection: Bool;
   private let editing: Bool;
@@ -81,7 +121,9 @@ public class WardrobeEditControls extends inkLogicController {
         this.screen.RequestSetFocus(null);
       };
       this.UnlockRows();
-      this.HideButtons();
+      for actionRow in this.actionRows {
+        this.HideButtons(actionRow);
+      };
     };
     this.hasSelection = hasSelection;
     this.editing = editing;
@@ -152,9 +194,10 @@ public class WardrobeEditControls extends inkLogicController {
     if !IsDefined(root) || !IsDefined(title) || !IsDefined(label) {
       return;
     };
+    let actionRow = this.FindActionRow(root);
     if !WardrobeEditControls.IsActionRow(row) {
-      if IsDefined(this.pair) && Equals(this.pair.GetParentWidget() as inkCompoundWidget, root) {
-        this.HideButtons();
+      if IsDefined(actionRow) {
+        this.HideButtons(actionRow);
       };
       if this.editing {
         let check = row.GetChildWidgetByPath(n"titleAndCheckbox/checkbox/checkbox");
@@ -171,49 +214,53 @@ public class WardrobeEditControls extends inkLogicController {
       };
       return;
     };
-    if !IsDefined(this.pair) {
-      this.pair = new inkHorizontalPanel();
-      this.pair.SetName(n"TXEX_EditActions");
-      this.pair.SetAnchor(inkEAnchor.Fill);
-      this.pair.SetChildMargin(inkMargin(0.0, 0.0, 6.0, 0.0));
-      this.pair.SetVisible(false);
-      this.pair.SetAffectsLayoutWhenHidden(false);
-      this.pair.AttachController(this);
-      this.AddButton(n"TXEX_Save", "Save", true);
-      this.AddButton(n"TXEX_Cancel", GetLocalizedTextByKey(n"Common-Access-Close"), false);
-    };
-    if NotEquals(this.pair.GetParentWidget() as inkCompoundWidget, root) {
-      this.HideButtons();
-      this.pair.Reparent(root);
-    };
-    if NotEquals(this.pair.GetParentWidget() as inkCompoundWidget, root) {
-      return;
+    if !IsDefined(actionRow) {
+      actionRow = this.MountActionRow(root);
+      if !IsDefined(actionRow) {
+        return;
+      };
     };
     this.UnlockRow(root);
     root.SetState(n"Default");
-    this.HideStockWidgets(root);
-    this.pair.SetVisible(true);
+    actionRow.Show();
   }
 
-  private func HideStockWidgets(root: ref<inkCompoundWidget>) {
-    if ArraySize(this.stockWidgets) == 0 {
-      let index = 0;
-      while index < root.GetNumChildren() {
-        let child = root.GetWidgetByIndex(index);
-        if IsDefined(child) && NotEquals(child as inkHorizontalPanel, this.pair) {
-          ArrayPush(this.stockWidgets, new WardrobeStockWidget(
-            child, child.IsVisible(), child.GetAffectsLayoutWhenHidden()
-          ));
-        };
-        index += 1;
+  private func FindActionRow(root: wref<inkCompoundWidget>) -> ref<WardrobeActionRow> {
+    for actionRow in this.actionRows {
+      if Equals(actionRow.root, root) {
+        return actionRow;
       };
     };
-    for stock in this.stockWidgets {
-      if IsDefined(stock.widget) {
-        stock.widget.SetAffectsLayoutWhenHidden(stock.visible || stock.affectsLayoutWhenHidden);
-        stock.widget.SetVisible(false);
-      };
+    return null;
+  }
+
+  private func MountActionRow(root: ref<inkCompoundWidget>) -> ref<WardrobeActionRow> {
+    let panel = root.GetWidget(n"TXEX_EditActions") as inkHorizontalPanel;
+    if !IsDefined(panel) {
+      panel = new inkHorizontalPanel();
+      panel.SetName(n"TXEX_EditActions");
+      panel.SetAnchor(inkEAnchor.Fill);
+      panel.SetChildMargin(inkMargin(0.0, 0.0, 6.0, 0.0));
+      panel.SetVisible(false);
+      panel.SetAffectsLayoutWhenHidden(false);
+      this.AddButton(panel, n"TXEX_Save", "Save", true);
+      this.AddButton(panel, n"TXEX_Cancel", GetLocalizedTextByKey(n"Common-Access-Close"), false);
+      panel.Reparent(root);
     };
+    let rowWidget: wref<inkWidget> = root;
+    if NotEquals(panel.GetParentWidget(), rowWidget) {
+      return null;
+    };
+    for button in [panel.GetWidget(n"TXEX_Save"), panel.GetWidget(n"TXEX_Cancel")] {
+      button.RegisterToCallback(n"OnRelease", this, n"OnButtonRelease");
+      button.RegisterToCallback(n"OnEnter", this, n"OnButtonEnter");
+      button.RegisterToCallback(n"OnLeave", this, n"OnButtonLeave");
+    };
+    let actionRow = new WardrobeActionRow();
+    actionRow.root = root;
+    actionRow.panel = panel;
+    ArrayPush(this.actionRows, actionRow);
+    return actionRow;
   }
 
   public func ApplyRowState(row: ref<inkLogicController>) {
@@ -267,7 +314,7 @@ public class WardrobeEditControls extends inkLogicController {
     ArrayClear(this.lockedRows);
   }
 
-  private func AddButton(name: CName, label: String, mirrored: Bool) {
+  private func AddButton(panel: ref<inkHorizontalPanel>, name: CName, label: String, mirrored: Bool) {
     let widget = new inkCanvas();
     widget.SetName(name);
     widget.SetSizeRule(inkESizeRule.Stretch);
@@ -291,10 +338,7 @@ public class WardrobeEditControls extends inkLogicController {
     text.BindProperty(n"tintColor", n"MainColors.Blue");
     text.SetInteractive(false);
     text.Reparent(widget);
-    widget.Reparent(this.pair);
-    widget.RegisterToCallback(n"OnRelease", this, n"OnButtonRelease");
-    widget.RegisterToCallback(n"OnEnter", this, n"OnButtonEnter");
-    widget.RegisterToCallback(n"OnLeave", this, n"OnButtonLeave");
+    widget.Reparent(panel);
   }
 
   private func AddShape(button: ref<inkCanvas>, name: CName, part: CName, color: CName) {
@@ -326,9 +370,9 @@ public class WardrobeEditControls extends inkLogicController {
   }
 
   private cb func OnButtonRelease(event: ref<inkPointerEvent>) {
-    if this.editing && this.pair.IsVisible() && event.IsAction(n"click") {
+    if this.editing && event.IsAction(n"click") {
       let button = event.GetCurrentTarget();
-      if IsDefined(button) {
+      if IsDefined(button) && IsDefined(button.GetParentWidget()) && button.GetParentWidget().IsVisible() {
         if Equals(this.pendingAction, WardrobeButtonCommand.None) {
           this.pendingAction = Equals(button.GetName(), n"TXEX_Save")
             ? WardrobeButtonCommand.Save
@@ -345,41 +389,33 @@ public class WardrobeEditControls extends inkLogicController {
     return EnumInt(command);
   }
 
-  private func HideButtons() {
-    if IsDefined(this.pair) {
-      this.pair.SetVisible(false);
-      this.TintFrame(this.pair.GetWidget(n"TXEX_Save") as inkCompoundWidget, n"MainColors.Red");
-      this.TintFrame(this.pair.GetWidget(n"TXEX_Cancel") as inkCompoundWidget, n"MainColors.Red");
-      let parent = this.pair.GetParentWidget() as inkCompoundWidget;
-      if IsDefined(parent) {
-        parent.RemoveChild(this.pair);
-      };
+  private func HideButtons(actionRow: ref<WardrobeActionRow>) {
+    actionRow.Hide();
+    if IsDefined(actionRow.panel) {
+      this.TintFrame(actionRow.panel.GetWidget(n"TXEX_Save") as inkCompoundWidget, n"MainColors.Red");
+      this.TintFrame(actionRow.panel.GetWidget(n"TXEX_Cancel") as inkCompoundWidget, n"MainColors.Red");
     };
-    for stock in this.stockWidgets {
-      if IsDefined(stock.widget) {
-        stock.widget.SetAffectsLayoutWhenHidden(stock.affectsLayoutWhenHidden);
-        stock.widget.SetVisible(stock.visible);
-      };
-    };
-    ArrayClear(this.stockWidgets);
   }
 
   public func Detach() {
+    this.editing = false;
     if IsDefined(this.screen) {
       this.screen.UnregisterFromGlobalInputCallback(n"OnPreOnRelease", this, n"OnShortcutRelease");
     };
     this.UnlockRows();
-    this.HideButtons();
-    if IsDefined(this.pair) {
-      for button in [this.pair.GetWidget(n"TXEX_Save"), this.pair.GetWidget(n"TXEX_Cancel")] {
-        if IsDefined(button) {
-          button.UnregisterFromCallback(n"OnRelease", this, n"OnButtonRelease");
-          button.UnregisterFromCallback(n"OnEnter", this, n"OnButtonEnter");
-          button.UnregisterFromCallback(n"OnLeave", this, n"OnButtonLeave");
+    for actionRow in this.actionRows {
+      this.HideButtons(actionRow);
+      if IsDefined(actionRow.panel) {
+        for button in [actionRow.panel.GetWidget(n"TXEX_Save"), actionRow.panel.GetWidget(n"TXEX_Cancel")] {
+          if IsDefined(button) {
+            button.UnregisterFromCallback(n"OnRelease", this, n"OnButtonRelease");
+            button.UnregisterFromCallback(n"OnEnter", this, n"OnButtonEnter");
+            button.UnregisterFromCallback(n"OnLeave", this, n"OnButtonLeave");
+          };
         };
       };
-      this.pair = null;
     };
+    ArrayClear(this.actionRows);
     this.list = null;
     this.managerRoot = null;
     this.manager = null;

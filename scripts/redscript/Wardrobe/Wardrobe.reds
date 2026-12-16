@@ -35,7 +35,6 @@ public class PresetInfo {
 }
 
 public class WardrobeOutfitSnapshot {
-  public let active: Bool;
   public let parts: array<ref<PresetPart>>;
 }
 
@@ -117,23 +116,17 @@ public class WardrobeSystem extends ScriptableSystem {
 
   public func GetWardrobeCloseLabel() -> String = GetLocalizedTextByKey(n"Common-Access-Close");
 
-  public func CaptureActiveOutfit(system: ref<OutfitSystem>, temporary: CName) -> ref<WardrobeOutfitSnapshot> {
+  public func CaptureSelectedOutfit(system: ref<OutfitSystem>, selected: CName) -> ref<WardrobeOutfitSnapshot> {
+    if !system.HasOutfit(selected) || !system.IsEquipped(selected) {
+      return null;
+    };
     let snapshot = new WardrobeOutfitSnapshot();
-    snapshot.active = system.IsActive();
-    if snapshot.active {
-      if system.HasOutfit(temporary) || !system.SaveOutfit(temporary, false) {
-        return null;
-      };
-      let parts = system.GetOutfitParts(temporary);
-      if !system.DeleteOutfit(temporary) {
-        return null;
-      };
-      for source in parts {
-        let part = new PresetPart();
-        part.item = source.GetItemID();
-        part.slot = source.GetSlotID();
-        ArrayPush(snapshot.parts, part);
-      };
+    for source in system.GetOutfitParts(selected) {
+      let part = new PresetPart();
+      part.item = source.GetItemID();
+      // Equipment-EX loads the outfit using the current item-to-slot mapping.
+      part.slot = system.GetItemSlot(part.item);
+      ArrayPush(snapshot.parts, part);
     };
     return snapshot;
   }
@@ -142,15 +135,21 @@ public class WardrobeSystem extends ScriptableSystem {
     if system.IsBlocked() {
       return false;
     };
-    if !snapshot.active {
-      system.Deactivate();
-      return true;
+    if !system.IsActive() && ArraySize(snapshot.parts) == 0 {
+      system.UnequipAll();
     };
-    system.UnequipAll();
+    let extraSlots = system.GetOutfitSlots();
     for part in snapshot.parts {
-      system.EquipItem(part.item, part.slot);
+      ArrayRemove(extraSlots, part.slot);
+      if !system.IsEquipped(part.item) && !system.EquipItem(part.item, part.slot) {
+        return false;
+      };
     };
-    system.UpdateLastUsedOutfit();
+    for slot in extraSlots {
+      if system.IsOccupied(slot) && !system.UnequipSlot(slot) {
+        return false;
+      };
+    };
     return true;
   }
 

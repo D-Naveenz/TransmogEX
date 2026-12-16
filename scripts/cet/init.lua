@@ -12,6 +12,7 @@ local tick = 0
 local nextSeed = 0
 local lastFailure
 local adaptersReady = false
+local wardrobeReady = false
 
 local function readSettings()
     local file = io.open("settings.json", "r")
@@ -41,7 +42,7 @@ local function reset()
     sessionReady, seeded = false, false
     nextSeed = 0
     equipmentStatus = "Waiting for a game session"
-    wardrobe.reset()
+    if wardrobeReady then wardrobe.reset() end
     adapters.reset()
 end
 
@@ -58,8 +59,15 @@ registerForEvent("onInit", function()
     clothing.configure(settings)
     adaptersReady = report(pcall(adapters.install))
     local ok, installed = pcall(presets.installGuards)
-    if report(ok, installed) and installed and report(pcall(wardrobe.install)) then
+    if report(ok, installed) and installed then
         presets.enable()
+        local marker = io.open("wardrobe-ui-disabled.txt", "r")
+        if marker then
+            marker:close()
+            print("[TransmogEX] Wardrobe UI hooks disabled for the stock Equipment-EX comparison")
+        else
+            wardrobeReady = report(pcall(wardrobe.install))
+        end
     end
     ObserveBefore("TransmogEX.Wardrobe.WardrobeSystem", "SessionEnding", function()
         report(pcall(reset))
@@ -89,7 +97,7 @@ local function update(elapsed)
         end
     end
     nextSeed = nextSeed - elapsed
-    wardrobe.update()
+    if wardrobeReady then wardrobe.update() end
     if adaptersReady and not report(pcall(adapters.update, elapsed, player, bridge)) then
         report(pcall(adapters.reset))
     end

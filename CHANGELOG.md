@@ -6,6 +6,9 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ### Fixed
 
+- Defer mounting the wardrobe's split controls until a draft opens and compare the panel's parent using the same widget reference type.
+- Keep the wardrobe's draft controls mounted when cancelling and reopening a draft on the same preset.
+- Avoid re-equipping the selected outfit when starting a draft. Cancelling an unchanged draft now leaves its equipment in place.
 - Hide the stock outfit row behind **Save / Close** and let the Edit shortcut reopen the same preset immediately after clicking **Close**.
 - Keep **Save / Close** hidden until an outfit draft starts, and route **Edit** and **Save** shortcuts without passing an empty name through CET.
 - Restore **Edit Outfit**, its hint, and reserved preset labels when Equipment-EX draws or refreshes its virtual list.

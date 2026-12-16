@@ -150,14 +150,9 @@ local bridge = {
         manager.controls = controls
         return controls
     end,
-    CaptureActiveOutfit = function(_, system, id)
-        if not system:IsActive() then return { active = false } end
-        assert(not system:HasOutfit(id))
-        system:SaveOutfit(id, false)
-        if system.failCapture then return nil end
-        local parts = contents[id]
-        assert(system:DeleteOutfit(id))
-        return { active = true, lastUsed = system:GetLastUsedOutfit(), parts = parts }
+    CaptureSelectedOutfit = function(_, system, id)
+        if system.failCapture or not system:IsEquipped(id) then return nil end
+        return { id = id, parts = contents[id] }
     end,
     IsWardrobeSearchFocused = function(_, screen) return screen.typing == true end,
     IsSameWardrobeScreen = function(_, left, right) return left == right end,
@@ -286,7 +281,8 @@ assert(row.label == "Regular" and not row.icon)
 local function event(name)
     return { IsAction = function(_, action) return action == name end, Consume = function(self) self.consumed = true end }
 end
-local active, lastUsed, look, loads = false, "", {}, 0
+local active, lastUsed, look = false, "", {}
+local loads, saves, restores = 0, 0, 0
 contents.REGULAR = { "saved regular" }
 system.IsBlocked = function(self) return self.blocked == true end
 system.IsActive = function() return active end
@@ -298,6 +294,7 @@ system.LoadOutfit = function(_, name)
     return true
 end
 system.SaveOutfit = function(self, name, overwrite)
+    saves = saves + 1
     return hook(outfitClass, "SaveOutfit", 2)(self, name, overwrite, function(id, canOverwrite)
         if contents[id] and not canOverwrite then return false end
         contents[id] = look
@@ -306,7 +303,10 @@ system.SaveOutfit = function(self, name, overwrite)
 end
 bridge.RestoreActiveOutfit = function(_, system, snapshot)
     if system:IsBlocked() then return false end
-    active, lastUsed, look = snapshot.active, snapshot.lastUsed or "", snapshot.parts or {}
+    if not active or look ~= snapshot.parts then
+        restores = restores + 1
+        active, lastUsed, look = true, snapshot.id, snapshot.parts
+    end
     return true
 end
 manager.AccessOutfitSystem = function() return true end
@@ -378,7 +378,7 @@ system.failCapture = false
 manager.failDuringEdit = true
 clickRow(2, "", never)
 wardrobe.update()
-assert(loads == beforeCapture + 1 and look[1] == "saved regular" and manager.controls.edit)
+assert(loads == beforeCapture and look[1] == "saved regular" and manager.controls.edit)
 assertNoScratch()
 manager.failDuringEdit = false
 
@@ -466,12 +466,26 @@ assert(manager.controls.edit and shown.TXEX_EditOutfit == "Edit" and screen.focu
 local loadsBeforeReopen = loads
 assert(shortcut())
 wardrobe.update()
-assert(loads == loadsBeforeReopen + 1 and manager.controls.draft == "TXEX.NUDE")
+assert(loads == loadsBeforeReopen and manager.controls.draft == "TXEX.NUDE")
 assert(shown.TXEX_EditOutfit == "Save")
 look = { "cancelled with apartment Back" }
 assert(wardrobeHooks.WardrobeUIGameController(host, nil, never))
 wardrobe.update()
 assert(look[1] == "reserved update" and manager.controls.edit)
+
+local loadsBeforeRepeat, savesBeforeRepeat, restoresBeforeRepeat = loads, saves, restores
+assert(shortcut())
+wardrobe.update()
+assert(manager.controls.draft == "TXEX.NUDE")
+assert(back(host, nil, never))
+wardrobe.update()
+assert(manager.controls.edit and shown.TXEX_EditOutfit == "Edit")
+assert(shortcut())
+wardrobe.update()
+assert(manager.controls.draft == "TXEX.NUDE" and shown.TXEX_EditOutfit == "Save")
+assert(loads == loadsBeforeRepeat and saves == savesBeforeRepeat and restores == restoresBeforeRepeat)
+assert(back(host, nil, never))
+wardrobe.update()
 
 assert(shortcut())
 wardrobe.update()
