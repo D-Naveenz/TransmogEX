@@ -79,6 +79,12 @@ int main(int argc, char** argv)
         Require(alias && alias->name == "TXEX.Nude" && alias->reservedBy == "TXEX" && alias->parts == std::vector{item},
                 "migration lost the v1 alias, owner, or item identity");
         Require(FindPreset(*migration, "Nude") != alias, "same-label ordinary outfit was lost");
+        const OutfitSnapshot aliasCollision{
+            {{"A.OLD", "Coat", "A", 5, {}, {}}, {"A.Coat", "Jacket", "A", 5, {}, {}}}};
+        auto aliasMigration = ConvertLegacyOutfits(aliasCollision);
+        Require(aliasMigration && aliasMigration->outfits.front().name == "A.Coat (2)" &&
+                    FindPreset(*aliasMigration, "A.Coat")->displayName == "Jacket",
+                "a converted ID shadows another outfit's v1 alias");
         Require(ReadPresetBackup(path) == original, "backup failed round trip");
         Require(PreparePresetMigration(original, path) == migration,
                 "could not reuse a verified backup after an interrupted migration");

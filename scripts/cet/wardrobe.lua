@@ -335,13 +335,23 @@ function M.install()
         if isScreen(self) then close() end
     end)
 
+    local function invalidPresetName(name)
+        local bridge = presets.bridge()
+        return IsDefined(bridge) and bridge:HasMigratedPresetCatalog() and name:find(".", 1, true) ~= nil
+    end
+
     presets.override(popupClass, "UpdateOverwriteWarning", 0, function(self, wrapped)
         wrapped()
-        self.m_warning:SetText("This outfit already exists. Select it and use Edit.")
+        if invalidPresetName(self.m_input:GetText()) then
+            self.m_warning:SetText("Outfit names cannot contain a period.")
+            self.m_warning:SetOpacity(1.0)
+        else
+            self.m_warning:SetText("This outfit already exists. Select it and use Edit.")
+        end
     end)
     presets.override(popupClass, "OnConfirm", 0, function(self, wrapped)
-        local id = presets.intern(self.m_input:GetText())
-        if self.m_outfitSystem:HasOutfit(id) then
+        local name = self.m_input:GetText()
+        if invalidPresetName(name) or self.m_outfitSystem:HasOutfit(presets.intern(name)) then
             self:UpdateOverwriteWarning()
             return
         end

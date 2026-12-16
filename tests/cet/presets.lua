@@ -76,6 +76,7 @@ NewObject = function(class)
 end
 local system = {
     HasOutfit = function(_, name) return contents[name] ~= nil end,
+    GetOutfitParts = function(_, name) return contents[name] end,
     GetOutfits = function()
         local names = {}
         for name in pairs(contents) do names[#names + 1] = name end
@@ -98,6 +99,8 @@ local system = {
 local bridge = {
     IsReady = function() return true end,
     GetPresetInfo = function(_, name) return reservations[name] end,
+    ResolvePresetId = function(self, name) return self.aliases and self.aliases[name] or name end,
+    HasMigratedPresetCatalog = function(self) return self.aliases ~= nil end,
     MatchesOwner = function(_, name, credential) return reservations[name].credential == credential end,
     RecordPreset = function(_, name, label, owner, credential)
         reservations[name] = {
@@ -574,4 +577,22 @@ wardrobeHooks.OnRefresh(actionRow)
 assert(not manager.controls:UsesStockDraftRow() and actionRow.splitVisible)
 assert(manager.controls.mountAttempts == 1)
 wardrobeHooks.OnUninitialize(screen)
+
+bridge.aliases = { ["TXEX.NUDE"] = "TXEX.Nude" }
+contents["TXEX.Nude"], contents["TXEX.NUDE"] = contents["TXEX.NUDE"], nil
+reservations["TXEX.Nude"] = reservations["TXEX.NUDE"]
+assert(presets.nudeAvailable() and presets.nudeParts() == contents["TXEX.Nude"])
+assert(presets.seed() == 2 and contents["TXEX.NUDE"] == nil)
+
+local popup = {
+    m_outfitSystem = system,
+    m_input = { GetText = function() return "My.Outfit" end },
+    m_warning = {
+        SetText = function(self, value) self.text = value end,
+        SetOpacity = function(self, value) self.opacity = value end
+    },
+    UpdateOverwriteWarning = function(self) wardrobeHooks.UpdateOverwriteWarning(self, function() end) end
+}
+wardrobeHooks.OnConfirm(popup, never)
+assert(popup.m_warning.opacity == 1.0 and popup.m_warning.text == "Outfit names cannot contain a period.")
 print("TransmogEX preset tests passed")

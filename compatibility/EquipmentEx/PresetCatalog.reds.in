@@ -49,10 +49,22 @@ public class TXEX_StockOutfit {
 public class TXEX_StockCatalog {
   public let outfits: array<ref<TXEX_StockOutfit>>;
   public let active: Bool;
+  public let activeMatchesPreset: Bool;
   public let activeOutfit: ref<TXEX_StockOutfit>;
 }
 // @txex outfit-set
 public func TXEX_GetTimestamp() -> Float = this.m_timestamp;
+
+public static func TXEX_FromCatalog(incoming: ref<TXEX_StockOutfit>) -> ref<OutfitSet> {
+  let outfit = new OutfitSet();
+  outfit.m_name = incoming.name;
+  outfit.m_timestamp = incoming.timestamp;
+  for part in incoming.parts {
+    ArrayPush(outfit.m_parts, OutfitPart.Clone(part));
+  };
+  outfit.UpdateHash();
+  return outfit;
+}
 // @txex outfit-state
 public func TXEX_ReplaceCatalog(outfits: array<ref<OutfitSet>>) {
   this.m_outfits = outfits;
@@ -73,6 +85,7 @@ public func TXEX_ReadCatalog() -> ref<TXEX_StockCatalog> {
   };
   snapshot.active = this.m_state.IsActive();
   snapshot.activeOutfit = TXEX_StockOutfit.Capture(this.GetLastUsedOutfit(), 0.0, this.m_state.GetParts());
+  snapshot.activeMatchesPreset = snapshot.active && this.m_state.IsOutfit(snapshot.activeOutfit.name);
   return snapshot;
 }
 
@@ -112,7 +125,7 @@ public func TXEX_ReplacePresetCatalog(expected: ref<TXEX_StockCatalog>, replacem
     if !IsDefined(outfit) || Equals(outfit.name, n"") || ArrayContains(names, outfit.name) || !outfit.HasValidParts() {
       return false;
     };
-    let stock = OutfitSet.Create(outfit.name, outfit.timestamp, outfit.parts);
+    let stock = OutfitSet.TXEX_FromCatalog(outfit);
     if Equals(outfit.name, activeName) {
       activeVerified = this.m_state.IsActive() && this.m_state.IsOutfit(stock.GetHash());
     };

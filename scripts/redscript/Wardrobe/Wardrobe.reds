@@ -3,6 +3,8 @@ module TransmogEX.Wardrobe
 import TransmogEX.Player.{NudityPermission, ReadNudityPermission}
 import Codeware.UI.{CustomPopupManager, HubTextInput}
 import EquipmentEx.{OutfitPart, OutfitSystem}
+@if(ModuleExists("TransmogEX.PresetMigration"))
+import TransmogEX.PresetMigration.TryMigratePresets
 @if(ModuleExists("FlushingEtiquette"))
 import FlushingEtiquette.FEPlaces
 
@@ -40,6 +42,7 @@ public class WardrobeOutfitSnapshot {
 
 private class PresetReservation {
   public persistent let id: CName;
+  public persistent let legacyId: CName;
   public persistent let title: CName;
   public persistent let owner: CName;
   public persistent let credential: CName;
@@ -48,6 +51,7 @@ private class PresetReservation {
 
 public class WardrobeSystem extends ScriptableSystem {
   private persistent let reservations: array<ref<PresetReservation>>;
+  private persistent let presetCatalogMigrated: Bool;
   private let ready: Bool;
 
   public static func Get(game: GameInstance) -> ref<WardrobeSystem> {
@@ -198,12 +202,53 @@ public class WardrobeSystem extends ScriptableSystem {
   }
 
   private func Find(id: CName) -> ref<PresetReservation> {
+    if Equals(id, n"") {
+      return null;
+    };
     for entry in this.reservations {
       if Equals(entry.id, id) {
         return entry;
       };
     };
+    for entry in this.reservations {
+      if Equals(entry.legacyId, id) {
+        return entry;
+      };
+    };
     return null;
+  }
+
+  public func ResolvePresetId(id: CName) -> CName {
+    let entry = this.Find(id);
+    return IsDefined(entry) ? entry.id : id;
+  }
+
+  public func HasMigratedPresetCatalog() -> Bool = this.presetCatalogMigrated;
+
+  public func SubmitLegacyPreset(name: CName, timestamp: Float) {
+    let entry = this.Find(name);
+    if IsDefined(entry) {
+      this.TXEX_AddMigrationOutfit(name, entry.title, entry.owner, entry.credential, timestamp);
+    } else {
+      this.TXEX_AddMigrationOutfit(name, name, n"", n"", timestamp);
+    };
+  }
+
+  public func MarkPresetCatalogMigrated(original: array<CName>, converted: array<CName>) {
+    if ArraySize(original) != ArraySize(converted) {
+      return;
+    };
+    for entry in this.reservations {
+      let index = ArrayFindFirst(original, entry.id);
+      if index >= 0 {
+        if NotEquals(entry.id, converted[index]) {
+          entry.legacyId = entry.id;
+          entry.id = converted[index];
+        };
+        entry.replacementHandled = true;
+      };
+    };
+    this.presetCatalogMigrated = true;
   }
 
   public func GetPresetInfo(id: CName) -> ref<PresetInfo> {
@@ -212,6 +257,7 @@ public class WardrobeSystem extends ScriptableSystem {
     info.displayName = NameToString(id);
     let entry = this.Find(id);
     if IsDefined(entry) {
+      info.id = entry.id;
       info.displayName = NameToString(entry.title);
       info.ownerNamespace = NameToString(entry.owner);
       info.isReserved = true;
@@ -243,6 +289,7 @@ public class WardrobeSystem extends ScriptableSystem {
       entry.title = StringToName(title);
       entry.owner = StringToName(owner);
       entry.credential = StringToName(credential);
+      entry.replacementHandled = this.presetCatalogMigrated;
       ArrayPush(this.reservations, entry);
     };
   }
@@ -263,9 +310,18 @@ public class WardrobeSystem extends ScriptableSystem {
   public func EndInteraction(handle: Int32) {}
 
   public func SessionReady() {
-    this.ready = true;
     this.CheckNativePresetHandoff();
+    this.RunOptionalPresetMigration();
+    this.ready = true;
   }
+
+  @if(ModuleExists("TransmogEX.PresetMigration"))
+  private func RunOptionalPresetMigration() {
+    TryMigratePresets(this.GetGameInstance(), this);
+  }
+
+  @if(!ModuleExists("TransmogEX.PresetMigration"))
+  private func RunOptionalPresetMigration() {}
 
   private func CheckNativePresetHandoff() {
     if NotEquals(EquipmentEx.Version(), "1.3.3") {

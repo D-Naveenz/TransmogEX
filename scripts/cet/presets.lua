@@ -172,7 +172,7 @@ local function register(bridge, owner, key, title, credential, parts, internal)
     end
     owner, key = owner:upper(), key:upper()
     if owner == "TXEX" and not internal then return result.Denied end
-    local id = M.intern(owner .. "." .. key)
+    local id = bridge:ResolvePresetId(M.intern(owner .. "." .. key))
     if system:HasOutfit(id) then
         if not reserved(id) then return result.Conflict end
         if not bridge:MatchesOwner(id, credential) then return result.Denied end
@@ -201,12 +201,14 @@ end
 
 function M.nudeAvailable()
     local system = M.system()
-    local name = CName.new("TXEX.NUDE")
-    return IsDefined(system) and reserved(name) and system:HasOutfit(name)
+    local bridge = M.bridge()
+    if not IsDefined(system) or not IsDefined(bridge) then return false end
+    local name = bridge:ResolvePresetId(CName.new("TXEX.NUDE"))
+    return reserved(name) and system:HasOutfit(name)
 end
 
 function M.nudeParts()
-    if M.nudeAvailable() then return M.system():GetOutfitParts(CName.new("TXEX.NUDE")) end
+    if M.nudeAvailable() then return M.system():GetOutfitParts(M.bridge():ResolvePresetId(CName.new("TXEX.NUDE"))) end
 end
 
 function M.setEdit(id)
@@ -286,7 +288,8 @@ function M.installGuards()
     local function updateOwned(bridge, id, credential, requested)
         local system = M.system()
         if not IsDefined(system) or not bridge:IsReady() or not verifyGuards() then return result.Unavailable end
-        if not reserved(id) or id == CName.new("TXEX.NUDE")
+        id = bridge:ResolvePresetId(id)
+        if not reserved(id) or id == bridge:ResolvePresetId(CName.new("TXEX.NUDE"))
             or not bridge:MatchesOwner(id, credential) then return result.Denied end
         if editID == id then return result.Busy end
         if not system:HasOutfit(id) then return result.Conflict end

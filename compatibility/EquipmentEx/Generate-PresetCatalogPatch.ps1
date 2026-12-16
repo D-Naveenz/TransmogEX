@@ -44,4 +44,7 @@ $output = Join-Path $repository 'out/equipment-ex-compat/r6/scripts/EquipmentEx'
 New-Item -ItemType Directory -Path $output -Force | Out-Null
 $patchedFile = Join-Path $output 'EquipmentEx.reds'
 [IO.File]::WriteAllText($patchedFile, $source)
+$migrationDirectory = Join-Path $output '../TransmogEX/Wardrobe'
+New-Item -ItemType Directory -Path $migrationDirectory -Force | Out-Null
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'PresetMigration.reds.in') -Destination (Join-Path $migrationDirectory 'PresetMigration.reds') -Force
 Write-Output $patchedFile

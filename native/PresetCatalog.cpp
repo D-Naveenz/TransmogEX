@@ -86,7 +86,9 @@ std::optional<OutfitSnapshot> ConvertLegacyOutfits(const OutfitSnapshot& origina
         if (reserved || originalDisplayName != outfit.displayName)
         {
             const auto base = outfit.displayName;
-            for (std::size_t suffix = 2; !claimed.insert(outfit.name).second; ++suffix)
+            for (std::size_t suffix = 2;
+                 (outfit.name != originalName && oldNames.contains(outfit.name)) || !claimed.insert(outfit.name).second;
+                 ++suffix)
             {
                 outfit.displayName = base + " (" + std::to_string(suffix) + ")";
                 outfit.name = *MakePresetName(outfit.displayName, outfit.reservedBy);

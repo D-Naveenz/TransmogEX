@@ -24,6 +24,8 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ### Added
 
+- Add an opt-in migration test for Equipment-EX 1.3.3 presets. It verifies a binary backup before replacing the loaded catalog and preserves existing TransmogEX preset IDs as aliases.
+
 - Windows x64 RED4ext plugin foundation for Cyberpunk 2077 2.50 (`3.0.88.46235`) and RED4ext 1.31.1. The plugin reports successful initialization through the RED4ext logger.
 - Debug and Release build presets, offline DLL checks, and a locally staged Release package with license notices.
 - Core default underwear suppression for V, controlled by the game's Nudity Censor setting. Smoke-tested in Photo Mode and Immersive Way's shower with a custom outfit also checked in the Equipment-EX wardrobe.
