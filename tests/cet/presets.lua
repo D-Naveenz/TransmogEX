@@ -106,8 +106,8 @@ local bridge = {
     end,
     IsReplacementHandled = function(_, name) return reservations[name].handled end,
     MarkReplacementHandled = function(_, name) reservations[name].handled = true end,
-    CreateWardrobeEditControls = function(_, manager)
-        if manager.listMissing then return nil end
+    CreateWardrobeEditControls = function(_, manager, screen)
+        if manager.listMissing or not screen then return nil end
         local controls = {
             attached = true,
             IsReady = function(self) return self.attached and not manager.actionRowMissing end,
@@ -115,6 +115,7 @@ local bridge = {
                 assert(type(hasSelection) == "boolean" and type(editing) == "boolean")
                 assert(editing == (draft ~= nil))
                 if editing and manager.failDuringEdit then error("test action row failure") end
+                if self.save and not editing and not screen.typing then screen:RequestSetFocus(nil) end
                 self.hasSelection, self.draft = hasSelection, draft
                 self.edit = hasSelection and not editing
                 self.save = editing
@@ -136,8 +137,16 @@ local bridge = {
             Detach = function(self)
                 self.attached = false
                 self.pendingAction = nil
+                screen.preRelease = nil
             end
         }
+        assert(not screen.preRelease, "duplicate wardrobe pre-release listener")
+        screen.preRelease = function(key)
+            if not key:IsAction("TXEX_EditOutfit") or manager.m_enabled == false or manager.popup
+                or screen.typing or not (controls.save or controls.edit and controls:IsReady()) then return end
+            controls.pendingAction = controls.pendingAction or (controls.save and 2 or 1)
+            key:Consume()
+        end
         manager.controls = controls
         return controls
     end,
@@ -243,6 +252,7 @@ ToVariant = function() error("CET cannot box this controller handle") end
 EnumInt = FromVariant
 local wardrobe = require("wardrobe")
 wardrobe.install()
+assert(not wardrobeHooks.OnGlobalRelease, "shortcut must use only the pre-release listener")
 local manager = { RefreshList = function() end }
 system.IsActive = function() return false end
 local shown = {}
@@ -300,7 +310,11 @@ bridge.RestoreActiveOutfit = function(_, system, snapshot)
     return true
 end
 manager.AccessOutfitSystem = function() return true end
-manager.PopulateList = function() end
+local host = {}
+local screen = { host = host, RequestSetFocus = function(self, focus)
+    self.focus = focus
+    self.typing = focus == "search"
+end }
 local function clickRow(kind, id, wrapped, input)
     wardrobeHooks.OnOutfitListEntryClick(manager, { entry = { Name = id, Action = kind },
         action = event(input or "click") }, wrapped or function()
@@ -312,17 +326,16 @@ local function clickRow(kind, id, wrapped, input)
         end)
 end
 local function clickControl(command)
+    screen:RequestSetFocus(command == 3 and "close button" or "save button")
     manager.controls.pendingAction = command
     wardrobe.update()
 end
 local function assertNoScratch()
     for id in pairs(contents) do assert(not id:find("^TXEX%.__EDIT_CAPTURE_")) end
 end
-local host = {}
-local screen = { host = host, RequestSetFocus = function(self, focus) self.typing = focus ~= nil end }
 local function shortcut()
     local key = event("TXEX_EditOutfit")
-    wardrobeHooks.OnGlobalRelease(screen, key, function() end)
+    if screen.preRelease then screen.preRelease(key) end
     return key.consumed == true
 end
 
@@ -419,7 +432,7 @@ assert(shortcut())
 wardrobe.update()
 look = { "new regular" }
 clickControl(2)
-assert(contents.REGULAR[1] == "new regular" and manager.controls.edit)
+assert(contents.REGULAR[1] == "new regular" and manager.controls.edit and screen.focus == nil)
 lastUsed = ""
 wardrobeHooks.OnOutfitPartUpdated(manager)
 assert(not manager.controls.edit and not manager.controls.save and shown.TXEX_EditOutfit == nil)
@@ -443,13 +456,18 @@ assert(shortcut())
 wardrobe.update()
 assert(contents["TXEX.NUDE"][1] == "reserved update" and manager.controls.edit)
 
+clickRow(0, "TXEX.NUDE")
 assert(shortcut())
 wardrobe.update()
 look = { "cancelled with Close" }
 clickControl(3)
-assert(look[1] == "reserved update" and manager.controls.edit)
+assert(look[1] == "reserved update" and contents["TXEX.NUDE"][1] == "reserved update")
+assert(manager.controls.edit and shown.TXEX_EditOutfit == "Edit" and screen.focus == nil)
+local loadsBeforeReopen = loads
 assert(shortcut())
 wardrobe.update()
+assert(loads == loadsBeforeReopen + 1 and manager.controls.draft == "TXEX.NUDE")
+assert(shown.TXEX_EditOutfit == "Save")
 look = { "cancelled with apartment Back" }
 assert(wardrobeHooks.WardrobeUIGameController(host, nil, never))
 wardrobe.update()
@@ -465,5 +483,6 @@ wardrobeHooks.OnUninitialize(screen)
 wardrobe.update()
 assert(look[1] == "reserved update" and shown.TXEX_EditOutfit == nil and not manager.controls.attached)
 assert(shown.back == "Close" and contents["TXEX.NUDE"][1] == "reserved update")
+assert(not screen.preRelease and not shortcut())
 assertNoScratch()
 print("TransmogEX preset tests passed")

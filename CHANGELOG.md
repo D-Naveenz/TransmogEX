@@ -6,6 +6,7 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ### Fixed
 
+- Hide the stock outfit row behind **Save / Close** and let the Edit shortcut reopen the same preset immediately after clicking **Close**.
 - Keep **Save / Close** hidden until an outfit draft starts, and route **Edit** and **Save** shortcuts without passing an empty name through CET.
 - Restore **Edit Outfit**, its hint, and reserved preset labels when Equipment-EX draws or refreshes its virtual list.
 - Keep the edited preset checked while you change clothing. Preset rows stay locked until you save or cancel, and reserved rows have space for a lock icon beside their label.

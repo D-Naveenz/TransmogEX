@@ -60,7 +60,7 @@ local function syncHints()
     end
 end
 
-local function syncControls()
+local function syncControls(refreshSelection)
     if not view then return end
     if IsDefined(view.controls) then
         if draft then
@@ -68,7 +68,7 @@ local function syncControls()
         else
             view.controls:SetState(selected ~= nil, false)
         end
-        view.manager:RefreshList(false)
+        view.manager:RefreshList(refreshSelection == true)
     end
     syncHints()
 end
@@ -97,12 +97,10 @@ local function clearDraft()
     presets.setEdit()
 end
 
-local function cancel(refresh)
+local function cancel()
     if not draft then return true end
-    local manager = draft.manager
     if IsDefined(draft.system) and restore(draft.system, draft.snapshot) then
         clearDraft()
-        if refresh and IsDefined(manager) then manager:PopulateList() end
         return true
     end
     return false
@@ -143,7 +141,7 @@ local function enter(manager)
     if not controlsReady() then return false end
     local snapshot = capture(system)
     if not IsDefined(snapshot) then return false end
-    draft = { manager = manager, system = system, id = selected, snapshot = snapshot }
+    draft = { system = system, id = selected, snapshot = snapshot }
     presets.setEdit(selected)
     local ok, loaded = pcall(function()
         if not system:LoadOutfit(selected) then return false end
@@ -152,7 +150,7 @@ local function enter(manager)
     end)
     if not ok or not loaded then
         reportOnce("Could not begin outfit edit", loaded)
-        if not cancel(false) then
+        if not cancel() then
             pendingRestore = { system = system, snapshot = snapshot }
             clearDraft()
         end
@@ -165,8 +163,7 @@ end
 local function save()
     if not draft or not presets.saveEdit(draft.system, draft.id) then return false end
     clearDraft()
-    view.manager:PopulateList()
-    syncControls()
+    syncControls(true)
     return true
 end
 
@@ -182,16 +179,17 @@ function M.update()
     view.pendingAction = nil
     if command == 0 or not inputAvailable() then return end
     if command == editCommand then
+        reconcileSelection()
         enter(view.manager)
     elseif command == saveCommand then
         save()
-    elseif command == cancelCommand and draft and cancel(true) then
-        syncControls()
+    elseif command == cancelCommand and draft and cancel() then
+        syncControls(true)
     end
 end
 
 local function close()
-    if not cancel(false) then
+    if not cancel() then
         pendingRestore = { system = draft.system, snapshot = draft.snapshot }
         clearDraft()
     end
@@ -212,7 +210,7 @@ function M.install()
     ObserveAfter(managerClass, "Setup", function(self, system, screen, hints)
         close()
         local ok, controls = pcall(function()
-            return presets.bridge():CreateWardrobeEditControls(self)
+            return presets.bridge():CreateWardrobeEditControls(self, screen)
         end)
         if not ok or not IsDefined(controls) then
             reportOnce("Could not attach wardrobe edit controls", ok and "outfit list is unavailable" or controls)
@@ -314,18 +312,6 @@ function M.install()
         return result
     end)
 
-    presets.override(screenClass, "OnGlobalRelease", 1, function(self, event, wrapped)
-        if event:IsAction(action(editAction)) and isScreen(self) and inputAvailable()
-            and not presets.bridge():IsWardrobeSearchFocused(self) then
-            reconcileSelection()
-            if draft or (selected and controlsReady()) then
-                view.pendingAction = view.pendingAction or (draft and saveCommand or editCommand)
-                event:Consume()
-                return true
-            end
-        end
-        return wrapped(event)
-    end)
     for _, hostClass in ipairs({ "gameuiInventoryGameController", "WardrobeUIGameController" }) do
         presets.override(hostClass, "OnBack", 1, function(self, data, wrapped)
             if draft and inputAvailable() and presets.bridge():IsWardrobeHostedBy(view.screen, self) then

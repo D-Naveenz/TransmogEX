@@ -16,6 +16,8 @@ In the December 16 11:48 launch, REDscript compiled and CET loaded TransmogEX. T
 
 In the 11:58 launch, the reserved label and Edit hint appeared, but the action row displayed **Save / Close** outside a draft and the Edit shortcut had no visible effect. The merged input files include `TXEX_EditOutfit`. The follow-up passes draft mode as an explicit boolean, mounts the split buttons only during a draft, and queues input without using empty CET names as state or command sentinels. The updated behavior needs a fresh launch.
 
+In the 12:19 launch, the user confirmed the action row and shortcut worked. They reported that the stock frame showed through the draft buttons and that Z could stop responding after clicking **Close** on the same preset. The refinement hides the stock row widgets during a draft, clears focus before removing the draft controls, and uses Ink's `OnPreOnRelease` callback for the existing shortcut. The in-game result is pending.
+
 ## Cyberpunk 2077 2.50 baseline
 
 Inspected on 2026-12-14. All game paths below are relative to `C:\Program Files (x86)\Steam\steamapps\common\Cyberpunk 2077`. The existing logs establish the local baseline and the [first TransmogEX smoke-test result](#default-underwear-removal).

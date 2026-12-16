@@ -105,9 +105,9 @@ public class WardrobeSystem extends ScriptableSystem {
     );
   }
 
-  public func CreateWardrobeEditControls(manager: ref<inkLogicController>) -> ref<WardrobeEditControls> {
+  public func CreateWardrobeEditControls(manager: ref<inkLogicController>, screen: ref<inkIGameController>) -> ref<WardrobeEditControls> {
     let controls = new WardrobeEditControls();
-    return controls.Attach(manager) ? controls : null;
+    return controls.Attach(manager, screen, this) ? controls : null;
   }
 
   public func IsWardrobeSearchFocused(controller: ref<IScriptable>) -> Bool {

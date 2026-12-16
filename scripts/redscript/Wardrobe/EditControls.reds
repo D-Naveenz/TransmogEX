@@ -4,6 +4,7 @@ import EquipmentEx.OutfitListAction
 
 private enum WardrobeButtonCommand {
   None = 0,
+  Edit = 1,
   Save = 2,
   Cancel = 3
 }
@@ -22,12 +23,20 @@ private class WardrobeLockedRow {
   }
 }
 
+private struct WardrobeStockWidget {
+  public let widget: wref<inkWidget>;
+  public let visible: Bool;
+  public let affectsLayoutWhenHidden: Bool;
+}
+
 public class WardrobeEditControls extends inkLogicController {
+  private let manager: wref<inkLogicController>;
+  private let screen: wref<inkIGameController>;
+  private let wardrobe: wref<WardrobeSystem>;
   private let managerRoot: wref<inkWidget>;
   private let list: wref<inkWidget>;
   private let pair: ref<inkHorizontalPanel>;
-  private let actionTitle: wref<inkWidget>;
-  private let actionTitleOpacity: Float;
+  private let stockWidgets: array<WardrobeStockWidget>;
   private let lockedRows: array<ref<WardrobeLockedRow>>;
   private let hasSelection: Bool;
   private let editing: Bool;
@@ -35,10 +44,17 @@ public class WardrobeEditControls extends inkLogicController {
   private let pendingAction: WardrobeButtonCommand;
   private let ready: Bool;
 
-  public func Attach(manager: ref<inkLogicController>) -> Bool {
+  public func Attach(manager: ref<inkLogicController>, screen: ref<inkIGameController>, wardrobe: ref<WardrobeSystem>) -> Bool {
     this.managerRoot = manager.GetRootWidget();
     this.list = manager.GetChildWidgetByPath(n"scroll_wrapper/scroll_area/outfit_list");
-    return IsDefined(this.managerRoot) && IsDefined(this.list);
+    if !IsDefined(this.managerRoot) || !IsDefined(this.list) || !IsDefined(screen) {
+      return false;
+    };
+    this.manager = manager;
+    this.screen = screen;
+    this.wardrobe = wardrobe;
+    screen.RegisterToGlobalInputCallback(n"OnPreOnRelease", this, n"OnShortcutRelease");
+    return true;
   }
 
   public static func IsInside(child: wref<inkWidget>, ancestor: wref<inkWidget>) -> Bool {
@@ -61,12 +77,28 @@ public class WardrobeEditControls extends inkLogicController {
 
   public func SetState(hasSelection: Bool, editing: Bool, opt draft: CName) {
     if this.editing && !editing {
+      if IsDefined(this.screen) && !this.wardrobe.IsWardrobeSearchFocused(this.screen) {
+        this.screen.RequestSetFocus(null);
+      };
       this.UnlockRows();
       this.HideButtons();
     };
     this.hasSelection = hasSelection;
     this.editing = editing;
     this.draft = draft;
+  }
+
+  private cb func OnShortcutRelease(event: ref<inkPointerEvent>) -> Bool {
+    if !event.IsAction(n"TXEX_EditOutfit") || !IsDefined(this.managerRoot) || !this.managerRoot.IsInteractive()
+      || !(this.editing || this.hasSelection && this.IsReady()) || this.wardrobe.HasWardrobePopup(this.manager)
+      || this.wardrobe.IsWardrobeSearchFocused(this.screen) {
+      return false;
+    };
+    if Equals(this.pendingAction, WardrobeButtonCommand.None) {
+      this.pendingAction = this.editing ? WardrobeButtonCommand.Save : WardrobeButtonCommand.Edit;
+    };
+    event.Consume();
+    return true;
   }
 
   private static func ReadRowField(row: ref<inkLogicController>, field: CName) -> Variant {
@@ -157,24 +189,38 @@ public class WardrobeEditControls extends inkLogicController {
     if NotEquals(this.pair.GetParentWidget() as inkCompoundWidget, root) {
       return;
     };
-    if !IsDefined(this.actionTitle) {
-      this.actionTitle = title;
-      this.actionTitleOpacity = title.GetOpacity();
-      title.SetOpacity(0.0);
-    };
+    this.UnlockRow(root);
+    root.SetState(n"Default");
+    this.HideStockWidgets(root);
     this.pair.SetVisible(true);
   }
 
+  private func HideStockWidgets(root: ref<inkCompoundWidget>) {
+    if ArraySize(this.stockWidgets) == 0 {
+      let index = 0;
+      while index < root.GetNumChildren() {
+        let child = root.GetWidgetByIndex(index);
+        if IsDefined(child) && NotEquals(child as inkHorizontalPanel, this.pair) {
+          ArrayPush(this.stockWidgets, new WardrobeStockWidget(
+            child, child.IsVisible(), child.GetAffectsLayoutWhenHidden()
+          ));
+        };
+        index += 1;
+      };
+    };
+    for stock in this.stockWidgets {
+      if IsDefined(stock.widget) {
+        stock.widget.SetAffectsLayoutWhenHidden(stock.visible || stock.affectsLayoutWhenHidden);
+        stock.widget.SetVisible(false);
+      };
+    };
+  }
+
   public func ApplyRowState(row: ref<inkLogicController>) {
-    if !this.editing {
+    if !this.editing || WardrobeEditControls.IsActionRow(row) {
       return;
     };
     let root = row.GetRootWidget();
-    if WardrobeEditControls.IsActionRow(row) {
-      this.UnlockRow(root);
-      root.SetState(n"Default");
-      return;
-    };
     let check = row.GetChildWidgetByPath(n"titleAndCheckbox/checkbox/checkbox");
     let isDraft = IsDefined(check) && check.IsVisible();
     this.LockRow(root, row);
@@ -300,10 +346,6 @@ public class WardrobeEditControls extends inkLogicController {
   }
 
   private func HideButtons() {
-    if IsDefined(this.actionTitle) {
-      this.actionTitle.SetOpacity(this.actionTitleOpacity);
-      this.actionTitle = null;
-    };
     if IsDefined(this.pair) {
       this.pair.SetVisible(false);
       this.TintFrame(this.pair.GetWidget(n"TXEX_Save") as inkCompoundWidget, n"MainColors.Red");
@@ -313,9 +355,19 @@ public class WardrobeEditControls extends inkLogicController {
         parent.RemoveChild(this.pair);
       };
     };
+    for stock in this.stockWidgets {
+      if IsDefined(stock.widget) {
+        stock.widget.SetAffectsLayoutWhenHidden(stock.affectsLayoutWhenHidden);
+        stock.widget.SetVisible(stock.visible);
+      };
+    };
+    ArrayClear(this.stockWidgets);
   }
 
   public func Detach() {
+    if IsDefined(this.screen) {
+      this.screen.UnregisterFromGlobalInputCallback(n"OnPreOnRelease", this, n"OnShortcutRelease");
+    };
     this.UnlockRows();
     this.HideButtons();
     if IsDefined(this.pair) {
@@ -330,6 +382,9 @@ public class WardrobeEditControls extends inkLogicController {
     };
     this.list = null;
     this.managerRoot = null;
+    this.manager = null;
+    this.screen = null;
+    this.wardrobe = null;
     this.pendingAction = WardrobeButtonCommand.None;
     this.ready = false;
   }
