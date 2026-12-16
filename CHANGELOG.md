@@ -6,6 +6,7 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ### Fixed
 
+- Keep the edited preset checked while you change clothing. Preset rows stay locked until you save or cancel, and reserved rows have space for a lock icon beside their label.
 - Switch the wardrobe shortcut and its hint from **Edit** to **Save** during an outfit draft, then restore **Edit** after saving or cancelling.
 - Handle wardrobe header clicks through ink pointer events and apply them after input dispatch to avoid the native custom-callback crash.
 - Add a dedicated Input Loader action for Equipment-EX's Edit hint and shortcut. Render managed labels and lock icons after Equipment-EX finishes drawing each row.
@@ -26,6 +27,7 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ### Changed
 
+- Put **Edit Outfit** and the draft's **Save** and **Close** controls in Equipment-EX’s **Save Outfit** row. During editing, Back cancels the draft and keeps Wardrobe open.
 - Target Cyberpunk 2077 2.51 with RED4ext 1.32.0. REDscript diagnostics now use Codeware's TransmogEX mod log.
 - Require Equipment-EX at redscript compile time. Shower clothing uses the reserved **Nude** preset and skips the clothing change if the preset is unavailable.
 - Reserved preset registration now replaces a regular outfit with the same display label once per save and managed preset. The regular outfit's contents are discarded.

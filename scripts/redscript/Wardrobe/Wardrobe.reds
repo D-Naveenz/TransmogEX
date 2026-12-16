@@ -1,8 +1,8 @@
 module TransmogEX.Wardrobe
 
 import TransmogEX.Player.{NudityPermission, ReadNudityPermission}
-import Codeware.UI.HubTextInput
-import EquipmentEx.{OutfitPart, OutfitSystem}
+import Codeware.UI.{CustomPopupManager, HubTextInput}
+import EquipmentEx.{OutfitListAction, OutfitPart, OutfitSystem}
 @if(ModuleExists("FlushingEtiquette"))
 import FlushingEtiquette.FEPlaces
 
@@ -37,144 +37,6 @@ public class PresetInfo {
 public class WardrobeOutfitSnapshot {
   public let active: Bool;
   public let parts: array<ref<PresetPart>>;
-}
-
-public class WardrobeEditControls extends inkLogicController {
-  private let header: wref<inkCompoundWidget>;
-  private let title: wref<inkWidget>;
-  private let row: ref<inkHorizontalPanel>;
-  private let edit: wref<inkWidget>;
-  private let save: wref<inkWidget>;
-  private let cancel: wref<inkWidget>;
-  private let pendingAction: CName;
-
-  public func Attach(manager: ref<inkLogicController>) -> Bool {
-    this.header = manager.GetChildWidgetByPath(n"header") as inkCompoundWidget;
-    if !IsDefined(this.header) {
-      return false;
-    };
-    this.title = this.header.GetWidget(n"title");
-    if !IsDefined(this.title) {
-      return false;
-    };
-    this.row = new inkHorizontalPanel();
-    this.row.SetName(n"TXEX_EditActions");
-    this.row.SetChildMargin(inkMargin(0.0, 0.0, 8.0, 0.0));
-    this.row.Reparent(this.header, 0);
-    this.row.AttachController(this);
-    this.title.Reparent(this.row, 0);
-    this.edit = this.AddButton(n"TXEX_Edit", "Edit", n"OnEditRelease");
-    this.save = this.AddButton(n"TXEX_Save", "Save", n"OnSaveRelease");
-    this.cancel = this.AddButton(n"TXEX_Cancel", "Cancel", n"OnCancelRelease");
-    if !this.SetState(false, false) {
-      this.Detach();
-      return false;
-    };
-    return true;
-  }
-
-  private func AddButton(name: CName, label: String, callback: CName) -> wref<inkWidget> {
-    let widget = new inkCanvas();
-    widget.SetName(name);
-    widget.SetSize(108.0, 42.0);
-    widget.SetAffectsLayoutWhenHidden(false);
-    widget.SetInteractive(true);
-    this.AddButtonShape(widget, n"cell_bg", n"MainColors.Fullscreen_PrimaryBackgroundDarkest");
-    this.AddButtonShape(widget, n"cell_fg", n"MainColors.Red");
-    let text = new inkText();
-    text.SetName(n"label");
-    text.SetText(label);
-    text.SetFontFamily("base\\gameplay\\gui\\fonts\\raj\\raj.inkfontfamily");
-    text.SetFontStyle(n"Medium");
-    text.SetFontSize(28);
-    text.SetAnchor(inkEAnchor.Fill);
-    text.SetHorizontalAlignment(textHorizontalAlignment.Center);
-    text.SetVerticalAlignment(textVerticalAlignment.Center);
-    text.SetStyle(r"base\\gameplay\\gui\\common\\main_colors.inkstyle");
-    text.BindProperty(n"tintColor", n"MainColors.Blue");
-    text.SetInteractive(false);
-    text.Reparent(widget);
-    widget.Reparent(this.row);
-    widget.RegisterToCallback(n"OnRelease", this, callback);
-    return widget;
-  }
-
-  private func AddButtonShape(button: ref<inkCanvas>, part: CName, color: CName) {
-    let shape = new inkImage();
-    shape.SetAtlasResource(r"base\\gameplay\\gui\\common\\shapes\\atlas_shapes_sync.inkatlas");
-    shape.SetTexturePart(part);
-    shape.SetAnchor(inkEAnchor.Fill);
-    shape.SetNineSliceScale(true);
-    shape.SetNineSliceGrid(inkMargin(0.0, 0.0, 10.0, 0.0));
-    shape.SetStyle(r"base\\gameplay\\gui\\common\\main_colors.inkstyle");
-    shape.BindProperty(n"tintColor", color);
-    shape.SetInteractive(false);
-    shape.Reparent(button);
-  }
-
-  public func SetState(hasSelection: Bool, editing: Bool) -> Bool {
-    if !this.IsAttached() {
-      return false;
-    };
-    this.edit.SetVisible(hasSelection && !editing);
-    this.save.SetVisible(editing);
-    this.cancel.SetVisible(editing);
-    return true;
-  }
-
-  public func IsAttached() -> Bool {
-    return IsDefined(this.header) && IsDefined(this.row)
-      && Equals(this.row.GetParentWidget() as inkCompoundWidget, this.header)
-      && this.HasButton(this.edit) && this.HasButton(this.save) && this.HasButton(this.cancel);
-  }
-
-  private func HasButton(button: wref<inkWidget>) -> Bool {
-    let row: wref<inkWidget> = this.row;
-    return IsDefined(button) && Equals(button.GetParentWidget(), row);
-  }
-
-  public func Detach() {
-    if IsDefined(this.edit) {
-      this.edit.UnregisterFromCallback(n"OnRelease", this, n"OnEditRelease");
-    };
-    if IsDefined(this.save) {
-      this.save.UnregisterFromCallback(n"OnRelease", this, n"OnSaveRelease");
-    };
-    if IsDefined(this.cancel) {
-      this.cancel.UnregisterFromCallback(n"OnRelease", this, n"OnCancelRelease");
-    };
-    if IsDefined(this.header) && IsDefined(this.row) {
-      if IsDefined(this.title) {
-        this.title.Reparent(this.header, 0);
-      };
-      this.header.RemoveChild(this.row);
-    };
-    this.row = null;
-    this.edit = null;
-    this.save = null;
-    this.cancel = null;
-    this.header = null;
-    this.title = null;
-    this.pendingAction = n"";
-  }
-
-  private cb func OnEditRelease(event: ref<inkPointerEvent>) { this.QueueAction(this.edit, event); }
-  private cb func OnSaveRelease(event: ref<inkPointerEvent>) { this.QueueAction(this.save, event); }
-  private cb func OnCancelRelease(event: ref<inkPointerEvent>) { this.QueueAction(this.cancel, event); }
-
-  private func QueueAction(button: wref<inkWidget>, event: ref<inkPointerEvent>) {
-    if event.IsAction(n"click") && IsDefined(button) && button.IsVisible() {
-      this.pendingAction = button.GetName();
-      event.Consume();
-    };
-  }
-
-  // CET reads this after pointer dispatch, so it can safely change the wardrobe UI.
-  public func TakeAction() -> CName {
-    let command = this.pendingAction;
-    this.pendingAction = n"";
-    return command;
-  }
 }
 
 private class PresetReservation {
@@ -224,19 +86,22 @@ public class WardrobeSystem extends ScriptableSystem {
     return IsDefined(left) && IsDefined(right) && Equals(left, right);
   }
 
-  private func ReadWardrobeField(object: ref<IScriptable>, field: CName) -> Variant {
-    return this.ReadField(ToVariant(object), field);
+  public func IsSameWardrobeScreen(left: ref<inkIGameController>, right: ref<inkIGameController>) -> Bool {
+    return IsDefined(left) && IsDefined(right) && Equals(left, right);
   }
 
-  private func ReadField(owner: Variant, field: CName) -> Variant {
-    let type = Reflection.GetClassOf(owner, true);
-    if IsDefined(type) {
-      let property = type.GetProperty(field);
-      if IsDefined(property) {
-        return property.GetValue(owner);
-      };
+  public func IsWardrobeHostedBy(screen: ref<inkIGameController>, host: ref<inkIGameController>) -> Bool {
+    return IsDefined(screen) && IsDefined(host)
+      && WardrobeEditControls.IsInside(screen.GetRootWidget(), host.GetRootWidget());
+  }
+
+  public func HasWardrobePopup(manager: ref<inkLogicController>) -> Bool {
+    if IsDefined(FromVariant<ref<inkGameNotificationToken>>(WardrobeEditControls.ReadField(manager, n"m_popupToken"))) {
+      return true;
     };
-    return ToVariant(null);
+    let popups = CustomPopupManager.GetInstance();
+    return IsDefined(popups)
+      && ArraySize(FromVariant<array<CName>>(WardrobeEditControls.ReadField(popups, n"m_notificationQueues"))) > 0;
   }
 
   public func CreateWardrobeEditControls(manager: ref<inkLogicController>) -> ref<WardrobeEditControls> {
@@ -245,9 +110,11 @@ public class WardrobeSystem extends ScriptableSystem {
   }
 
   public func IsWardrobeSearchFocused(controller: ref<IScriptable>) -> Bool {
-    let input = FromVariant<ref<HubTextInput>>(this.ReadWardrobeField(controller, n"m_searchInput"));
+    let input = FromVariant<ref<HubTextInput>>(WardrobeEditControls.ReadField(controller, n"m_searchInput"));
     return IsDefined(input) && input.IsFocused();
   }
+
+  public func GetWardrobeCloseLabel() -> String = GetLocalizedTextByKey(n"Common-Access-Close");
 
   public func CaptureActiveOutfit(system: ref<OutfitSystem>, temporary: CName) -> ref<WardrobeOutfitSnapshot> {
     let snapshot = new WardrobeOutfitSnapshot();
@@ -291,8 +158,11 @@ public class WardrobeSystem extends ScriptableSystem {
     if !IsDefined(label) {
       return;
     };
-    // Equipment-EX has just drawn its own label, which contains the outfit ID.
-    let reservation = this.Find(StringToName(label.GetText()));
+    let entry = WardrobeEditControls.GetEntry(controller);
+    let reservation: ref<PresetReservation>;
+    if IsDefined(entry) && Equals(FromVariant<OutfitListAction>(WardrobeEditControls.ReadField(entry, n"Action")), OutfitListAction.Equip) {
+      reservation = this.Find(FromVariant<CName>(WardrobeEditControls.ReadField(entry, n"Name")));
+    };
     let visible = IsDefined(reservation);
     if visible {
       label.SetText(NameToString(reservation.title));
@@ -308,9 +178,10 @@ public class WardrobeSystem extends ScriptableSystem {
       icon.SetName(n"TXEX_ReservedLock");
       icon.SetAtlasResource(r"base\\gameplay\\gui\\common\\icons\\atlas_common.inkatlas");
       icon.SetTexturePart(n"ico_lock");
-      icon.SetSize(20.0, 28.0);
+      icon.SetSize(22.0, 30.0);
+      icon.SetFitToContent(false);
       icon.SetVAlign(inkEVerticalAlign.Center);
-      icon.SetMargin(4.0, 0.0, 4.0, 0.0);
+      icon.SetMargin(16.0, 0.0, 0.0, 0.0);
       icon.SetAffectsLayoutWhenHidden(false);
       icon.SetInteractive(false);
       icon.SetStyle(r"base\\gameplay\\gui\\common\\main_colors.inkstyle");
@@ -319,6 +190,9 @@ public class WardrobeSystem extends ScriptableSystem {
     };
     if IsDefined(icon) {
       icon.SetVisible(visible);
+      if visible {
+        label.SetMargin(inkMargin(12.0, 0.0, 0.0, 0.0));
+      };
     };
   }
 

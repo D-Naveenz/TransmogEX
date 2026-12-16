@@ -8,6 +8,10 @@ The DLL declares `3.0.88.65183` in `Query` through loader API v1 and keeps the e
 
 Both CTest presets passed. The patched scripts and public API consumers compiled offline with the copied 2.51 script bundle and 1,584 installed and local sources. The available re INPUT Mod Loader 1.1.0 startup log and merged input files predate the update. Verify input merging, RED4ext startup, and the new script diagnostics log on the next 2.51 launch. [Input Loader 0.2.7 for 2.51](https://www.nexusmods.com/cyberpunk2077/mods/4575?tab=files)
 
+The December 16 screenshot session shows the same Fem V deformation in Inventory and Wardrobe. In `red4ext/logs/red4ext-2026-12-16-10-25-58.log`, RED4ext rejected All The Rigs – Fem V `0.22.0-alpha.1` because its DLL requested the 2.50 runtime `3.0.88.46235`. Vortex identifies the deployed package as `ALL THE RIGS 2.50 Fem V` `0.21.0alpha1`. Its `archive/pc/mod/atr_player_rig_fem.archive.xl` patches `player_wa.ent` and redirects the female deformation rig and animation graph. The runtime mismatch is confirmed. Whether the package causes the deformation is pending a same-save comparison with the whole package disabled.
+
+Equipment-EX 1.3.3 exposes the action row through `OutfitListEntryData.Action` and the preset ID through `Name`. Its outfit and part update callbacks refresh the virtual list, and both the Inventory and apartment hosts have an `OnBack` callback. The wardrobe update uses these interfaces, Codeware 1.22.1 widget APIs, and the existing merged `TXEX_EditOutfit` action. The copied 2.51 stack compiled offline and Lua tests exercised the draft transitions. Pointer and controller behavior, lock-icon layout, and rendering after row recycling await an in-game check.
+
 ## Cyberpunk 2077 2.50 baseline
 
 Inspected on 2026-12-14. All game paths below are relative to `C:\Program Files (x86)\Steam\steamapps\common\Cyberpunk 2077`. The existing logs establish the local baseline and the [first TransmogEX smoke-test result](#default-underwear-removal).

@@ -8,6 +8,7 @@ local selected, draft, pendingRestore, view
 local pendingCapture
 local nextCapture = 0
 local editAction = "TXEX_EditOutfit"
+local equipRow, unequipRow, saveRow = 0, 1, 2
 local reported = {}
 
 local function action(name)
@@ -28,23 +29,56 @@ local function isCurrent(manager)
     return IsDefined(bridge) and bridge:IsSameWardrobeController(view.manager, manager)
 end
 
-local function syncEditControls()
-    if not view then return false end
-    local hasSelection = selected ~= nil and IsDefined(view.system) and view.system:HasOutfit(selected)
-    local controlsReady = false
-    if IsDefined(view.controls) then
-        local ok, ready = pcall(function() return view.controls:SetState(hasSelection, draft ~= nil) end)
-        if not ok then reportOnce("Could not update wardrobe edit controls", ready) end
-        controlsReady = ok and ready == true
-    end
-    if IsDefined(view.hints) then
-        if controlsReady and (draft or hasSelection) then
-            view.hints:AddButtonHint(action(editAction), draft and "Save" or "Edit")
+local function isScreen(screen)
+    return view and (view.screen == screen or presets.bridge():IsSameWardrobeScreen(view.screen, screen))
+end
+
+local function controlsReady()
+    return view and IsDefined(view.controls) and view.controls:IsReady()
+end
+
+local function syncHints()
+    if not view or not IsDefined(view.hints) then return end
+    local editLabel = draft and "Save" or (selected and controlsReady() and "Edit" or nil)
+    if editLabel ~= view.editHint then
+        view.editHint = editLabel
+        if editLabel then
+            view.hints:AddButtonHint(action(editAction), editLabel)
         else
             view.hints:RemoveButtonHint(action(editAction))
         end
     end
-    return controlsReady
+    if draft and not view.cancelHint then
+        view.cancelHint = true
+        view.hints:RemoveButtonHint(action("click"))
+        view.hints:RemoveButtonHint(action("drop_item"))
+        view.hints:AddButtonHint(action("back"), "Cancel Editing")
+    elseif not draft and view.cancelHint then
+        view.cancelHint = nil
+        view.hints:AddButtonHint(action("back"), view.closeLabel)
+    end
+end
+
+local function syncControls()
+    if not view then return end
+    if IsDefined(view.controls) then
+        view.controls:SetState(selected or action(""), draft and draft.id or action(""))
+        view.manager:RefreshList(false)
+    end
+    syncHints()
+end
+
+local function reconcileSelection()
+    if not draft and selected and
+        (not view.system:HasOutfit(selected) or not view.system:IsEquipped(selected)) then
+        selected = nil
+        syncControls()
+    end
+end
+
+local function inputAvailable()
+    return view and IsDefined(view.screen) and view.manager.m_enabled ~= false
+        and not presets.bridge():HasWardrobePopup(view.manager)
 end
 
 local function restore(system, snapshot)
@@ -101,25 +135,23 @@ local function enter(manager)
     if not IsDefined(system) or not selected or draft or pendingRestore
         or manager.m_enabled == false or not system:HasOutfit(selected)
         or not manager:AccessOutfitSystem() then return false end
-    if not IsDefined(view.controls) or not view.controls:IsAttached() then
-        reportOnce("Wardrobe edit controls", "header is unavailable")
-        return false
-    end
+    if not controlsReady() then return false end
     local snapshot = capture(system)
     if not IsDefined(snapshot) then return false end
     draft = { manager = manager, system = system, id = selected, snapshot = snapshot }
     presets.setEdit(selected)
-    local ok, ready = pcall(function()
+    local ok, loaded = pcall(function()
         if not system:LoadOutfit(selected) then return false end
-        return syncEditControls()
+        syncControls()
+        return true
     end)
-    if not ok or not ready then
-        reportOnce("Could not begin outfit edit", ready)
+    if not ok or not loaded then
+        reportOnce("Could not begin outfit edit", loaded)
         if not cancel(false) then
             pendingRestore = { system = system, snapshot = snapshot }
             clearDraft()
         end
-        syncEditControls()
+        syncControls()
         return false
     end
     return true
@@ -129,7 +161,7 @@ local function save()
     if not draft or not presets.saveEdit(draft.system, draft.id) then return false end
     clearDraft()
     view.manager:PopulateList()
-    syncEditControls()
+    syncControls()
     return true
 end
 
@@ -141,13 +173,13 @@ function M.update()
     end
     if not view or not IsDefined(view.controls) then return end
     local command = view.controls:TakeAction()
+    if not command or command == action("") or not inputAvailable() then return end
     if command == action("TXEX_Edit") then
         enter(view.manager)
     elseif command == action("TXEX_Save") then
         save()
-    elseif command == action("TXEX_Cancel") and draft then
-        cancel(true)
-        syncEditControls()
+    elseif command == action("TXEX_Cancel") and draft and cancel(true) then
+        syncControls()
     end
 end
 
@@ -157,7 +189,7 @@ local function close()
         clearDraft()
     end
     selected = nil
-    syncEditControls()
+    syncHints()
     if view and IsDefined(view.controls) then view.controls:Detach() end
     view = nil
 end
@@ -175,18 +207,22 @@ function M.install()
         local ok, controls = pcall(function()
             return presets.bridge():CreateWardrobeEditControls(self)
         end)
-        if not ok then reportOnce("Could not attach wardrobe edit controls", controls) end
+        if not ok or not IsDefined(controls) then
+            reportOnce("Could not attach wardrobe edit controls", ok and "outfit list is unavailable" or controls)
+        end
         view = {
             manager = self,
+            screen = screen,
             system = IsDefined(system) and system or (self.m_outfitSystem or presets.liveSystem()),
             hints = IsDefined(hints) and hints or self.m_buttonHints,
+            closeLabel = presets.bridge():GetWardrobeCloseLabel(),
             controls = ok and controls or nil
         }
         if IsDefined(view.system) and view.system:IsActive() then
             local equipped = view.system:GetLastUsedOutfit()
             if view.system:HasOutfit(equipped) and view.system:IsEquipped(equipped) then selected = equipped end
         end
-        syncEditControls()
+        syncControls()
     end)
 
     ObserveAfter(rowClass, "UpdateView", function(self)
@@ -195,71 +231,122 @@ function M.install()
             if IsDefined(bridge) then bridge:DecorateOutfitRow(self) end
         end)
         if not ok then reportOnce("Could not style wardrobe row", failure) end
+        if view and IsDefined(view.controls) and view.controls:Owns(self) then
+            local drawn, errorMessage = pcall(function() view.controls:DrawRow(self) end)
+            if not drawn then reportOnce("Could not draw wardrobe actions", errorMessage) end
+            syncHints()
+        end
     end)
 
-    ObserveAfter(managerClass, "ShowButtonHints", function(self, entry)
-        if not isCurrent(self) or not IsDefined(view.hints) then return end
+    ObserveAfter(rowClass, "UpdateState", function(self)
+        if draft and IsDefined(view.controls) and view.controls:Owns(self) then
+            view.controls:ApplyRowState(self)
+        end
+    end)
+    for _, method in ipairs({ "OnHoverOver", "OnHoverOut", "OnRelease" }) do
+        presets.override(rowClass, method, 1, function(self, event, wrapped)
+            if draft and IsDefined(view.controls) and view.controls:Owns(self) then return end
+            return wrapped(event)
+        end)
+    end
+    for _, method in ipairs({ "OnOutfitUpdated", "OnOutfitPartUpdated", "OnOutfitListUpdated", "OnDeleteOutfitPopupClosed" }) do
+        ObserveAfter(managerClass, method, function(self)
+            if isCurrent(self) then reconcileSelection() end
+        end)
+    end
+    ObserveAfter(managerClass, "OnOutfitSaved", function(self, id)
+        if isCurrent(self) and not draft and view.system:HasOutfit(id) and view.system:IsEquipped(id) then
+            selected = id
+            syncControls()
+        end
+    end)
+    presets.override(managerClass, "ShowButtonHints", 1, function(self, entry, wrapped)
+        if not isCurrent(self) then return wrapped(entry) end
+        if draft and IsDefined(entry) then return end
+        wrapped(entry)
+        if not IsDefined(view.hints) then return end
         if IsDefined(entry) then
             local info = presets.info(entry.Name)
             if info and info.isReserved then view.hints:RemoveButtonHint(action("drop_item")) end
+            if tonumber(EnumInt(entry.Action)) == saveRow and selected and controlsReady() then
+                view.hints:AddButtonHint(action("click"), "Edit Outfit")
+            end
         end
-        syncEditControls()
     end)
 
     presets.override(managerClass, "OnOutfitListEntryClick", 1, function(self, evt, wrapped)
         if not isCurrent(self) or not IsDefined(view.system) or self.m_enabled == false then return wrapped(evt) end
         local system = view.system
         local id = evt.entry.Name
+        local kind = tonumber(EnumInt(evt.entry.Action))
         local click = evt.action:IsAction(action("click"))
         if draft then return end
-        if click then
-            if IsDefined(view.controls) then view.controls:TakeAction() end
-            if system:HasOutfit(id) and not system:IsBlocked() then
-                selected = id
-            elseif tonumber(EnumInt(evt.entry.Action)) == 1 then
-                selected = nil
+        if click and kind == saveRow then
+            reconcileSelection()
+            if selected and controlsReady() then
+                if inputAvailable() then view.controls:QueueAction(action("TXEX_Edit")) end
+                return
             end
         end
         local info = presets.info(id)
         if evt.action:IsAction(action("drop_item")) and info and info.isReserved then return end
+        local canSelect = click and not system:IsBlocked()
+        if canSelect and IsDefined(view.controls) then view.controls:TakeAction() end
         local result = wrapped(evt)
-        if click then syncEditControls() end
+        if canSelect then
+            if kind == equipRow and system:HasOutfit(id) and system:IsEquipped(id) then
+                selected = id
+            elseif kind == unequipRow and not system:IsActive() then
+                selected = nil
+            end
+            syncControls()
+        end
         return result
     end)
 
     presets.override(screenClass, "OnGlobalRelease", 1, function(self, event, wrapped)
-        local manager = view and view.manager
-        if event:IsAction(action(editAction)) and IsDefined(manager)
-            and not IsDefined(manager.m_popupToken)
+        if event:IsAction(action(editAction)) and isScreen(self) and inputAvailable()
             and not presets.bridge():IsWardrobeSearchFocused(self) then
-            if IsDefined(view.controls) then view.controls:TakeAction() end
-            local handled
-            if draft then
-                handled = save()
-            else
-                handled = enter(manager)
-            end
-            if handled then
+            reconcileSelection()
+            if draft or (selected and controlsReady()) then
+                view.controls:QueueAction(action(draft and "TXEX_Save" or "TXEX_Edit"))
                 event:Consume()
                 return true
             end
         end
         return wrapped(event)
     end)
+    for _, hostClass in ipairs({ "gameuiInventoryGameController", "WardrobeUIGameController" }) do
+        presets.override(hostClass, "OnBack", 1, function(self, data, wrapped)
+            if draft and inputAvailable() and presets.bridge():IsWardrobeHostedBy(view.screen, self) then
+                if presets.bridge():IsWardrobeSearchFocused(view.screen) then
+                    view.screen:RequestSetFocus(nil)
+                else
+                    -- Back takes precedence over an action that has not run yet.
+                    view.controls:TakeAction()
+                    view.controls:QueueAction(action("TXEX_Cancel"))
+                end
+                return true
+            end
+            return wrapped(data)
+        end)
+    end
     presets.override(screenClass, "OnInventoryItemClick", 1, function(self, event, wrapped)
-        if not draft or not event.actionName:IsAction(action("drop_item")) then return wrapped(event) end
+        if not draft or not isScreen(self) or not event.actionName:IsAction(action("drop_item")) then return wrapped(event) end
     end)
     presets.override(screenClass, "OnInventoryItemHold", 1, function(self, event, wrapped)
-        if not draft or not event.actionName:IsAction(action("upgrade_perk")) then return wrapped(event) end
+        if not draft or not isScreen(self) or not event.actionName:IsAction(action("upgrade_perk")) then return wrapped(event) end
     end)
     presets.override(screenClass, "ShowItemButtonHints", 1, function(self, item, wrapped)
         wrapped(item)
-        if draft and view and IsDefined(view.hints) then
+        if draft and isScreen(self) and IsDefined(view.hints) then
             view.hints:RemoveButtonHint(action("drop_item"))
             view.hints:RemoveButtonHint(action("upgrade_perk"))
         end
     end)
-    ObserveBefore(screenClass, "OnUninitialize", close)
+    ObserveBefore(screenClass, "OnUninitialize", function(self)
+        if isScreen(self) then close() end
+    end)
 
     presets.override(popupClass, "UpdateOverwriteWarning", 0, function(self, wrapped)
         wrapped()
