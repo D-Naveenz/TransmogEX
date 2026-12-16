@@ -1,0 +1,106 @@
+#include "PresetCatalog.hpp"
+
+#include <chrono>
+#include <fstream>
+#include <iostream>
+#include <stdexcept>
+
+using namespace TransmogEX;
+
+namespace
+{
+void Require(bool condition, const char* message)
+{
+    if (!condition)
+        throw std::runtime_error(message);
+}
+
+struct TestDirectory
+{
+    explicit TestDirectory(const std::filesystem::path& base)
+    {
+        path = base;
+        path += std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
+        if (!std::filesystem::create_directory(path))
+            throw std::runtime_error("could not create test directory");
+    }
+
+    ~TestDirectory()
+    {
+        std::error_code error;
+        std::filesystem::remove(path / "outfits.txex", error);
+        std::filesystem::remove(path / "partial.txex", error);
+        std::filesystem::remove(path, error);
+    }
+
+    std::filesystem::path path;
+};
+}
+
+int main(int argc, char** argv)
+{
+    if (argc != 2)
+        return 1;
+    try
+    {
+        Require(IsValidModId("TXEX9") && IsValidModId("A"), "valid Mod ID rejected");
+        Require(!IsValidModId("txex") && !IsValidModId("TX.EX") && !IsValidModId("ABCDEFGHIJKLM"),
+                "invalid Mod ID accepted");
+        Require(!MakePresetName("A.B") && !MakePresetName("   ") && !MakePresetName("Name", "wrong"),
+                "invalid preset name accepted");
+        Require(MakePresetName("Rain Coat", "TX9") == "TX9.Rain Coat", "reserved ID did not use the display name");
+        ModRegistry registry;
+        Require(registry.Register("TXEX", 5) && registry.Register("TXEX", 5) &&
+                    !registry.Register("TXEX", 6) && registry.Owns("TXEX", 5) && !registry.Owns("TXEX", 6),
+                "duplicate owner credential accepted");
+
+        const OutfitPart item{0x0123456789abcdef, 0xf1e2d3c4, 0xa8b9, 6, 7, 0x0102030405060708};
+        const OutfitSnapshot original{
+            {{"A.B", "", "", 0, {}, {item}, 0x42080000},
+             {"A_B", "", "", 0, {}, {}},
+             {"A_B (2)", "", "", 0, {}, {}},
+             {"Nude", "", "", 0, {}, {item}},
+             {"TXEX.NUDE", "Nude", "TXEX", 5, {}, {item}}},
+            true, "TXEX.NUDE", {item}};
+        const TestDirectory temp(argv[1]);
+        const auto path = temp.path / "outfits.txex";
+        const auto partial = temp.path / "partial.txex";
+
+        Require(!PreparePresetMigration(original, temp.path / "missing" / "outfits.txex"),
+                "migration allowed without a verified backup");
+        auto migration = PreparePresetMigration(original, path);
+        Require(migration.has_value(), "could not retry migration after a backup failure");
+        Require(migration->outfits.size() == original.outfits.size() &&
+                    migration->outfits.front().name == "A_B (3)" &&
+                    migration->outfits[1].name == "A_B" && migration->outfits[2].name == "A_B (2)",
+                "dotted name migration lost an outfit or changed an existing ordinary name");
+        Require(migration->activePreset == "TXEX.Nude", "migration lost the active reserved outfit");
+        const auto* alias = FindPreset(*migration, "TXEX.NUDE");
+        Require(alias && alias->name == "TXEX.Nude" && alias->reservedBy == "TXEX" && alias->parts == std::vector{item},
+                "migration lost the v1 alias, owner, or item identity");
+        Require(FindPreset(*migration, "Nude") != alias, "same-label ordinary outfit was lost");
+        Require(ReadPresetBackup(path) == original, "backup failed round trip");
+        Require(!WriteVerifiedPresetBackup(path, *migration) && ReadPresetBackup(path) == original,
+                "an existing original backup was overwritten");
+
+        std::filesystem::copy_file(path, partial);
+        std::filesystem::resize_file(partial, std::filesystem::file_size(partial) - 1);
+        Require(!ReadPresetBackup(partial), "truncated backup accepted");
+        Require(original.outfits.front().name == "A.B", "preparing a migration mutated the original catalog");
+        const auto stock = ConvertForUninstall(*migration);
+        Require(!stock.active && stock.activeParts.empty() && stock.outfits.size() == 4 &&
+                    !FindPreset(stock, "TXEX.NUDE") && FindPreset(stock, "Nude"),
+                "uninstall conversion lost a user outfit or kept a reserved outfit");
+        auto ordinaryActive = *migration;
+        ordinaryActive.activePreset = "Nude";
+        const auto stockActive = ConvertForUninstall(ordinaryActive);
+        Require(stockActive.active && stockActive.activeParts == ordinaryActive.activeParts &&
+                    stockActive.activePreset == "Nude",
+                "uninstall conversion changed the active ordinary outfit");
+    }
+    catch (const std::exception& failure)
+    {
+        std::cerr << failure.what() << '\n';
+        return 1;
+    }
+}

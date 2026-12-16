@@ -264,6 +264,30 @@ public class WardrobeSystem extends ScriptableSystem {
 
   public func SessionReady() {
     this.ready = true;
+    this.CheckNativePresetHandoff();
+  }
+
+  private func CheckNativePresetHandoff() {
+    if NotEquals(EquipmentEx.Version(), "1.3.3") {
+      return;
+    };
+    let system = OutfitSystem.GetInstance(this.GetGameInstance());
+    if !IsDefined(system) || !this.TXEX_ValidateModId("TXEX") || this.TXEX_ValidateModId("TXEX.NUDE") {
+      return;
+    };
+    let count = 0;
+    let checked = 0;
+    let invalid = 0;
+    for name in system.GetOutfits() {
+      count += 1;
+      for part in system.GetOutfitParts(name) {
+        checked += 1;
+        if !this.TXEX_CheckPresetPart(part.GetItemID(), part.GetSlotID()) {
+          invalid += 1;
+        };
+      };
+    };
+    this.TXEX_ReportPresetHandoff(count, checked, invalid);
   }
 
   public func SessionEnding() {

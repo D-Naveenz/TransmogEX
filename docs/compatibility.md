@@ -2,6 +2,8 @@
 
 ## Cyberpunk 2077 2.51
 
+The native preset bridge uses RED4ext member-function registration. On the December 16 15:00 launch, the native log recorded 9 outfits, 39 parts, and 0 invalid parts from Equipment-EX 1.3.3. The game then stopped on missing SDK hash `859968306` (`Memory_Vault_Free`). The 15:08 launch read the same data with the game allocator, then stopped on missing hash `1884624092` (`ISerializable_Unregister`). The installed address table lacks both entries. The probe now calls namespaced native methods on the existing game-owned Wardrobe system through its `ScriptableSystem` base, avoiding the temporary native object. A clean load and exit with that change are pending. [RED4ext native member registration](https://docs.red4ext.com/mod-developers/adding-a-native-function)
+
 Inspected on 2026-12-15. The installed executable reports product version 2.51 and numeric file version `3.0.88.65183`. Installed components include RED4ext 1.32.0, redscript 0.5.32, Codeware 1.22.1, Equipment-EX 1.3.3, ArchiveXL 1.29.1, TweakXL 1.13.0, and CET 1.39.2. The executable and updated mod versions come from the file resources and local script declarations. [RED4ext 1.32.0 release](https://github.com/wopss/RED4ext/releases/tag/v1.32.0)
 
 The DLL declares `3.0.88.65183` in `Query` through loader API v1 and keeps the existing SDK pin. The installed 2.51 address map lacks the SDK hash for `CGlobalFunction_ctor`. Script diagnostics now use the installed Codeware API's `ModLog` and write to the TransmogEX channel under `r6/logs/mods/`. The DLL startup message still goes to RED4ext. [RED4ext address compatibility findings](https://github.com/wopss/RED4ext/issues/171)

@@ -34,6 +34,8 @@ The submodule pin records the SDK revision so fresh checkouts use the same heade
 
 Both CTest presets verify the DLL is x64 and exports `Supports`, `Query`, and `Main`. The import check allows `KERNEL32.dll` and the pinned SDK's `USER32.dll!MessageBoxW` used to report relocation errors. Review any future operating-system imports before widening that list.
 
+Both presets also run the native preset catalog tests. The catalog and backup codec run without engine objects. Backups preserve item records, seeds, counters, flags, slots, outfit timestamps, aliases, ownership, and active clothing. The codec verifies a temporary file before publishing it under a new name.
+
 If CMake finds Lua on PATH, CTest also runs the preset and clothing tests with mocked game interfaces. Set `TRANSMOGEX_LUA` to an explicit executable path when using a repository-local interpreter.
 
 Debug compilation uses `/Z7` to embed debug information in object files. This avoids the compiler's shared PDB writer, which produced C1902 on the local SDK rebuild. The linker still generates a Debug PDB for the plugin.
@@ -68,6 +70,8 @@ graphify explain Main
 The repeatable offline graph indexes first-party code supported by Graphify's parsers. The Markdown guides hold source-backed compatibility findings. `.graphifyignore` excludes vendor sources, build output, and local tooling files. Keep external game sources outside the scan. JSON, the report, and the HTML view live in the ignored `graphify-out/` directory. Use `--force` with `graphify extract` for intentional graph shrinkage after removing code.
 
 ## Manual runtime smoke test
+
+For the native preset handoff check, open a disposable 2.51 save with Equipment-EX 1.3.3 and at least one outfit containing clothing. Check the same launch's TransmogEX RED4ext log for `Read-only Equipment-EX handoff` with nonzero outfit and part counts, then exit normally. This verifies that the game-owned Wardrobe system can pass Equipment-EX item and slot data to TransmogEX's native methods. The check reads the loaded outfit list and reports counts.
 
 1. Build, run CTest, and stage the Release artifact. Keep it in the repository until a runtime test is agreed.
 2. With the game closed, install the staged TransmogEX directories for the agreed test, including its CET folder for wardrobe and bathroom tests. The tester disables the reference underwear remover and overlapping shower and toilet clothing features in their mod manager. Keep Make Immersive Showers Hygienic (Again) enabled when testing hygiene.
