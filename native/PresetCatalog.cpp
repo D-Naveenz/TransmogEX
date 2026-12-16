@@ -127,7 +127,9 @@ std::optional<OutfitSnapshot> PreparePresetMigration(
     const OutfitSnapshot& original, const std::filesystem::path& backupPath)
 {
     auto converted = ConvertLegacyOutfits(original);
-    if (!converted || !WriteVerifiedPresetBackup(backupPath, original))
+    if (!converted)
+        return std::nullopt;
+    if (!WriteVerifiedPresetBackup(backupPath, original) && ReadPresetBackup(backupPath) != original)
         return std::nullopt;
     return converted;
 }

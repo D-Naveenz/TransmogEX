@@ -80,6 +80,12 @@ int main(int argc, char** argv)
                 "migration lost the v1 alias, owner, or item identity");
         Require(FindPreset(*migration, "Nude") != alias, "same-label ordinary outfit was lost");
         Require(ReadPresetBackup(path) == original, "backup failed round trip");
+        Require(PreparePresetMigration(original, path) == migration,
+                "could not reuse a verified backup after an interrupted migration");
+        auto changedSinceBackup = original;
+        changedSinceBackup.active = false;
+        Require(!PreparePresetMigration(changedSinceBackup, path),
+                "migration reused a backup made for a different catalog");
         Require(!WriteVerifiedPresetBackup(path, *migration) && ReadPresetBackup(path) == original,
                 "an existing original backup was overwritten");
 

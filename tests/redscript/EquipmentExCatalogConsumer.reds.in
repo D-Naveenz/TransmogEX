@@ -1,0 +1,12 @@
+module TransmogEXTests.EquipmentExCatalogConsumer
+
+import EquipmentEx.{OutfitSystem, TXEX_StockCatalog, TXEX_StockOutfit}
+
+public func ReadCatalog(game: GameInstance) -> ref<TXEX_StockCatalog> {
+  let system = OutfitSystem.GetInstance(game);
+  return IsDefined(system) && Equals(system.TXEX_CatalogBridgeVersion(), 1) ? system.TXEX_ReadCatalog() : null;
+}
+
+public func CompareAndReplace(system: ref<OutfitSystem>, expected: ref<TXEX_StockCatalog>, next: array<ref<TXEX_StockOutfit>>, activeName: CName) -> Bool {
+  return system.TXEX_ReplacePresetCatalog(expected, next, activeName);
+}
