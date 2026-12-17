@@ -9,6 +9,7 @@
 
 #include <bit>
 #include <atomic>
+#include <algorithm>
 #include <chrono>
 #include <initializer_list>
 
@@ -55,12 +56,20 @@ std::filesystem::path GetPresetCache()
            "red4ext" / "plugins" / "TransmogEX" / "cache";
 }
 
-template<bool requireMigrationMarker>
+std::string NewCatalogId()
+{
+    const auto stamp = std::chrono::system_clock::now().time_since_epoch().count();
+    return "TXEX-" + std::to_string(stamp) + "-" + std::to_string(GetCurrentProcessId()) + "-" +
+           std::to_string(transaction);
+}
+
+template<bool migration>
 void BeginCatalogSnapshot(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* result, std::int64_t)
 {
     bool active{};
-    RED4ext::CName activeName;
-    ReadArgs(frame, active, activeName);
+    RED4ext::CName activeName, catalogId;
+    std::int32_t saveVersion{}, gameVersion{};
+    ReadArgs(frame, active, activeName, catalogId, saveVersion, gameVersion);
     if (!result)
         return;
     *result = false;
@@ -69,7 +78,7 @@ void BeginCatalogSnapshot(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bo
     migrationInvalid = false;
     transaction = ++nextTransaction;
     transactionStarted = std::chrono::steady_clock::now();
-    backupOnly = !requireMigrationMarker;
+    backupOnly = !migration;
     backupVerified = false;
     Log::Write(LogLevel::Info, "session=%u preset_tx=%u phase=begin operation=%s active=%s named=%s", nextSession.load(), transaction,
                   backupOnly ? "catalog_restore" : "migration", YesNo(active), YesNo(activeName.hash != 0));
@@ -81,20 +90,19 @@ void BeginCatalogSnapshot(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bo
             Log::Write(LogLevel::Error, "preset_tx=%u phase=begin result=rejected reason=cache_path_unavailable", transaction);
             return;
         }
-        if constexpr (requireMigrationMarker)
+        const auto id = catalogId.hash ? ReadName(catalogId) : NewCatalogId();
+        if (id.size() <= 5 || id.size() > 80 || !id.starts_with("TXEX-") ||
+            !std::ranges::all_of(std::string_view(id).substr(5), [](char c) {
+                return (c >= '0' && c <= '9') || c == '-';
+            }))
         {
-            std::error_code error;
-            if (!std::filesystem::is_regular_file(cache.parent_path() / "preset-migration-enabled.txt", error))
-            {
-                if (error && error != std::errc::no_such_file_or_directory)
-                    Log::Write(LogLevel::Warning, "preset_tx=%u phase=begin result=skipped reason=marker_check_failed code=%d",
-                                  transaction, error.value());
-                else
-                    Log::Write(LogLevel::Info, "preset_tx=%u phase=begin result=skipped reason=migration_disabled", transaction);
-                return;
-            }
+            Log::Write(LogLevel::Warning, "preset_tx=%u phase=begin result=rejected reason=invalid_catalog_id", transaction);
+            return;
         }
         migrationInput.emplace();
+        migrationInput->catalogId = id;
+        migrationInput->saveVersion = saveVersion > 0 ? static_cast<std::uint32_t>(saveVersion) : 0;
+        migrationInput->gameVersion = gameVersion > 0 ? static_cast<std::uint32_t>(gameVersion) : 0;
         migrationInput->active = active;
         migrationInput->activePreset = ReadName(activeName);
         *result = !activeName.hash || !migrationInput->activePreset.empty();
@@ -194,10 +202,9 @@ void PrepareCatalogSnapshot(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, 
             Log::Write(LogLevel::Error, "preset_tx=%u phase=backup result=failed reason=cache_path_unavailable", transaction);
             return;
         }
-        std::filesystem::create_directories(cache);
-        const auto stamp = std::chrono::system_clock::now().time_since_epoch().count();
-        const auto backup = cache / ("presets-" + std::to_string(stamp) + "-" +
-                                     std::to_string(GetCurrentProcessId()) + ".txex");
+        const auto directory = cache / migrationInput->catalogId;
+        std::filesystem::create_directories(directory);
+        const auto backup = directory / ((backupOnly ? "restore-" : "original-") + NewCatalogId() + ".txex");
         if constexpr (convert)
         {
             migrationResult = PreparePresetMigration(*migrationInput, backup);
@@ -214,6 +221,8 @@ void PrepareCatalogSnapshot(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, 
             return;
         }
         backupVerified = true;
+        Log::Write(LogLevel::Info, "preset_tx=%u phase=backup catalog_id=%s save_version=%u game_version=%u",
+                   transaction, migrationInput->catalogId.c_str(), migrationInput->saveVersion, migrationInput->gameVersion);
         Log::Info(L"preset_tx=%u phase=backup result=verified path=%ls", transaction, backup.c_str());
         if (migrationResult)
         {
@@ -248,6 +257,14 @@ void MigrationName(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, RED4ext::
         *result = RED4ext::CNamePool::Add(migrationResult->activePreset.c_str());
     else if (index >= 0 && static_cast<std::size_t>(index) < migrationResult->outfits.size())
         *result = RED4ext::CNamePool::Add(migrationResult->outfits[index].name.c_str());
+}
+
+void PreparedCatalogId(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, RED4ext::CName* result, std::int64_t)
+{
+    ++frame->code;
+    if (result)
+        *result = backupVerified && migrationInput ? RED4ext::CNamePool::Add(migrationInput->catalogId.c_str())
+                                                   : RED4ext::CName{};
 }
 
 void EndMigration(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, std::int64_t)
@@ -324,9 +341,12 @@ void ReportSavedCatalog(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void
 {
     std::int32_t count{};
     bool migrated{}, initialized{};
-    ReadArgs(frame, count, migrated, initialized);
-    Log::Write(LogLevel::Info, "session=%u event=catalog_state saved_outfits=%d migrated=%s initialized=%s",
-                  nextSession.load(), count, YesNo(migrated), YesNo(initialized));
+    RED4ext::CName catalogId;
+    std::int32_t schema{};
+    ReadArgs(frame, count, migrated, initialized, catalogId, schema);
+    const auto* id = catalogId.hash ? RED4ext::CNamePool::Get(catalogId) : nullptr;
+    Log::Write(LogLevel::Info, "session=%u event=catalog_state saved_outfits=%d migrated=%s initialized=%s catalog_id=%s schema=%d",
+                  nextSession.load(), count, YesNo(migrated), YesNo(initialized), id ? id : "none", schema);
 }
 
 void ReportCatalogSession(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, std::int64_t)
@@ -398,8 +418,11 @@ void RegisterMembers()
             function->AddParam(type, parameter);
         systemClass->RegisterFunction(function);
     };
-    addMigrationMethod("TXEX_BeginMigration", BeginCatalogSnapshot<true>, "Bool", {{"Bool", "active"}, {"CName", "activeName"}});
-    addMigrationMethod("TXEX_BeginCatalogBackup", BeginCatalogSnapshot<false>, "Bool", {{"Bool", "active"}, {"CName", "activeName"}});
+    const std::initializer_list<std::pair<const char*, const char*>> snapshotParams{
+        {"Bool", "active"}, {"CName", "activeName"}, {"CName", "catalogId"},
+        {"Int32", "saveVersion"}, {"Int32", "gameVersion"}};
+    addMigrationMethod("TXEX_BeginMigration", BeginCatalogSnapshot<true>, "Bool", snapshotParams);
+    addMigrationMethod("TXEX_BeginCatalogBackup", BeginCatalogSnapshot<false>, "Bool", snapshotParams);
     addMigrationMethod("TXEX_AddMigrationOutfit", AddMigrationOutfit, nullptr,
         {{"CName", "name"}, {"CName", "title"}, {"CName", "owner"}, {"CName", "credential"}, {"Float", "timestamp"}});
     addMigrationMethod("TXEX_AddMigrationPart", AddMigrationPart, nullptr,
@@ -407,12 +430,14 @@ void RegisterMembers()
     addMigrationMethod("TXEX_PrepareMigration", PrepareCatalogSnapshot<true>, "Bool", {});
     addMigrationMethod("TXEX_PrepareCatalogBackup", PrepareCatalogSnapshot<false>, "Bool", {});
     addMigrationMethod("TXEX_ReportSavedCatalog", ReportSavedCatalog, nullptr,
-        {{"Int32", "count"}, {"Bool", "migrated"}, {"Bool", "initialized"}});
+        {{"Int32", "count"}, {"Bool", "migrated"}, {"Bool", "initialized"},
+         {"CName", "catalogId"}, {"Int32", "schema"}});
     addMigrationMethod("TXEX_ReportCatalogSession", ReportCatalogSession, nullptr,
         {{"Bool", "restored"}, {"Int32", "saveVersion"}, {"Int32", "gameVersion"}});
     addMigrationMethod("TXEX_LogCatalogStep", LogCatalogStep, nullptr,
         {{"CName", "event"}, {"Int32", "severity"}, {"Int32", "input"}, {"Int32", "output"}});
     addMigrationMethod("TXEX_MigrationName", MigrationName, "CName", {{"Int32", "index"}});
+    addMigrationMethod("TXEX_PreparedCatalogId", PreparedCatalogId, "CName", {});
     addMigrationMethod("TXEX_EndMigration", EndMigration, nullptr, {{"Bool", "committed"}});
     addMigrationMethod("TXEX_DeriveReservedPresetName", DeriveReservedPresetName, "CName",
         {{"CName", "owner"}, {"CName", "title"}});

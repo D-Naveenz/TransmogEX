@@ -165,7 +165,8 @@ end
 
 local function register(bridge, owner, key, title, credential, parts, internal)
     local system = installed and M.liveSystem() or nil
-    if not IsDefined(system) or not bridge:IsReady() or not verifyGuards() then return result.Unavailable end
+    if not IsDefined(system) or not bridge:IsReady() or bridge:HasUnsupportedPresetCatalog()
+        or not verifyGuards() then return result.Unavailable end
     if not owner:match("^[%w_]+$") or not key:match("^[%w_]+$")
         or #owner + #key + 1 > 32 or not title:match("%S") or credential == "" then
         return result.InvalidInput
@@ -303,7 +304,8 @@ function M.installGuards()
     end)
     local function updateOwned(bridge, id, credential, requested)
         local system = M.system()
-        if not IsDefined(system) or not bridge:IsReady() or not verifyGuards() then return result.Unavailable end
+        if not IsDefined(system) or not bridge:IsReady() or bridge:HasUnsupportedPresetCatalog()
+            or not verifyGuards() then return result.Unavailable end
         id = bridge:ResolvePresetId(id)
         if not reserved(id) or id == bridge:ResolvePresetId(CName.new("TXEX.NUDE"))
             or not bridge:MatchesOwner(id, credential) then return result.Denied end

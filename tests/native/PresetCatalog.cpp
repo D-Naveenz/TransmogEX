@@ -3,6 +3,7 @@
 #include <chrono>
 #include <fstream>
 #include <iostream>
+#include <iterator>
 #include <stdexcept>
 
 using namespace TransmogEX::Wardrobe;
@@ -31,6 +32,8 @@ struct TestDirectory
         std::filesystem::remove(path / "outfits.txex", error);
         std::filesystem::remove(path / "partial.txex", error);
         std::filesystem::remove(path / "uninstall.txex", error);
+        std::filesystem::remove(path / "other-save.txex", error);
+        std::filesystem::remove(path / "legacy.txex", error);
         std::filesystem::remove(path, error);
     }
 
@@ -62,7 +65,7 @@ int main(int argc, char** argv)
              {"A_B (2)", "", "", 0, {}, {}},
              {"Nude", "", "", 0, {}, {item}},
              {"TXEX.NUDE", "Nude", "TXEX", 5, {}, {item}}},
-            true, "TXEX.NUDE", {item}};
+            true, "TXEX.NUDE", {item}, "TXEX-100-200-1", 277, 2510};
         const TestDirectory temp(argv[1]);
         const auto path = temp.path / "outfits.txex";
         const auto partial = temp.path / "partial.txex";
@@ -87,6 +90,29 @@ int main(int argc, char** argv)
                     FindPreset(*aliasMigration, "A.Coat")->displayName == "Jacket",
                 "a converted ID shadows another outfit's v1 alias");
         Require(ReadPresetBackup(path) == original, "backup failed round trip");
+        auto otherSave = original;
+        otherSave.catalogId = "TXEX-100-200-2";
+        otherSave.outfits.pop_back();
+        otherSave.activePreset = "Nude";
+        const auto secondPath = temp.path / "other-save.txex";
+        Require(PreparePresetMigration(otherSave, secondPath).has_value() &&
+                    ReadPresetBackup(secondPath) == otherSave && ReadPresetBackup(path) == original,
+                "a second save's migration lost its catalog or replaced the first save's backup");
+
+        const auto legacyPath = temp.path / "legacy.txex";
+        {
+            std::ifstream versionTwo(path, std::ios::binary);
+            const std::string contents{std::istreambuf_iterator<char>(versionTwo), {}};
+            constexpr std::string_view legacyHeader = "TXEXPRE\1";
+            const auto payload = legacyHeader.size() + sizeof(std::uint32_t) * 3 + original.catalogId.size();
+            std::ofstream legacy(legacyPath, std::ios::binary);
+            legacy << legacyHeader << std::string_view(contents).substr(payload);
+        }
+        auto legacySnapshot = original;
+        legacySnapshot.catalogId.clear();
+        legacySnapshot.saveVersion = 0;
+        legacySnapshot.gameVersion = 0;
+        Require(ReadPresetBackup(legacyPath) == legacySnapshot, "backup reader did not accept the earlier format");
         Require(PreparePresetMigration(original, path) == migration,
                 "could not reuse a verified backup after an interrupted migration");
         auto changedSinceBackup = original;

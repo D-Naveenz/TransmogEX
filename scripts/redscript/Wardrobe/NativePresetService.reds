@@ -9,10 +9,10 @@ public native func TXEX_CheckPresetPart(item: ItemID, slot: TweakDBID) -> Bool;
 public native func TXEX_ReportPresetHandoff(count: Int32, checked: Int32, invalid: Int32) -> Void;
 
 @addMethod(ScriptableSystem)
-public native func TXEX_BeginMigration(active: Bool, activeName: CName) -> Bool;
+public native func TXEX_BeginMigration(active: Bool, activeName: CName, catalogId: CName, saveVersion: Int32, gameVersion: Int32) -> Bool;
 
 @addMethod(ScriptableSystem)
-public native func TXEX_BeginCatalogBackup(active: Bool, activeName: CName) -> Bool;
+public native func TXEX_BeginCatalogBackup(active: Bool, activeName: CName, catalogId: CName, saveVersion: Int32, gameVersion: Int32) -> Bool;
 
 @addMethod(ScriptableSystem)
 public native func TXEX_AddMigrationOutfit(name: CName, title: CName, owner: CName, credential: CName, timestamp: Float) -> Void;
@@ -27,7 +27,7 @@ public native func TXEX_PrepareMigration() -> Bool;
 public native func TXEX_PrepareCatalogBackup() -> Bool;
 
 @addMethod(ScriptableSystem)
-public native func TXEX_ReportSavedCatalog(count: Int32, migrated: Bool, initialized: Bool) -> Void;
+public native func TXEX_ReportSavedCatalog(count: Int32, migrated: Bool, initialized: Bool, catalogId: CName, schema: Int32) -> Void;
 
 @addMethod(ScriptableSystem)
 public native func TXEX_ReportCatalogSession(restored: Bool, saveVersion: Int32, gameVersion: Int32) -> Void;
@@ -37,6 +37,9 @@ public native func TXEX_LogCatalogStep(event: CName, severity: Int32, input: Int
 
 @addMethod(ScriptableSystem)
 public native func TXEX_MigrationName(index: Int32) -> CName;
+
+@addMethod(ScriptableSystem)
+public native func TXEX_PreparedCatalogId() -> CName;
 
 @addMethod(ScriptableSystem)
 public native func TXEX_EndMigration(committed: Bool) -> Void;

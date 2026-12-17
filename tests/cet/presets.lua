@@ -101,6 +101,7 @@ local bridge = {
     GetPresetInfo = function(_, name) return reservations[name] end,
     ResolvePresetId = function(self, name) return self.aliases and self.aliases[name] or name end,
     HasMigratedPresetCatalog = function(self) return self.aliases ~= nil end,
+    HasUnsupportedPresetCatalog = function(self) return self.unsupportedCatalog == true end,
     DeriveReservedPresetName = function(_, owner, title)
         if #owner > 12 or not owner:match("^[A-Z0-9]+$") or title:find(".", 1, true) then return "" end
         return owner .. "." .. title
@@ -605,6 +606,10 @@ assert(register(bridge, "WEATHER1", "ANOTHER", "Rain Outfit", "credential", {}) 
 assert(register(bridge, "WEATHER1", "SNOW", "Snow.Outfit", "credential", {}) == 4)
 assert(register(bridge, "WEATHER_MOD", "SNOW", "Snow Outfit", "credential", {}) == 4)
 assert(update(bridge, "WEATHER1.RAIN", "credential", {}) == 3)
+bridge.unsupportedCatalog = true
+assert(register(bridge, "WEATHER1", "SNOW", "Snow Outfit", "credential", {}) == 0)
+assert(update(bridge, "WEATHER1.RAIN", "credential", {}) == 0)
+bridge.unsupportedCatalog = false
 
 local popup = {
     m_outfitSystem = system,

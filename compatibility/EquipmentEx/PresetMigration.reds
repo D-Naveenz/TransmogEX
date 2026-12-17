@@ -79,7 +79,7 @@ private func RestoreSavedCatalog(system: ref<OutfitSystem>, service: ref<Wardrob
     service.TXEX_LogCatalogStep(n"restore_equipment_blocked", 1, ArraySize(stock.outfits), ArraySize(replacement));
     return false;
   }
-  if !service.TXEX_BeginCatalogBackup(stock.active, stock.activeOutfit.name) {
+  if !service.BeginPresetCatalogBackup(stock.active, stock.activeOutfit.name) {
     return false;
   }
   let backedUp = SubmitStockCatalog(stock, service) && service.TXEX_PrepareCatalogBackup();
@@ -108,6 +108,10 @@ public func TryMigratePresets(game: GameInstance, service: ref<WardrobeSystem>) 
   }
   let migrated = service.HasMigratedPresetCatalog();
   let initialized = service.HasSavedPresetCatalog();
+  if service.HasUnsupportedPresetCatalog() {
+    service.TXEX_LogCatalogStep(n"catalog_schema_unsupported", 1, service.GetSavedPresetCount(), 0);
+    return;
+  }
   if migrated {
     if initialized && !RestoreSavedCatalog(system, service) {
       service.TXEX_LogCatalogStep(n"restore_deferred_stock_retained", 1, service.GetSavedPresetCount(), 0);
@@ -125,7 +129,7 @@ public func TryMigratePresets(game: GameInstance, service: ref<WardrobeSystem>) 
     service.TXEX_LogCatalogStep(n"migration_stock_unavailable", 1, 0, 0);
     return;
   }
-  if !service.TXEX_BeginMigration(stock.active, stock.activeOutfit.name) {
+  if !service.BeginPresetMigration(stock.active, stock.activeOutfit.name) {
     return;
   }
   if !SubmitStockCatalog(stock, service) || !service.TXEX_PrepareMigration() {
@@ -149,9 +153,10 @@ public func TryMigratePresets(game: GameInstance, service: ref<WardrobeSystem>) 
   }
 
   let activeName = stock.activeMatchesPreset ? service.TXEX_MigrationName(-1) : n"";
-  let committed = system.TXEX_ReplacePresetCatalog(stock, replacement, activeName);
+  let catalogId = service.TXEX_PreparedCatalogId();
+  let committed = NotEquals(catalogId, n"") && system.TXEX_ReplacePresetCatalog(stock, replacement, activeName);
   if committed {
-    service.MarkPresetCatalogMigrated(originals, names);
+    service.MarkPresetCatalogMigrated(originals, names, catalogId);
     ConnectSavedCatalog(system, service);
   } else {
     service.TXEX_LogCatalogStep(n"migration_replacement_rejected", 1, ArraySize(stock.outfits), ArraySize(replacement));

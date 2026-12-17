@@ -75,6 +75,8 @@ public class PresetCatalogSink {
 public class WardrobeSystem extends ScriptableSystem {
   private persistent let reservations: array<ref<PresetReservation>>;
   private persistent let presetCatalogMigrated: Bool;
+  private persistent let presetCatalogSchema: Int32;
+  private persistent let presetCatalogId: CName;
   private persistent let savedPresets: array<ref<SavedPreset>>;
   private persistent let savedPresetCatalogReady: Bool;
   private let ready: Bool;
@@ -265,10 +267,21 @@ public class WardrobeSystem extends ScriptableSystem {
     return IsDefined(entry) ? entry.id : id;
   }
 
-  public func HasMigratedPresetCatalog() -> Bool = this.presetCatalogMigrated;
+  public func HasMigratedPresetCatalog() -> Bool =
+    this.presetCatalogSchema == 1 || (this.presetCatalogSchema == 0 && this.presetCatalogMigrated);
+
+  public func HasUnsupportedPresetCatalog() -> Bool = this.presetCatalogSchema < 0 || this.presetCatalogSchema > 1;
+
+  public func GetPresetCatalogId() -> CName = this.presetCatalogId;
+
+  public func BeginPresetMigration(active: Bool, activeName: CName) -> Bool =
+    this.TXEX_BeginMigration(active, activeName, n"", this.restoredSaveVersion, this.restoredGameVersion);
+
+  public func BeginPresetCatalogBackup(active: Bool, activeName: CName) -> Bool =
+    this.TXEX_BeginCatalogBackup(active, activeName, this.presetCatalogId, this.restoredSaveVersion, this.restoredGameVersion);
 
   public func StorePresetCatalog(outfits: array<ref<SavedPreset>>) {
-    if this.presetCatalogMigrated {
+    if this.HasMigratedPresetCatalog() {
       let previous = ArraySize(this.savedPresets);
       this.savedPresets = outfits;
       this.savedPresetCatalogReady = true;
@@ -319,8 +332,8 @@ public class WardrobeSystem extends ScriptableSystem {
     }
   }
 
-  public func MarkPresetCatalogMigrated(original: array<CName>, converted: array<CName>) {
-    if ArraySize(original) != ArraySize(converted) {
+  public func MarkPresetCatalogMigrated(original: array<CName>, converted: array<CName>, catalogId: CName) {
+    if ArraySize(original) != ArraySize(converted) || Equals(catalogId, n"") {
       return;
     }
     for entry in this.reservations {
@@ -334,6 +347,8 @@ public class WardrobeSystem extends ScriptableSystem {
       }
     }
     this.presetCatalogMigrated = true;
+    this.presetCatalogSchema = 1;
+    this.presetCatalogId = catalogId;
   }
 
   public func GetPresetInfo(id: CName) -> ref<PresetInfo> {
@@ -376,7 +391,7 @@ public class WardrobeSystem extends ScriptableSystem {
       entry.title = StringToName(title);
       entry.owner = StringToName(owner);
       entry.credential = StringToName(credential);
-      entry.replacementHandled = this.presetCatalogMigrated;
+      entry.replacementHandled = this.HasMigratedPresetCatalog();
       ArrayPush(this.reservations, entry);
     }
   }
@@ -405,7 +420,8 @@ public class WardrobeSystem extends ScriptableSystem {
 
   public func SessionReady() {
     this.TXEX_ReportCatalogSession(this.restored, this.restoredSaveVersion, this.restoredGameVersion);
-    this.TXEX_ReportSavedCatalog(this.GetSavedPresetCount(), this.presetCatalogMigrated, this.HasSavedPresetCatalog());
+    this.TXEX_ReportSavedCatalog(this.GetSavedPresetCount(), this.HasMigratedPresetCatalog(),
+      this.HasSavedPresetCatalog(), this.presetCatalogId, this.presetCatalogSchema);
     this.CheckNativePresetHandoff();
     this.RunOptionalPresetMigration();
     this.ready = true;
@@ -451,6 +467,8 @@ public class WardrobeSystem extends ScriptableSystem {
     this.TXEX_LogCatalogStep(n"session_ending", 0, this.GetSavedPresetCount(), 0);
     this.ready = false;
     this.restored = false;
+    this.restoredSaveVersion = 0;
+    this.restoredGameVersion = 0;
   }
 }
 

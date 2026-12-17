@@ -41,6 +41,9 @@ struct OutfitSnapshot
     bool active{};
     std::string activePreset;
     std::vector<OutfitPart> activeParts;
+    std::string catalogId;
+    std::uint32_t saveVersion{};
+    std::uint32_t gameVersion{};
 
     bool operator==(const OutfitSnapshot&) const = default;
 };

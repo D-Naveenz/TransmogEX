@@ -6,6 +6,7 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ### Changed
 
+- Migrate compatible Equipment-EX saves automatically after verifying a backup. Each newly migrated save carries a TransmogEX catalog ID and schema version. The backup records that ID and the source save versions.
 - Log preset catalog sessions, migration decisions, backups, and transaction outcomes in the TransmogEX RED4ext log. Save restores report the game and save-format versions supplied by the engine.
 - On migrated saves, use TransmogEX's saved catalog to initialize Equipment-EX. If the catalogs differ, verify a backup before replacing Equipment-EX's outfit list.
 - Track the Equipment-EX compatibility replacement in the repository. The deploy command verifies and backs up the original 1.3.3 script before installing the replacement.
@@ -33,7 +34,7 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ### Added
 
-- Add an opt-in migration test for Equipment-EX 1.3.3 presets. It verifies a binary backup before replacing the loaded catalog and preserves existing TransmogEX preset IDs as aliases.
+- Preserve existing TransmogEX preset IDs as aliases when migrating Equipment-EX 1.3.3 presets.
 
 - Windows x64 RED4ext plugin foundation for Cyberpunk 2077 2.50 (`3.0.88.46235`) and RED4ext 1.31.1. The plugin reports successful initialization through the RED4ext logger.
 - Debug and Release build presets, offline DLL checks, and a locally staged Release package with license notices.

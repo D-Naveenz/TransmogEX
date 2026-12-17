@@ -9,7 +9,8 @@ namespace TransmogEX::Wardrobe
 {
 namespace
 {
-constexpr std::string_view format = "TXEXPRE\1";
+constexpr std::string_view legacyFormat = "TXEXPRE\1";
+constexpr std::string_view format = "TXEXPRE\2";
 constexpr std::size_t maxEntries = 100'000;
 constexpr std::size_t maxText = 4'096;
 constexpr std::size_t maxFileBytes = 16 * 1024 * 1024;
@@ -116,6 +117,10 @@ std::optional<std::string> Encode(const OutfitSnapshot& snapshot)
 {
     Writer writer;
     writer.stream << format;
+    if (!writer.Text(snapshot.catalogId))
+        return std::nullopt;
+    writer.Number(snapshot.saveVersion);
+    writer.Number(snapshot.gameVersion);
     writer.Number<std::uint8_t>(snapshot.active);
     if (!writer.Text(snapshot.activePreset) || !writer.Parts(snapshot.activeParts) ||
         !writer.Count(snapshot.outfits.size(), maxEntries))
@@ -149,12 +154,18 @@ std::optional<OutfitSnapshot> ReadPresetBackup(const std::filesystem::path& path
     Reader reader(path);
     std::string header(format.size(), '\0');
     reader.stream.read(header.data(), static_cast<std::streamsize>(header.size()));
-    if (header != format)
+    if (header != format && header != legacyFormat)
         return std::nullopt;
+    OutfitSnapshot snapshot;
+    if (header == format)
+    {
+        snapshot.catalogId = reader.Text();
+        snapshot.saveVersion = reader.Number<std::uint32_t>();
+        snapshot.gameVersion = reader.Number<std::uint32_t>();
+    }
     const auto active = reader.Number<std::uint8_t>();
     if (active > 1)
         return std::nullopt;
-    OutfitSnapshot snapshot;
     snapshot.active = active == 1;
     snapshot.activePreset = reader.Text();
     snapshot.activeParts = reader.Parts();
