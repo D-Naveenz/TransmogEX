@@ -182,6 +182,10 @@ function M.reset()
     pendingRestore = nil
 end
 
+function M.isClosed()
+    return view == nil and draft == nil and pendingRestore == nil
+end
+
 function M.install()
     ObserveAfter(managerClass, "Setup", function(self, system, screen, hints)
         close()

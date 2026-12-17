@@ -1039,7 +1039,8 @@ public class OutfitSystem extends ScriptableSystem {
   public func TXEX_ReplacePresetCatalog(
     expected: ref<TXEX_StockCatalog>,
     replacement: array<ref<TXEX_StockOutfit>>,
-    activeName: CName
+    activeName: CName,
+    opt deactivate: Bool
   ) -> Bool {
     if !IsDefined(this.m_state)
       || !IsDefined(this.m_player)
@@ -1066,6 +1067,9 @@ public class OutfitSystem extends ScriptableSystem {
     }
     if !activeVerified {
       return false;
+    }
+    if deactivate {
+      this.Deactivate();
     }
     this.m_state.TXEX_ReplaceCatalog(next);
     this.SetLastUsedOutfit(activeName);

@@ -181,6 +181,10 @@ function M.isActive(handle)
     return active ~= nil and active.handle == handle
 end
 
+function M.hasActiveChange()
+    return active ~= nil
+end
+
 function M.reapply(handle)
     if not M.isActive(handle) then return end
     local actor = Game.FindEntityByID(active.entity)

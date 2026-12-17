@@ -15,16 +15,28 @@ public native func TXEX_BeginMigration(active: Bool, activeName: CName, catalogI
 public native func TXEX_BeginCatalogBackup(active: Bool, activeName: CName, catalogId: CName, saveVersion: Int32, gameVersion: Int32) -> Bool;
 
 @addMethod(ScriptableSystem)
+public native func TXEX_BeginUninstall(active: Bool, activeName: CName, catalogId: CName, saveVersion: Int32, gameVersion: Int32) -> Bool;
+
+@addMethod(ScriptableSystem)
 public native func TXEX_AddMigrationOutfit(name: CName, title: CName, owner: CName, credential: CName, timestamp: Float) -> Void;
 
 @addMethod(ScriptableSystem)
 public native func TXEX_AddMigrationPart(active: Bool, item: ItemID, slot: TweakDBID) -> Void;
 
 @addMethod(ScriptableSystem)
+public native func TXEX_AddSnapshotAlias(alias: CName) -> Void;
+
+@addMethod(ScriptableSystem)
 public native func TXEX_PrepareMigration() -> Bool;
 
 @addMethod(ScriptableSystem)
 public native func TXEX_PrepareCatalogBackup() -> Bool;
+
+@addMethod(ScriptableSystem)
+public native func TXEX_PrepareUninstall() -> Bool;
+
+@addMethod(ScriptableSystem)
+public native func TXEX_UninstallDeactivatesOutfit() -> Bool;
 
 @addMethod(ScriptableSystem)
 public native func TXEX_ReportSavedCatalog(count: Int32, migrated: Bool, initialized: Bool, catalogId: CName, schema: Int32) -> Void;

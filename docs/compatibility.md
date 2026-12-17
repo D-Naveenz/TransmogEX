@@ -2,6 +2,8 @@
 
 ## Cyberpunk 2077 2.51
 
+The December 17 12:34 launch verified automatic migration for one disposable save. TransmogEX verified its original backup and committed the nine-outfit catalog. After a new manual save, the same catalog ID and schema 1 restored ten outfits, including the newly registered reservation. The restored parts matched Equipment-EX. The native log contained one migration and one restore, so a separate saves comparison remains open.
+
 The December 17 12:10 launch verified the structured TransmogEX RED4ext log. It recorded two save restores with save format 277 and engine game versions 2500 and 2510. Both reported zero saved TransmogEX outfits, `migrated=no`, bridge revision 2, and `migration_disabled`. Equipment-EX loaded nine outfits with no invalid parts. These runs exercised the stock catalog path.
 
 In the December 17 11:53 launch, the player edited an outfit and successfully reloaded a manual save. The native log recorded two Equipment-EX reads with no invalid parts. Neither read reached the migrated catalog branch. The updated bridge logs both the migration flag and the restored record count before it chooses a path.

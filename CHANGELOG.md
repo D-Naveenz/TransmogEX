@@ -6,6 +6,7 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ### Changed
 
+- Add **Prepare for Uninstall** to the CET overlay for migrated saves. Preparation verifies a backup, preserves ordinary outfits, removes reserved outfits, and pauses TransmogEX preset registration for the prepared save.
 - Migrate compatible Equipment-EX saves automatically after verifying a backup. Each newly migrated save carries a TransmogEX catalog ID and schema version. The backup records that ID and the source save versions.
 - Log preset catalog sessions, migration decisions, backups, and transaction outcomes in the TransmogEX RED4ext log. Save restores report the game and save-format versions supplied by the engine.
 - On migrated saves, use TransmogEX's saved catalog to initialize Equipment-EX. If the catalogs differ, verify a backup before replacing Equipment-EX's outfit list.

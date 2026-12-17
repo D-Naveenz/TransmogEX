@@ -5,7 +5,7 @@ import Codeware.UI.{CustomPopupManager, HubTextInput}
 import EquipmentEx.{OutfitPart, OutfitSystem}
 
 @if(ModuleExists("TransmogEX.PresetMigration"))
-import TransmogEX.PresetMigration.TryMigratePresets
+import TransmogEX.PresetMigration.{TryMigratePresets, TryPrepareUninstall}
 
 @if(ModuleExists("FlushingEtiquette"))
 import FlushingEtiquette.FEPlaces
@@ -79,6 +79,7 @@ public class WardrobeSystem extends ScriptableSystem {
   private persistent let presetCatalogId: CName;
   private persistent let savedPresets: array<ref<SavedPreset>>;
   private persistent let savedPresetCatalogReady: Bool;
+  private persistent let presetUninstallPrepared: Bool;
   private let ready: Bool;
   private let restored: Bool;
   private let restoredSaveVersion: Int32;
@@ -103,7 +104,7 @@ public class WardrobeSystem extends ScriptableSystem {
   public func IsReady() -> Bool = this.ready;
 
   public func CanChangeAppearance() -> Bool {
-    return this.ready
+    return this.ready && !this.presetUninstallPrepared
       && Equals(ReadNudityPermission(this.GetGameInstance()), NudityPermission.Allowed);
   }
 
@@ -274,6 +275,26 @@ public class WardrobeSystem extends ScriptableSystem {
 
   public func GetPresetCatalogId() -> CName = this.presetCatalogId;
 
+  public func IsPresetUninstallPrepared() -> Bool = this.presetUninstallPrepared;
+
+  @if(ModuleExists("TransmogEX.PresetMigration"))
+  public func PreparePresetUninstall() -> Bool {
+    return this.ready && TryPrepareUninstall(this.GetGameInstance(), this);
+  }
+
+  @if(!ModuleExists("TransmogEX.PresetMigration"))
+  public func PreparePresetUninstall() -> Bool = false;
+
+  public func BeginPresetUninstall(active: Bool, activeName: CName) -> Bool =
+    this.TXEX_BeginUninstall(active, activeName, this.presetCatalogId, this.restoredSaveVersion, this.restoredGameVersion);
+
+  public func MarkPresetUninstallPrepared() {
+    this.presetUninstallPrepared = true;
+    this.savedPresetCatalogReady = false;
+    ArrayClear(this.savedPresets);
+    ArrayClear(this.reservations);
+  }
+
   public func BeginPresetMigration(active: Bool, activeName: CName) -> Bool =
     this.TXEX_BeginMigration(active, activeName, n"", this.restoredSaveVersion, this.restoredGameVersion);
 
@@ -281,7 +302,7 @@ public class WardrobeSystem extends ScriptableSystem {
     this.TXEX_BeginCatalogBackup(active, activeName, this.presetCatalogId, this.restoredSaveVersion, this.restoredGameVersion);
 
   public func StorePresetCatalog(outfits: array<ref<SavedPreset>>) {
-    if this.HasMigratedPresetCatalog() {
+    if this.HasMigratedPresetCatalog() && !this.presetUninstallPrepared {
       let previous = ArraySize(this.savedPresets);
       this.savedPresets = outfits;
       this.savedPresetCatalogReady = true;
@@ -327,6 +348,9 @@ public class WardrobeSystem extends ScriptableSystem {
     if IsDefined(entry) {
       this
         .TXEX_AddMigrationOutfit(name, entry.title, entry.owner, entry.credential, timestamp);
+      if NotEquals(entry.legacyId, n"") {
+        this.TXEX_AddSnapshotAlias(entry.legacyId);
+      }
     } else {
       this.TXEX_AddMigrationOutfit(name, name, n"", n"", timestamp);
     }

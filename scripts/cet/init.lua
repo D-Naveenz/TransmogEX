@@ -13,6 +13,9 @@ local nextSeed = 0
 local lastFailure
 local adaptersReady = false
 local wardrobeReady = false
+local confirmUninstall = false
+local pendingUninstall = false
+local uninstallFailed = false
 
 local function readSettings()
     local file = io.open("settings.json", "r")
@@ -40,6 +43,7 @@ end
 
 local function reset()
     sessionReady, seeded = false, false
+    confirmUninstall, pendingUninstall, uninstallFailed = false, false, false
     nextSeed = 0
     equipmentStatus = "Waiting for a game session"
     if wardrobeReady then wardrobe.reset() end
@@ -84,6 +88,18 @@ local function update(elapsed)
         return
     end
     sessionReady = true
+    if pendingUninstall then
+        pendingUninstall = false
+        local ok, prepared = pcall(function()
+            return wardrobe.isClosed() and not clothing.hasActiveChange() and bridge:PreparePresetUninstall()
+        end)
+        uninstallFailed = not report(ok, prepared) or not prepared
+    end
+    if bridge:IsPresetUninstallPrepared() then
+        equipmentStatus = "Equipment-EX · Uninstall preparation active"
+        if wardrobeReady then wardrobe.update() end
+        return
+    end
     if not seeded and nextSeed <= 0 then
         local registered = presets.seed()
         nextSeed = 1
@@ -112,7 +128,10 @@ registerForEvent("onUpdate", function(dt)
 end)
 
 registerForEvent("onOverlayOpen", function() overlayOpen = true end)
-registerForEvent("onOverlayClose", function() overlayOpen = false end)
+registerForEvent("onOverlayClose", function()
+    overlayOpen = false
+    confirmUninstall = false
+end)
 registerForEvent("onShutdown", function() report(pcall(reset)) end)
 
 local function drawSlots(mode, values)
@@ -127,6 +146,41 @@ local function drawSlots(mode, values)
         end
     end
     return changed
+end
+
+local function drawUninstall()
+    if not sessionReady then return end
+    local bridge = presets.bridge()
+    if not IsDefined(bridge) then return end
+    if bridge:IsPresetUninstallPrepared() then
+        ImGui.TextWrapped("Outfits prepared. Make a new manual save.")
+        return
+    end
+    if not wardrobeReady or not bridge:HasMigratedPresetCatalog() then return end
+    if not wardrobe.isClosed() then
+        confirmUninstall = false
+        ImGui.TextWrapped("Close Wardrobe before preparing for uninstall.")
+        return
+    end
+    if pendingUninstall then
+        ImGui.Text("Preparing preset catalog")
+        return
+    end
+    if not confirmUninstall then
+        if ImGui.Button("Prepare for Uninstall") then
+            uninstallFailed = false
+            confirmUninstall = true
+        end
+    else
+        ImGui.TextWrapped("Back up this catalog and remove reserved outfits from this session?")
+        if ImGui.Button("Confirm##prepareUninstall") then
+            confirmUninstall = false
+            pendingUninstall = true
+        end
+        ImGui.SameLine()
+        if ImGui.Button("Cancel##prepareUninstall") then confirmUninstall = false end
+    end
+    if uninstallFailed then ImGui.TextWrapped("Preparation failed. See the TransmogEX log.") end
 end
 
 registerForEvent("onDraw", function()
@@ -145,6 +199,8 @@ registerForEvent("onDraw", function()
         settings.toilet = toilet
         local toiletSlotsChanged = toilet and drawSlots("toilet", settings.toiletSlots)
         if showerChanged or toiletChanged or toiletSlotsChanged then saveSettings() end
+        ImGui.Separator()
+        drawUninstall()
     end
     ImGui.End()
 end)
