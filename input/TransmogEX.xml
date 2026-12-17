@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <bindings>
-    <mapping name="TXEX_EditOutfit_Button" type="Button" SIEJADependent="true">
-        <button id="IK_Z" />
-        <button id="IK_Pad_Y_TRIANGLE" />
-    </mapping>
-    <context name="UIMenu" append="true">
-        <action name="TXEX_EditOutfit" map="TXEX_EditOutfit_Button" priority="-1" />
-    </context>
-    <acceptedEvents action="TXEX_EditOutfit">
-        <event name="BUTTON_RELEASED" />
-    </acceptedEvents>
+	<mapping name="TXEX_EditOutfit_Button" type="Button" SIEJADependent="true">
+		<button id="IK_Z" />
+		<button id="IK_Pad_Y_TRIANGLE" />
+	</mapping>
+	<context name="UIMenu" append="true">
+		<action name="TXEX_EditOutfit" map="TXEX_EditOutfit_Button" priority="-1" />
+	</context>
+	<acceptedEvents action="TXEX_EditOutfit">
+		<event name="BUTTON_RELEASED" />
+	</acceptedEvents>
 </bindings>

@@ -14,40 +14,40 @@ using TransmogEX::Utilities::LogLevel;
 
 RED4EXT_C_EXPORT std::uint32_t RED4EXT_CALL Supports()
 {
-    return RED4EXT_API_VERSION_1;
+	return RED4EXT_API_VERSION_1;
 }
 
 RED4EXT_C_EXPORT void RED4EXT_CALL Query(RED4ext::v1::PluginInfo* info)
 {
-    info->sdk = RED4EXT_V1_SDK_VERSION_CURRENT;
-    info->name = L"TransmogEX";
-    info->author = L"Naveen Dharmathunga and TransmogEX contributors";
+	info->sdk = RED4EXT_V1_SDK_VERSION_CURRENT;
+	info->name = L"TransmogEX";
+	info->author = L"Naveen Dharmathunga and TransmogEX contributors";
 #if TRANSMOGEX_ALPHA_NUMBER > 0
-    info->version = RED4EXT_V1_SEMVER_EX(
-        TRANSMOGEX_VERSION_MAJOR, TRANSMOGEX_VERSION_MINOR, TRANSMOGEX_VERSION_PATCH,
-        RED4EXT_V1_SEMVER_PRERELEASE_TYPE_ALPHA, TRANSMOGEX_ALPHA_NUMBER);
+	info->version = RED4EXT_V1_SEMVER_EX(
+		TRANSMOGEX_VERSION_MAJOR, TRANSMOGEX_VERSION_MINOR, TRANSMOGEX_VERSION_PATCH,
+		RED4EXT_V1_SEMVER_PRERELEASE_TYPE_ALPHA, TRANSMOGEX_ALPHA_NUMBER);
 #else
-    info->version = RED4EXT_V1_SEMVER(
-        TRANSMOGEX_VERSION_MAJOR, TRANSMOGEX_VERSION_MINOR, TRANSMOGEX_VERSION_PATCH);
+	info->version = RED4EXT_V1_SEMVER(
+		TRANSMOGEX_VERSION_MAJOR, TRANSMOGEX_VERSION_MINOR, TRANSMOGEX_VERSION_PATCH);
 #endif
-    info->runtime = RED4EXT_V1_RUNTIME_VERSION_2_51;
+	info->runtime = RED4EXT_V1_RUNTIME_VERSION_2_51;
 }
 
 RED4EXT_C_EXPORT bool RED4EXT_CALL Main(
-    RED4ext::v1::PluginHandle handle, RED4ext::v1::EMainReason reason, const RED4ext::v1::Sdk* sdk)
+	RED4ext::v1::PluginHandle handle, RED4ext::v1::EMainReason reason, const RED4ext::v1::Sdk* sdk)
 {
-    if (reason == RED4ext::v1::EMainReason::Load)
-    {
-        Log::Initialize(handle, *sdk->logger);
-        if (!sdk->scripts->Add(handle, L"Scripts"))
-        {
-            Log::Write(LogLevel::Error, "Could not register the Scripts directory beside TransmogEX.dll.");
-            return false;
-        }
+	if (reason == RED4ext::v1::EMainReason::Load)
+	{
+		Log::Initialize(handle, *sdk->logger);
+		if (!sdk->scripts->Add(handle, L"Scripts"))
+		{
+			Log::Write(LogLevel::Error, "Could not register the Scripts directory beside TransmogEX.dll.");
+			return false;
+		}
 
-        TransmogEX::Wardrobe::RegisterPresetNative();
-        Log::Write(LogLevel::Info, "TransmogEX initialized");
-    }
+		TransmogEX::Wardrobe::RegisterPresetNative();
+		Log::Write(LogLevel::Info, "TransmogEX initialized");
+	}
 
-    return true;
+	return true;
 }
