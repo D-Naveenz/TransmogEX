@@ -4,6 +4,10 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ## Unreleased
 
+### Changed
+
+- Bundle redscript sources beside `TransmogEX.dll` and register them through RED4ext. When upgrading from the old layout, uninstall the previous package or remove its `r6/scripts/TransmogEX/` copies before launching.
+
 ### Fixed
 
 - Use the stock action row to save an outfit draft if the two-button bar cannot mount. The Edit, Save, and Cancel Editing shortcuts still work in that session.

@@ -13,6 +13,8 @@ target_compile_definitions(TransmogEX PRIVATE
 
 set(plugin_dir red4ext/plugins/TransmogEX)
 install(TARGETS TransmogEX RUNTIME DESTINATION "${plugin_dir}" CONFIGURATIONS Release)
+install(DIRECTORY "${PROJECT_SOURCE_DIR}/scripts/redscript/"
+  DESTINATION "${plugin_dir}/Scripts" CONFIGURATIONS Release FILES_MATCHING PATTERN "*.reds")
 install(FILES "${PROJECT_SOURCE_DIR}/LICENSE.txt"
   DESTINATION "${plugin_dir}/licenses" CONFIGURATIONS Release)
 install(FILES "${sdk_dir}/LICENSE.md"
@@ -33,6 +35,7 @@ if(BUILD_TESTING)
     COMMAND "${CMAKE_COMMAND}"
       "-DDUMPBIN=${TRANSMOGEX_DUMPBIN}"
       "-DPLUGIN=$<TARGET_FILE:TransmogEX>"
+      "-DNATIVE_SCRIPT=${PROJECT_SOURCE_DIR}/scripts/redscript/Wardrobe/NativePresetService.reds"
       -P "${PROJECT_SOURCE_DIR}/cmake/VerifyPlugin.cmake"
   )
 endif()

@@ -40,11 +40,12 @@ $index = $source.IndexOf($newline + 'class OutfitSet {', [StringComparison]::Ord
 $source = $source.Insert($index, $newline + $blocks[1] + $newline)
 
 $repository = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path
-$output = Join-Path $repository 'out/equipment-ex-compat/r6/scripts/EquipmentEx'
+$compatibilityRoot = Join-Path $repository 'out/equipment-ex-compat'
+$output = Join-Path $compatibilityRoot 'r6/scripts/EquipmentEx'
 New-Item -ItemType Directory -Path $output -Force | Out-Null
 $patchedFile = Join-Path $output 'EquipmentEx.reds'
 [IO.File]::WriteAllText($patchedFile, $source)
-$migrationDirectory = Join-Path $output '../TransmogEX/Wardrobe'
+$migrationDirectory = Join-Path $compatibilityRoot 'red4ext/plugins/TransmogEX/Scripts/Wardrobe'
 New-Item -ItemType Directory -Path $migrationDirectory -Force | Out-Null
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'PresetMigration.reds.in') -Destination (Join-Path $migrationDirectory 'PresetMigration.reds') -Force
 Write-Output $patchedFile

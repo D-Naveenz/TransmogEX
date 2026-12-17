@@ -1,6 +1,6 @@
 # TransmogEX REDscript modules
 
-The package stages these directories under `r6/scripts/TransmogEX/`. Declare TransmogEX as a required dependency before importing its public modules from another mod.
+The package stages these directories under `red4ext/plugins/TransmogEX/Scripts/`. The TransmogEX DLL registers that directory with RED4ext at startup. Declare TransmogEX as a required dependency before importing its public modules from another mod.
 
 | Import | Contract |
 | --- | --- |

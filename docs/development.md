@@ -32,7 +32,7 @@ cmake --install out/build/windows-x64 --config Release
 
 The submodule pin records the SDK revision so fresh checkouts use the same headers. The plugin and static SDK library both compile with MSVC's production `/std:c++23` mode. The DLL uses `/MTd` in Debug and `/MT` in Release. When the first additional C++ package is needed, add a vcpkg manifest with a pinned baseline and build with the `x64-windows-static` triplet. Keep native third-party code in the DLL. [vcpkg CMake and manifest integration](https://learn.microsoft.com/en-us/vcpkg/users/buildsystems/cmake-integration)
 
-Both CTest presets verify the DLL is x64 and exports `Supports`, `Query`, and `Main`. The import check allows `KERNEL32.dll` and the pinned SDK's `USER32.dll!MessageBoxW` used to report relocation errors. Review any future operating-system imports before widening that list.
+Both CTest presets verify the DLL is x64, exports `Supports`, `Query`, and `Main`, and contains the binding names declared by `NativePresetService.reds`. The name check catches stale DLLs. RED4ext validates registration in game. The import check allows `KERNEL32.dll` and the pinned SDK's `USER32.dll!MessageBoxW` used to report relocation errors. Review any future operating-system imports before widening that list.
 
 Both presets also run the native preset catalog tests. The catalog and backup codec run without engine objects. Backups preserve item records, seeds, counters, flags, slots, outfit timestamps, aliases, ownership, and active clothing. The codec verifies a temporary file before publishing it under a new name.
 
@@ -40,7 +40,7 @@ If CMake finds Lua on PATH, CTest also runs the preset and clothing tests with m
 
 Debug compilation uses `/Z7` to embed debug information in object files. This avoids the compiler's shared PDB writer, which produced C1902 on the local SDK rebuild. The linker still generates a Debug PDB for the plugin.
 
-The Release install command stages the plugin at `out/stage/red4ext/plugins/TransmogEX/TransmogEX.dll` with its license notices, the REDscript modules at `out/stage/r6/scripts/TransmogEX/`, the CET adapter at `out/stage/bin/x64/plugins/cyber_engine_tweaks/mods/TransmogEX/`, and the input definition at `out/stage/r6/input/TransmogEX.xml`. Build, CTest, and staging run entirely in the repository.
+The Release install command stages the plugin at `out/stage/red4ext/plugins/TransmogEX/TransmogEX.dll`, with the redscript modules in `Scripts/` and the license notices beside it. The CET adapter stages under `out/stage/bin/x64/plugins/cyber_engine_tweaks/mods/TransmogEX/` and the input definition under `out/stage/r6/input/TransmogEX.xml`. Use an empty stage for release packaging. CMake installs the current files and leaves older staged files in place, including any previous `r6/scripts/TransmogEX/` tree.
 
 ## Compile scripts offline
 
@@ -71,13 +71,15 @@ The repeatable offline graph indexes first-party code supported by Graphify's pa
 
 ## Manual runtime smoke test
 
+For a packaging upgrade, remove the previous package's `r6/scripts/TransmogEX/` copies before launching. Check the RED4ext log for the TransmogEX `Scripts` directory in the compiler paths, then open Wardrobe and check that Edit Outfit and its shortcut still work.
+
 For the native preset handoff check, open a disposable 2.51 save with Equipment-EX 1.3.3 and at least one outfit containing clothing. Check the same launch's TransmogEX RED4ext log for `Read-only Equipment-EX handoff` with nonzero outfit and part counts, then exit normally. This verifies that the game-owned Wardrobe system can pass Equipment-EX item and slot data to TransmogEX's native methods. The check reads the loaded outfit list and reports counts.
 
 ### Compile the Equipment-EX catalog adapter offline
 
 Run `./compatibility/EquipmentEx/Generate-PresetCatalogPatch.ps1 -EquipmentExScripts out/redscript-251/sources/r6/EquipmentEx` from the repository root. The generator checks both Equipment-EX 1.3.3 source hashes and writes the patched `EquipmentEx.reds` under `out/equipment-ex-compat/`. In the offline compiler's input list, substitute it for the copied original and keep the copied `EquipmentEx.Global.reds`. Copy `tests/redscript/EquipmentExCatalogConsumer.reds.in` into the offline workspace as a `.reds` file and add it to the patched compile to verify the adapter from another module. The generator writes only the local output, and the Release package stages only TransmogEX sources. The catalog adapter exposes a snapshot and a checked replacement operation for subsequent migration integration.
 
-For the migration build, also include the generated `r6/scripts/TransmogEX/Wardrobe/PresetMigration.reds` from the compatibility output in the patched compile. The normal build compiles with stock Equipment-EX and omits this module. An in-game test requires installing the generated replacement and module together with the matching TransmogEX build, then placing `preset-migration-enabled.txt` beside the TransmogEX DLL with the game closed. The marker enables migration on any eligible save loaded during the test. Use a disposable save and remove the marker before loading other saves. Check the TransmogEX log for a verified backup followed by a committed catalog replacement, verify outfits and equipped clothing, and make a manual save and reload it. Successful conversion is recorded in the save. The backup is written under the TransmogEX plugin's `cache` directory.
+For the migration build, also include the generated `red4ext/plugins/TransmogEX/Scripts/Wardrobe/PresetMigration.reds` from the compatibility output in the patched compile. The normal build compiles with stock Equipment-EX and omits this module. An in-game test requires installing the generated replacement and module together with the matching TransmogEX build, then placing `preset-migration-enabled.txt` beside the TransmogEX DLL with the game closed. The marker enables migration on any eligible save loaded during the test. Use a disposable save and remove the marker before loading other saves. Check the TransmogEX log for a verified backup followed by a committed catalog replacement, verify outfits and equipped clothing, and make a manual save and reload it. Successful conversion is recorded in the save. The backup is written under the TransmogEX plugin's `cache` directory.
 
 1. Build, run CTest, and stage the Release artifact. Keep it in the repository until a runtime test is agreed.
 2. With the game closed, install the staged TransmogEX directories for the agreed test, including its CET folder for wardrobe and bathroom tests. The tester disables the reference underwear remover and overlapping shower and toilet clothing features in their mod manager. Keep Make Immersive Showers Hygienic (Again) enabled when testing hygiene.

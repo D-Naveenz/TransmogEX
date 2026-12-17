@@ -31,8 +31,6 @@ add_subdirectory("${sdk_dir}" EXCLUDE_FROM_ALL)
 include(CTest)
 add_subdirectory(native)
 
-install(DIRECTORY scripts/redscript/
-  DESTINATION r6/scripts/TransmogEX CONFIGURATIONS Release FILES_MATCHING PATTERN "*.reds")
 install(DIRECTORY scripts/cet/
   DESTINATION bin/x64/plugins/cyber_engine_tweaks/mods/TransmogEX
   CONFIGURATIONS Release FILES_MATCHING PATTERN "*.lua")

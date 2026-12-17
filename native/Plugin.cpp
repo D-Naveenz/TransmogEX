@@ -27,6 +27,12 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(
 {
     if (reason == RED4ext::v1::EMainReason::Load)
     {
+        if (!sdk->scripts->Add(handle, L"Scripts"))
+        {
+            sdk->logger->Error(handle, "Could not register the Scripts directory beside TransmogEX.dll.");
+            return false;
+        }
+
         TransmogEX::RegisterPresetNative(handle, *sdk);
         sdk->logger->Info(handle, "TransmogEX initialized");
     }
