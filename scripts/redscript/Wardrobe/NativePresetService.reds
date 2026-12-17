@@ -1,3 +1,4 @@
+
 @addMethod(ScriptableSystem)
 public native func TXEX_ValidateModId(id: String) -> Bool;
 
@@ -27,3 +28,4 @@ public native func TXEX_EndMigration(committed: Bool) -> Void;
 
 @addMethod(ScriptableSystem)
 public native func TXEX_DeriveReservedPresetName(owner: CName, title: CName) -> CName;
+

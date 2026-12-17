@@ -1,0 +1,112 @@
+#Requires -Version 7.0
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)]
+    [string] $GameRoot,
+    [string] $OriginalScript
+)
+
+$ErrorActionPreference = 'Stop'
+$GameRoot = (Resolve-Path -LiteralPath $GameRoot).Path
+$repository = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path
+$stage = (Resolve-Path -LiteralPath (Join-Path $repository 'out/stage')).Path
+$equipment = 'r6/scripts/EquipmentEx/EquipmentEx.reds'
+$equipmentGlobal = 'r6/scripts/EquipmentEx/EquipmentEx.Global.reds'
+$plugin = 'red4ext/plugins/TransmogEX'
+$module = "$plugin/Scripts/Wardrobe/PresetMigration.reds"
+$stockHash = 'CE00AC4005E29034F99D9EFF005028422348BE4FF17354F2D9FDE1D86006FFD6'
+$previousTrialHash = '3FB69E7DF4D5C1A4026DCB6E184E4A27603B9BBB9A49C0DD25CFD2E207878F70'
+$rootKey = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($GameRoot)))
+$deployments = Join-Path $repository "out/equipment-ex-deployments/$rootKey"
+$stockBackup = Join-Path $deployments 'original/EquipmentEx.reds'
+$lastHash = Join-Path $deployments 'deployed.sha256'
+
+function Get-Hash([string] $Path) {
+    (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash
+}
+
+function Install-File([string] $Source, [string] $Destination) {
+    $directory = Split-Path -Parent $Destination
+    [IO.Directory]::CreateDirectory($directory) | Out-Null
+    $pending = Join-Path $directory ([guid]::NewGuid().ToString() + '.tmp')
+    try {
+        Copy-Item -LiteralPath $Source -Destination $pending
+        if ((Get-Hash $Source) -ne (Get-Hash $pending)) { throw "Copy verification failed for $Destination" }
+        # Replacing the directory entry preserves Vortex's staging copy if the original has a hard link.
+        [IO.File]::Move($pending, $Destination, $true)
+    }
+    finally {
+        if (Test-Path -LiteralPath $pending) { Remove-Item -LiteralPath $pending }
+    }
+}
+
+if (Get-Process -Name Cyberpunk2077 -ErrorAction SilentlyContinue) { throw 'Exit Cyberpunk 2077 before deploying.' }
+if (Test-Path -LiteralPath (Join-Path $GameRoot 'r6/scripts/TransmogEX')) {
+    throw 'Remove the previous TransmogEX script layout before deploying to avoid duplicate declarations.'
+}
+if ((Get-Hash (Join-Path $GameRoot $equipmentGlobal)) -ne 'A072DB36761375077285F5635599C9FF118AC3B1E0125144015CBCAE261DC620') {
+    throw 'Unsupported Equipment-EX Global script. This replacement requires Equipment-EX 1.3.3.'
+}
+$installed = Join-Path $GameRoot $equipment
+$replacement = Join-Path $PSScriptRoot 'EquipmentEx.reds'
+$installedHash = Get-Hash $installed
+$replacementHash = Get-Hash $replacement
+$knownHash = if (Test-Path -LiteralPath $lastHash) { (Get-Content -LiteralPath $lastHash -Raw).Trim() }
+if ($installedHash -notin @($stockHash, $replacementHash, $previousTrialHash, $knownHash)) {
+    throw 'The installed EquipmentEx.reds does not match the pinned original or a known TransmogEX replacement.'
+}
+if (!(Test-Path -LiteralPath $stockBackup)) {
+    $original = if ($installedHash -eq $stockHash) { $installed } else { $OriginalScript }
+    if (!$original -or (Get-Hash $original) -ne $stockHash) {
+        throw 'Supply the untouched Equipment-EX 1.3.3 EquipmentEx.reds using -OriginalScript.'
+    }
+    Install-File $original $stockBackup
+}
+if ((Get-Hash $stockBackup) -ne $stockHash) { throw "Original backup verification failed: $stockBackup" }
+
+if (!(Test-Path -LiteralPath (Join-Path $stage "$plugin/TransmogEX.dll") -PathType Leaf)) {
+    throw 'Build and stage TransmogEX Release first.'
+}
+$files = [ordered]@{}
+foreach ($file in Get-ChildItem -LiteralPath $stage -File -Recurse) {
+    $relative = [IO.Path]::GetRelativePath($stage, $file.FullName).Replace('\', '/')
+    if ($relative -notmatch '^(red4ext/plugins/TransmogEX/|bin/x64/plugins/cyber_engine_tweaks/mods/TransmogEX/|r6/input/TransmogEX\.xml$)') {
+        throw "Unexpected staged file: $relative"
+    }
+    $files[$relative] = $file.FullName
+}
+$files[$module] = Join-Path $PSScriptRoot 'PresetMigration.reds'
+$files[$equipment] = $replacement
+$rollback = Join-Path $deployments (Get-Date -Format 'yyyyMMdd-HHmmss-ffff')
+foreach ($relative in $files.Keys) {
+    $current = Join-Path $GameRoot $relative
+    if (Test-Path -LiteralPath $current -PathType Leaf) {
+        Install-File $current (Join-Path $rollback $relative)
+    }
+}
+
+$written = [Collections.Generic.List[string]]::new()
+try {
+    if (Get-Process -Name Cyberpunk2077 -ErrorAction SilentlyContinue) { throw 'Cyberpunk 2077 started during backup.' }
+    foreach ($relative in $files.Keys) {
+        Install-File $files[$relative] (Join-Path $GameRoot $relative)
+        $written.Add($relative)
+    }
+    [IO.File]::WriteAllText($lastHash, $replacementHash)
+}
+catch {
+    foreach ($relative in $written) {
+        $current = Join-Path $GameRoot $relative
+        $saved = Join-Path $rollback $relative
+        if (Test-Path -LiteralPath $saved -PathType Leaf) {
+            Install-File $saved $current
+        }
+        else {
+            Remove-Item -LiteralPath $current
+        }
+    }
+    throw
+}
+
+Write-Output "Verified original EquipmentEx.reds backup: $stockBackup"
+Write-Output "Previous deployment files: $rollback"

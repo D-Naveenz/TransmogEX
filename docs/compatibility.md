@@ -2,6 +2,8 @@
 
 ## Cyberpunk 2077 2.51
 
+The player reported a successful follow-up test of reserved preset registration and reload. Bridge revision 2 adds a persistent outfit catalog to the TransmogEX save system and attaches it only to the live Equipment-EX state after migration. Equipment-EX remains the source for initializing and applying outfits in this revision. The bridge's persistence and write coverage still need a game test.
+
 The package uses the RED4ext 1.32 script API to register `Scripts/` relative to `TransmogEX.dll`, following the directory layout inspected in the installed Codeware 1.22.1 package. RED4ext resolves relative registrations from the plugin DLL's directory. [RED4ext script path resolution](https://github.com/WopsS/RED4ext/blob/master/src/dll/Systems/ScriptCompilationSystem.cpp)
 
 The December 17 10:25 launch verified the new layout on Cyberpunk 2077 2.51 with RED4ext 1.32.1. The logs `red4ext-2026-12-17-10-25-10.log` and `redscript_r2026-12-17_10-25-19.log` confirm successful compilation from the plugin's `Scripts/` directory and a clean TransmogEX unload. The player confirmed Wardrobe worked in game. [RED4ext 1.32.1 release notes](https://github.com/WopsS/RED4ext/releases/tag/v1.32.1)

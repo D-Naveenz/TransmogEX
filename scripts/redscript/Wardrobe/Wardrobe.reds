@@ -3,8 +3,10 @@ module TransmogEX.Wardrobe
 import TransmogEX.Player.{NudityPermission, ReadNudityPermission}
 import Codeware.UI.{CustomPopupManager, HubTextInput}
 import EquipmentEx.{OutfitPart, OutfitSystem}
+
 @if(ModuleExists("TransmogEX.PresetMigration"))
 import TransmogEX.PresetMigration.TryMigratePresets
+
 @if(ModuleExists("FlushingEtiquette"))
 import FlushingEtiquette.FEPlaces
 
@@ -16,12 +18,12 @@ public enum PresetResult {
   InvalidInput = 4,
   Conflict = 5,
   Denied = 6,
-  Busy = 7
+  Busy = 7,
 }
 
 public enum InteractionKind {
   Shower = 1,
-  Toilet = 2
+  Toilet = 2,
 }
 
 public class PresetPart {
@@ -49,26 +51,48 @@ private class PresetReservation {
   public persistent let replacementHandled: Bool;
 }
 
+public class SavedPresetPart {
+  public persistent let item: ItemID;
+  public persistent let slot: TweakDBID;
+}
+
+public class SavedPreset {
+  public persistent let id: CName;
+  public persistent let timestamp: Float;
+  public persistent let parts: array<ref<SavedPresetPart>>;
+}
+
+public class PresetCatalogSink {
+  public let owner: wref<WardrobeSystem>;
+
+  public func Store(outfits: array<ref<SavedPreset>>) {
+    if IsDefined(this.owner) {
+      this.owner.StorePresetCatalog(outfits);
+    }
+  }
+}
+
 public class WardrobeSystem extends ScriptableSystem {
   private persistent let reservations: array<ref<PresetReservation>>;
   private persistent let presetCatalogMigrated: Bool;
+  private persistent let savedPresets: array<ref<SavedPreset>>;
   private let ready: Bool;
 
   public static func Get(game: GameInstance) -> ref<WardrobeSystem> {
     let systems = GameInstance.GetScriptableSystemsContainer(game);
     if IsDefined(systems) {
       return systems.Get(n"TransmogEX.Wardrobe.WardrobeSystem") as WardrobeSystem;
-    };
+    }
     return null;
   }
 
-  public static func IsEquipmentOutfitSystemReady(game: GameInstance) -> Bool =
-    IsDefined(OutfitSystem.GetInstance(game));
+  public static func IsEquipmentOutfitSystemReady(game: GameInstance) -> Bool = IsDefined(OutfitSystem.GetInstance(game));
 
   public func IsReady() -> Bool = this.ready;
 
   public func CanChangeAppearance() -> Bool {
-    return this.ready && Equals(ReadNudityPermission(this.GetGameInstance()), NudityPermission.Allowed);
+    return this.ready
+      && Equals(ReadNudityPermission(this.GetGameInstance()), NudityPermission.Allowed);
   }
 
   @if(ModuleExists("FlushingEtiquette"))
@@ -80,7 +104,8 @@ public class WardrobeSystem extends ScriptableSystem {
   public func IsAtFlushingEtiquetteToilet(actor: ref<GameObject>) -> Bool = false;
 
   public func IsValidPresetItem(item: ItemID) -> Bool {
-    return ItemID.IsValid(item) && IsDefined(TweakDBInterface.GetItemRecord(ItemID.GetTDBID(item)));
+    return ItemID.IsValid(item)
+      && IsDefined(TweakDBInterface.GetItemRecord(ItemID.GetTDBID(item)));
   }
 
   public func IsValidSlot(slot: TweakDBID) -> Bool = TDBID.IsValid(slot);
@@ -94,18 +119,23 @@ public class WardrobeSystem extends ScriptableSystem {
   }
 
   public func IsWardrobeHostedBy(screen: ref<inkIGameController>, host: ref<inkIGameController>) -> Bool {
-    return IsDefined(screen) && IsDefined(host)
+    return IsDefined(screen)
+      && IsDefined(host)
       && WardrobeEditControls.IsInside(screen.GetRootWidget(), host.GetRootWidget());
   }
 
   public func HasWardrobePopup(manager: ref<inkLogicController>) -> Bool {
-    if IsDefined(FromVariant<ref<inkGameNotificationToken>>(WardrobeEditControls.ReadField(manager, n"m_popupToken"))) {
+    if IsDefined(
+      FromVariant<ref<inkGameNotificationToken>>(WardrobeEditControls.ReadField(manager, n"m_popupToken"))
+    ) {
       return true;
-    };
+    }
     let popups = CustomPopupManager.GetInstance();
-    return IsDefined(popups) && ArrayContains(
-      FromVariant<array<CName>>(WardrobeEditControls.ReadField(popups, n"m_notificationQueues")), n"menu_popup"
-    );
+    return IsDefined(popups)
+      && ArrayContains(
+        FromVariant<array<CName>>(WardrobeEditControls.ReadField(popups, n"m_notificationQueues")),
+        n"menu_popup"
+      );
   }
 
   public func CreateWardrobeEditControls(manager: ref<inkLogicController>, screen: ref<inkIGameController>) -> ref<WardrobeEditControls> {
@@ -123,7 +153,7 @@ public class WardrobeSystem extends ScriptableSystem {
   public func CaptureSelectedOutfit(system: ref<OutfitSystem>, selected: CName) -> ref<WardrobeOutfitSnapshot> {
     if !system.HasOutfit(selected) || !system.IsEquipped(selected) {
       return null;
-    };
+    }
     let snapshot = new WardrobeOutfitSnapshot();
     for source in system.GetOutfitParts(selected) {
       let part = new PresetPart();
@@ -131,29 +161,29 @@ public class WardrobeSystem extends ScriptableSystem {
       // Equipment-EX loads the outfit using the current item-to-slot mapping.
       part.slot = system.GetItemSlot(part.item);
       ArrayPush(snapshot.parts, part);
-    };
+    }
     return snapshot;
   }
 
   public func RestoreActiveOutfit(system: ref<OutfitSystem>, snapshot: ref<WardrobeOutfitSnapshot>) -> Bool {
     if system.IsBlocked() {
       return false;
-    };
+    }
     if !system.IsActive() && ArraySize(snapshot.parts) == 0 {
       system.UnequipAll();
-    };
+    }
     let extraSlots = system.GetOutfitSlots();
     for part in snapshot.parts {
       ArrayRemove(extraSlots, part.slot);
       if !system.IsEquipped(part.item) && !system.EquipItem(part.item, part.slot) {
         return false;
-      };
-    };
+      }
+    }
     for slot in extraSlots {
       if system.IsOccupied(slot) && !system.UnequipSlot(slot) {
         return false;
-      };
-    };
+      }
+    }
     return true;
   }
 
@@ -161,22 +191,23 @@ public class WardrobeSystem extends ScriptableSystem {
     let label = controller.GetChildWidgetByPath(n"titleAndCheckbox/FilterName") as inkText;
     if !IsDefined(label) {
       return;
-    };
+    }
     let reservation = this.Find(WardrobeEditControls.GetOutfitId(controller, label));
     let visible = IsDefined(reservation);
     if visible {
       label.SetText(NameToString(reservation.title));
       label.BindProperty(n"tintColor", n"MainColors.Yellow");
-    };
+    }
     let root = controller.GetChildWidgetByPath(n"titleAndCheckbox") as inkCompoundWidget;
     if !IsDefined(root) {
       return;
-    };
+    }
     let icon = root.GetWidget(n"TXEX_ReservedLock") as inkImage;
     if !IsDefined(icon) && visible {
       icon = new inkImage();
       icon.SetName(n"TXEX_ReservedLock");
-      icon.SetAtlasResource(r"base\\gameplay\\gui\\common\\icons\\atlas_common.inkatlas");
+      icon
+        .SetAtlasResource(r"base\\gameplay\\gui\\common\\icons\\atlas_common.inkatlas");
       icon.SetTexturePart(n"ico_lock");
       icon.SetSize(22.0, 30.0);
       icon.SetFitToContent(false);
@@ -187,34 +218,35 @@ public class WardrobeSystem extends ScriptableSystem {
       icon.SetStyle(r"base\\gameplay\\gui\\common\\main_colors.inkstyle");
       icon.BindProperty(n"tintColor", n"MainColors.Yellow");
       icon.Reparent(root, 1);
-    };
+    }
     if IsDefined(icon) {
       icon.SetVisible(visible);
       if visible {
         label.SetMargin(inkMargin(12.0, 0.0, 0.0, 0.0));
-      };
-    };
+      }
+    }
   }
 
   public func UnsubscribeShowerChoice(board: ref<IBlackboard>, listener: ref<CallbackHandle>) {
     let handle = listener;
-    board.UnregisterListenerVariant(GetAllBlackboardDefs().UIInteractions.LastAttemptedChoice, handle);
+    board
+      .UnregisterListenerVariant(GetAllBlackboardDefs().UIInteractions.LastAttemptedChoice, handle);
   }
 
   private func Find(id: CName) -> ref<PresetReservation> {
     if Equals(id, n"") {
       return null;
-    };
+    }
     for entry in this.reservations {
       if Equals(entry.id, id) {
         return entry;
-      };
-    };
+      }
+    }
     for entry in this.reservations {
       if Equals(entry.legacyId, id) {
         return entry;
-      };
-    };
+      }
+    }
     return null;
   }
 
@@ -225,8 +257,17 @@ public class WardrobeSystem extends ScriptableSystem {
 
   public func HasMigratedPresetCatalog() -> Bool = this.presetCatalogMigrated;
 
+  public func StorePresetCatalog(outfits: array<ref<SavedPreset>>) {
+    if this.presetCatalogMigrated {
+      this.savedPresets = outfits;
+    }
+  }
+
+  public func GetSavedPresetCount() -> Int32 = ArraySize(this.savedPresets);
+
   public func DeriveReservedPresetName(owner: String, title: String) -> String {
-    let id = this.TXEX_DeriveReservedPresetName(StringToName(owner), StringToName(title));
+    let id = this
+      .TXEX_DeriveReservedPresetName(StringToName(owner), StringToName(title));
     return Equals(id, n"") ? "" : NameToString(id);
   }
 
@@ -236,41 +277,44 @@ public class WardrobeSystem extends ScriptableSystem {
     for entry in this.reservations {
       if Equals(entry.owner, ownerId) && NotEquals(entry.credential, proof) {
         return false;
-      };
-    };
+      }
+    }
     return true;
   }
 
   public func RecordPresetAlias(id: CName, legacyId: CName) {
     let entry = this.Find(id);
-    if IsDefined(entry) && NotEquals(id, legacyId) && !IsDefined(this.Find(legacyId)) {
+    if IsDefined(entry)
+      && NotEquals(id, legacyId)
+      && !IsDefined(this.Find(legacyId)) {
       entry.legacyId = legacyId;
-    };
+    }
   }
 
   public func SubmitLegacyPreset(name: CName, timestamp: Float) {
     let entry = this.Find(name);
     if IsDefined(entry) {
-      this.TXEX_AddMigrationOutfit(name, entry.title, entry.owner, entry.credential, timestamp);
+      this
+        .TXEX_AddMigrationOutfit(name, entry.title, entry.owner, entry.credential, timestamp);
     } else {
       this.TXEX_AddMigrationOutfit(name, name, n"", n"", timestamp);
-    };
+    }
   }
 
   public func MarkPresetCatalogMigrated(original: array<CName>, converted: array<CName>) {
     if ArraySize(original) != ArraySize(converted) {
       return;
-    };
+    }
     for entry in this.reservations {
       let index = ArrayFindFirst(original, entry.id);
       if index >= 0 {
         if NotEquals(entry.id, converted[index]) {
           entry.legacyId = entry.id;
           entry.id = converted[index];
-        };
+        }
         entry.replacementHandled = true;
-      };
-    };
+      }
+    }
     this.presetCatalogMigrated = true;
   }
 
@@ -284,13 +328,15 @@ public class WardrobeSystem extends ScriptableSystem {
       info.displayName = NameToString(entry.title);
       info.ownerNamespace = NameToString(entry.owner);
       info.isReserved = true;
-    };
+    }
     return info;
   }
 
   private func MatchesOwner(id: CName, credential: String) -> Bool {
     let entry = this.Find(id);
-    return IsDefined(entry) && NotEquals(credential, "") && Equals(entry.credential, StringToName(credential));
+    return IsDefined(entry)
+      && NotEquals(credential, "")
+      && Equals(entry.credential, StringToName(credential));
   }
 
   private func IsReplacementHandled(id: CName) -> Bool {
@@ -302,7 +348,7 @@ public class WardrobeSystem extends ScriptableSystem {
     let entry = this.Find(id);
     if IsDefined(entry) {
       entry.replacementHandled = true;
-    };
+    }
   }
 
   private func RecordPreset(id: CName, title: String, owner: String, credential: String) {
@@ -314,11 +360,17 @@ public class WardrobeSystem extends ScriptableSystem {
       entry.credential = StringToName(credential);
       entry.replacementHandled = this.presetCatalogMigrated;
       ArrayPush(this.reservations, entry);
-    };
+    }
   }
 
   // The CET adapter implements these operations once its Equipment-EX hooks are installed.
-  public func Register(ownerNamespace: String, presetKey: String, displayName: String, credential: String, initialParts: array<ref<PresetPart>>) -> PresetResult {
+  public func Register(
+    ownerNamespace: String,
+    presetKey: String,
+    displayName: String,
+    credential: String,
+    initialParts: array<ref<PresetPart>>
+  ) -> PresetResult {
     return PresetResult.Unavailable;
   }
 
@@ -330,7 +382,8 @@ public class WardrobeSystem extends ScriptableSystem {
     return 0;
   }
 
-  public func EndInteraction(handle: Int32) {}
+  public func EndInteraction(handle: Int32) {
+  }
 
   public func SessionReady() {
     this.CheckNativePresetHandoff();
@@ -344,16 +397,19 @@ public class WardrobeSystem extends ScriptableSystem {
   }
 
   @if(!ModuleExists("TransmogEX.PresetMigration"))
-  private func RunOptionalPresetMigration() {}
+  private func RunOptionalPresetMigration() {
+  }
 
   private func CheckNativePresetHandoff() {
     if NotEquals(EquipmentEx.Version(), "1.3.3") {
       return;
-    };
+    }
     let system = OutfitSystem.GetInstance(this.GetGameInstance());
-    if !IsDefined(system) || !this.TXEX_ValidateModId("TXEX") || this.TXEX_ValidateModId("TXEX.NUDE") {
+    if !IsDefined(system)
+      || !this.TXEX_ValidateModId("TXEX")
+      || this.TXEX_ValidateModId("TXEX.NUDE") {
       return;
-    };
+    }
     let count = 0;
     let checked = 0;
     let invalid = 0;
@@ -363,9 +419,9 @@ public class WardrobeSystem extends ScriptableSystem {
         checked += 1;
         if !this.TXEX_CheckPresetPart(part.GetItemID(), part.GetSlotID()) {
           invalid += 1;
-        };
-      };
-    };
+        }
+      }
+    }
     this.TXEX_ReportPresetHandoff(count, checked, invalid);
   }
 
@@ -386,8 +442,8 @@ private class WardrobeLifecycle extends ScriptableService {
       let service = WardrobeSystem.Get(GetGameInstance());
       if IsDefined(service) {
         service.SessionReady();
-      };
-    };
+      }
+    }
   }
 
   private cb func OnEnding(event: ref<GameSessionEvent>) {
@@ -395,7 +451,8 @@ private class WardrobeLifecycle extends ScriptableService {
       let service = WardrobeSystem.Get(GetGameInstance());
       if IsDefined(service) {
         service.SessionEnding();
-      };
-    };
+      }
+    }
   }
 }
+
