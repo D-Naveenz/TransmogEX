@@ -3982,8 +3982,10 @@ class OutfitListEntryController extends inkVirtualCompoundItemController {
       return false;
     }
     let controls = this.m_data.TXEX_Controls;
-    return !IsDefined(controls) || !controls.IsEditing()
-      || Equals(this.m_data.Action, OutfitListAction.Save) && controls.UsesStockDraftRow();
+    return !IsDefined(controls)
+      || !controls.IsEditing()
+      || Equals(this.m_data.Action, OutfitListAction.Save)
+        && controls.UsesStockDraftRow();
   }
 
   protected func UpdateState() {
@@ -4055,7 +4057,9 @@ class OutfitManagerController extends inkLogicController {
         let callback = new TransmogPresetPanelCallback();
         callback.manager = this;
         callback.source = source;
-        GameInstance.GetDelaySystem(GetGameInstance()).DelayCallbackNextFrame(callback);
+        GameInstance
+          .GetDelaySystem(GetGameInstance())
+          .DelayCallbackNextFrame(callback);
       }
     }
   }
@@ -4203,8 +4207,7 @@ class OutfitManagerController extends inkLogicController {
       for data in this.m_outfitListDataSource.GetArray() {
         let outfitEntry = data as OutfitListEntryData;
         if outfitEntry.IsSelectable {
-          outfitEntry.IsSelected = Equals(outfitEntry.Action, OutfitListAction.Unequip)
-            ? !this.m_outfitSystem.IsActive() : this.m_outfitSystem.IsEquipped(outfitEntry.Name);
+          outfitEntry.IsSelected = (Equals(outfitEntry.Action, OutfitListAction.Unequip) ? !this.m_outfitSystem.IsActive() : this.m_outfitSystem.IsEquipped(outfitEntry.Name));
         }
       }
     }
@@ -4216,9 +4219,13 @@ class OutfitManagerController extends inkLogicController {
       return;
     }
     if IsDefined(this.m_txexPanel)
-      && this.m_txexPanel.GetControls().RoutePresetClick(
-        Equals(evt.entry.Action, OutfitListAction.Save), evt.action.IsAction(n"click")
-      ) {
+      && this
+        .m_txexPanel
+        .GetControls()
+        .RoutePresetClick(
+          Equals(evt.entry.Action, OutfitListAction.Save),
+          evt.action.IsAction(n"click")
+        ) {
       return;
     }
     if evt.action.IsAction(n"click") && this.AccessOutfitSystem() {
@@ -4552,7 +4559,8 @@ public class OutfitSavePopup extends InMenuPopup {
 
   protected cb func OnConfirm() {
     let inputName = this.m_input.GetText();
-    if Equals(inputName, "") || WardrobePresetPanel.RejectNewPresetName(inputName)
+    if Equals(inputName, "")
+      || WardrobePresetPanel.RejectNewPresetName(inputName)
       || this.m_outfitSystem.HasOutfit(StringToName(inputName)) {
       this.UpdateOverwriteWarning();
       return;
@@ -4575,7 +4583,9 @@ public class OutfitSavePopup extends InMenuPopup {
     }
     let isOverwrite = NotEquals(inputName, "")
       && this.m_outfitSystem.HasOutfit(StringToName(inputName));
-    this.m_warning.SetText("This outfit already exists. Select it and use Edit.");
+    this
+      .m_warning
+      .SetText("This outfit already exists. Select it and use Edit.");
     this.m_warning.SetOpacity(isOverwrite ? 1.0 : 0.0);
   }
 
@@ -5508,7 +5518,8 @@ public class WardrobeScreenController extends inkPuppetPreviewGameController {
   }
 
   protected cb func OnInventoryItemHold(evt: ref<ItemDisplayHoldEvent>) {
-    if this.m_isEquipInProgress || IsDefined(this.m_outfitManager) && this.m_outfitManager.TXEX_IsEditing() {
+    if this.m_isEquipInProgress
+      || IsDefined(this.m_outfitManager) && this.m_outfitManager.TXEX_IsEditing() {
       return;
     }
     if evt.actionName.IsAction(n"upgrade_perk") {

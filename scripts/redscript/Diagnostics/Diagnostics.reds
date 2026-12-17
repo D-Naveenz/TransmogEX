@@ -12,8 +12,13 @@ public func Trace(source: String, message: String) -> Void {
   let stack = GetStackTrace(12, false);
   let index = 0;
   while index < ArraySize(stack) {
-    message += "\n  " + NameToString(stack[index].class) + "." + NameToString(stack[index].function);
+    message
+      += "\n  "
+        + NameToString(stack[index].class)
+        + "."
+        + NameToString(stack[index].function);
     index += 1;
-  };
+  }
   Info(source, message);
 }
+

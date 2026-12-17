@@ -16,11 +16,14 @@ $equipmentGlobal = 'r6/scripts/EquipmentEx/EquipmentEx.Global.reds'
 $plugin = 'red4ext/plugins/TransmogEX'
 $module = "$plugin/Scripts/Wardrobe/PresetMigration.reds"
 $stockHash = 'CE00AC4005E29034F99D9EFF005028422348BE4FF17354F2D9FDE1D86006FFD6'
+$stockGlobalHash = 'A072DB36761375077285F5635599C9FF118AC3B1E0125144015CBCAE261DC620'
 $previousTrialHash = '3FB69E7DF4D5C1A4026DCB6E184E4A27603B9BBB9A49C0DD25CFD2E207878F70'
 $rootKey = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($GameRoot)))
 $deployments = Join-Path $repository "out/equipment-ex-deployments/$rootKey"
 $stockBackup = Join-Path $deployments 'original/EquipmentEx.reds'
 $lastHash = Join-Path $deployments 'deployed.sha256'
+$stockGlobalBackup = Join-Path $deployments 'original/EquipmentEx.Global.reds'
+$lastGlobalHash = Join-Path $deployments 'deployed-global.sha256'
 
 function Get-Hash([string] $Path) {
     (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash
@@ -45,8 +48,19 @@ if (Get-Process -Name Cyberpunk2077 -ErrorAction SilentlyContinue) { throw 'Exit
 if (Test-Path -LiteralPath (Join-Path $GameRoot 'r6/scripts/TransmogEX')) {
     throw 'Remove the previous TransmogEX script layout before deploying to avoid duplicate declarations.'
 }
-if ((Get-Hash (Join-Path $GameRoot $equipmentGlobal)) -ne 'A072DB36761375077285F5635599C9FF118AC3B1E0125144015CBCAE261DC620') {
-    throw 'Unsupported Equipment-EX Global script. This replacement requires Equipment-EX 1.3.3.'
+$installedGlobal = Join-Path $GameRoot $equipmentGlobal
+$replacementGlobal = Join-Path $PSScriptRoot 'EquipmentEx.Global.reds'
+$installedGlobalHash = Get-Hash $installedGlobal
+$replacementGlobalHash = Get-Hash $replacementGlobal
+$knownGlobalHash = if (Test-Path -LiteralPath $lastGlobalHash) { (Get-Content -LiteralPath $lastGlobalHash -Raw).Trim() }
+if ($installedGlobalHash -notin @($stockGlobalHash, $replacementGlobalHash, $knownGlobalHash)) {
+    throw 'The installed EquipmentEx.Global.reds does not match the pinned original or a known TransmogEX replacement.'
+}
+if (!(Test-Path -LiteralPath $stockGlobalBackup) -and $installedGlobalHash -eq $stockGlobalHash) {
+    Install-File $installedGlobal $stockGlobalBackup
+}
+if (!(Test-Path -LiteralPath $stockGlobalBackup) -or (Get-Hash $stockGlobalBackup) -ne $stockGlobalHash) {
+    throw "Original backup verification failed: $stockGlobalBackup"
 }
 $installed = Join-Path $GameRoot $equipment
 $replacement = Join-Path $PSScriptRoot 'EquipmentEx.reds'
@@ -73,9 +87,11 @@ if ($StockTest) {
         'r6/input/TransmogEX.xml'
     )
     Install-File $installed (Join-Path $disabled $equipment)
+    Install-File $installedGlobal (Join-Path $disabled $equipmentGlobal)
     $moved = [Collections.Generic.List[string]]::new()
     try {
         Install-File $stockBackup $installed
+        Install-File $stockGlobalBackup $installedGlobal
         foreach ($relative in $transmogFiles) {
             $current = Join-Path $GameRoot $relative
             if (Test-Path -LiteralPath $current -PathType Leaf) {
@@ -85,13 +101,16 @@ if ($StockTest) {
                 $moved.Add($relative)
             }
         }
-        if ((Get-Hash $installed) -ne $stockHash) { throw 'Stock Equipment-EX verification failed.' }
+        if ((Get-Hash $installed) -ne $stockHash -or (Get-Hash $installedGlobal) -ne $stockGlobalHash) {
+            throw 'Stock Equipment-EX verification failed.'
+        }
     }
     catch {
         foreach ($relative in $moved) {
             Move-Item -LiteralPath (Join-Path $disabled $relative) -Destination (Join-Path $GameRoot $relative)
         }
         Install-File (Join-Path $disabled $equipment) $installed
+        Install-File (Join-Path $disabled $equipmentGlobal) $installedGlobal
         throw
     }
     Write-Output "Stock Equipment-EX verified. TransmogEX entry points archived at: $disabled"
@@ -111,6 +130,7 @@ foreach ($file in Get-ChildItem -LiteralPath $stage -File -Recurse) {
 }
 $files[$module] = Join-Path $PSScriptRoot 'PresetMigration.reds'
 $files[$equipment] = $replacement
+$files[$equipmentGlobal] = $replacementGlobal
 $rollback = Join-Path $deployments (Get-Date -Format 'yyyyMMdd-HHmmss-ffff')
 foreach ($relative in $files.Keys) {
     $current = Join-Path $GameRoot $relative
@@ -127,6 +147,7 @@ try {
         $written.Add($relative)
     }
     [IO.File]::WriteAllText($lastHash, $replacementHash)
+    [IO.File]::WriteAllText($lastGlobalHash, $replacementGlobalHash)
 }
 catch {
     foreach ($relative in $written) {
@@ -142,5 +163,5 @@ catch {
     throw
 }
 
-Write-Output "Verified original EquipmentEx.reds backup: $stockBackup"
+Write-Output "Verified original Equipment-EX script backups: $(Split-Path -Parent $stockBackup)"
 Write-Output "Previous deployment files: $rollback"

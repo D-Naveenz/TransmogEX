@@ -108,7 +108,8 @@ public class WardrobeSystem extends ScriptableSystem {
   public func IsReady() -> Bool = this.ready;
 
   public func CanChangeAppearance() -> Bool {
-    return this.ready && !this.presetUninstallPrepared
+    return this.ready
+      && !this.presetUninstallPrepared
       && Equals(ReadNudityPermission(this.GetGameInstance()), NudityPermission.Allowed);
   }
 
@@ -167,16 +168,19 @@ public class WardrobeSystem extends ScriptableSystem {
 
   public func IsDirectWardrobeBusy() -> Bool = IsDefined(this.directControls) || this.pendingWardrobeRestore;
 
+  public func HandleWardrobeBack(host: ref<inkIGameController>) -> Bool = IsDefined(this.directControls) && this.directControls.HandleHostBack(host);
+
   public func HasPendingWardrobeRestore() -> Bool = this.pendingWardrobeRestore;
 
-  public func IsEditingDirectDraft(id: CName) -> Bool =
-    IsDefined(this.directControls) && this.directControls.IsEditingPreset(id);
+  public func IsEditingDirectDraft(id: CName) -> Bool = IsDefined(this.directControls) && this.directControls.IsEditingPreset(id);
 
-  public func IsSavingDirectDraft(id: CName) -> Bool =
-    NotEquals(id, n"") && Equals(this.directDraftWrite, id);
+  public func IsSavingDirectDraft(id: CName) -> Bool = NotEquals(id, n"") && Equals(this.directDraftWrite, id);
 
   public func SaveDirectDraft(system: ref<OutfitSystem>, id: CName) -> Bool {
-    if !IsDefined(this.directControls) || !this.directControls.IsEditingPreset(id) || !system.HasOutfit(id) || system.IsBlocked() {
+    if !IsDefined(this.directControls)
+      || !this.directControls.IsEditingPreset(id)
+      || !system.HasOutfit(id)
+      || system.IsBlocked() {
       return false;
     }
     this.directDraftWrite = id;
@@ -186,7 +190,9 @@ public class WardrobeSystem extends ScriptableSystem {
   }
 
   public func RetryClosedWardrobeRestore(system: ref<OutfitSystem>, snapshot: ref<WardrobeOutfitSnapshot>) {
-    if !this.ready || !IsDefined(system) || this.RestoreActiveOutfit(system, snapshot) {
+    if !this.ready
+      || !IsDefined(system)
+      || this.RestoreActiveOutfit(system, snapshot) {
       this.pendingWardrobeRestore = false;
       return;
     }
@@ -195,7 +201,9 @@ public class WardrobeSystem extends ScriptableSystem {
     callback.service = this;
     callback.system = system;
     callback.snapshot = snapshot;
-    GameInstance.GetDelaySystem(this.GetGameInstance()).DelayCallback(callback, 0.25, false);
+    GameInstance
+      .GetDelaySystem(this.GetGameInstance())
+      .DelayCallback(callback, 0.25, false);
   }
 
   public func IsWardrobeSearchFocused(controller: ref<IScriptable>) -> Bool {
@@ -278,8 +286,9 @@ public class WardrobeSystem extends ScriptableSystem {
     return IsDefined(entry) ? entry.id : id;
   }
 
-  public func HasMigratedPresetCatalog() -> Bool =
-    this.presetCatalogSchema == 1 || (this.presetCatalogSchema == 0 && this.presetCatalogMigrated);
+  public func HasMigratedPresetCatalog() -> Bool = this.presetCatalogSchema
+    == 1
+    || this.presetCatalogSchema == 0 && this.presetCatalogMigrated;
 
   public func HasUnsupportedPresetCatalog() -> Bool = this.presetCatalogSchema < 0 || this.presetCatalogSchema > 1;
 
@@ -303,14 +312,22 @@ public class WardrobeSystem extends ScriptableSystem {
 
   @if(ModuleExists("TransmogEX.PresetMigration"))
   public func PreparePresetUninstall() -> Bool {
-    return this.ready && !this.IsDirectWardrobeBusy() && TryPrepareUninstall(this.GetGameInstance(), this);
+    return this.ready
+      && !this.IsDirectWardrobeBusy()
+      && TryPrepareUninstall(this.GetGameInstance(), this);
   }
 
   @if(!ModuleExists("TransmogEX.PresetMigration"))
   public func PreparePresetUninstall() -> Bool = false;
 
-  public func BeginPresetUninstall(active: Bool, activeName: CName) -> Bool =
-    this.TXEX_BeginUninstall(active, activeName, this.presetCatalogId, this.restoredSaveVersion, this.restoredGameVersion);
+  public func BeginPresetUninstall(active: Bool, activeName: CName) -> Bool = this
+    .TXEX_BeginUninstall(
+      active,
+      activeName,
+      this.presetCatalogId,
+      this.restoredSaveVersion,
+      this.restoredGameVersion
+    );
 
   public func MarkPresetUninstallPrepared() {
     this.presetUninstallPrepared = true;
@@ -320,25 +337,31 @@ public class WardrobeSystem extends ScriptableSystem {
     ArrayClear(this.reservations);
   }
 
-  public func BeginPresetMigration(active: Bool, activeName: CName) -> Bool =
-    this.TXEX_BeginMigration(active, activeName, n"", this.restoredSaveVersion, this.restoredGameVersion);
+  public func BeginPresetMigration(active: Bool, activeName: CName) -> Bool = this
+    .TXEX_BeginMigration(active, activeName, n"", this.restoredSaveVersion, this.restoredGameVersion);
 
-  public func BeginPresetCatalogBackup(active: Bool, activeName: CName) -> Bool =
-    this.TXEX_BeginCatalogBackup(active, activeName, this.presetCatalogId, this.restoredSaveVersion, this.restoredGameVersion);
+  public func BeginPresetCatalogBackup(active: Bool, activeName: CName) -> Bool = this
+    .TXEX_BeginCatalogBackup(
+      active,
+      activeName,
+      this.presetCatalogId,
+      this.restoredSaveVersion,
+      this.restoredGameVersion
+    );
 
   public func StorePresetCatalog(outfits: array<ref<SavedPreset>>) {
     if this.HasMigratedPresetCatalog() && !this.presetUninstallPrepared {
       let previous = ArraySize(this.savedPresets);
       this.savedPresets = outfits;
       this.savedPresetCatalogReady = true;
-      this.TXEX_LogCatalogStep(n"catalog_written", 0, previous, ArraySize(outfits));
+      this
+        .TXEX_LogCatalogStep(n"catalog_written", 0, previous, ArraySize(outfits));
     }
   }
 
   public func GetSavedPresetCount() -> Int32 = ArraySize(this.savedPresets);
 
-  public func HasSavedPresetCatalog() -> Bool =
-    this.savedPresetCatalogReady || ArraySize(this.savedPresets) > 0;
+  public func HasSavedPresetCatalog() -> Bool = this.savedPresetCatalogReady || ArraySize(this.savedPresets) > 0;
 
   public func ReadSavedPresetCatalog() -> array<ref<SavedPreset>> = this.savedPresets;
 
@@ -468,9 +491,16 @@ public class WardrobeSystem extends ScriptableSystem {
   }
 
   public func SessionReady() {
-    this.TXEX_ReportCatalogSession(this.restored, this.restoredSaveVersion, this.restoredGameVersion);
-    this.TXEX_ReportSavedCatalog(this.GetSavedPresetCount(), this.HasMigratedPresetCatalog(),
-      this.HasSavedPresetCatalog(), this.presetCatalogId, this.presetCatalogSchema);
+    this
+      .TXEX_ReportCatalogSession(this.restored, this.restoredSaveVersion, this.restoredGameVersion);
+    this
+      .TXEX_ReportSavedCatalog(
+        this.GetSavedPresetCount(),
+        this.HasMigratedPresetCatalog(),
+        this.HasSavedPresetCatalog(),
+        this.presetCatalogId,
+        this.presetCatalogSchema
+      );
     this.CheckNativePresetHandoff();
     this.RunOptionalPresetMigration();
     this.ready = true;
@@ -538,6 +568,11 @@ private class WardrobeRestoreCallback extends DelayCallback {
 }
 
 public func GetTransmogWardrobeSystem() -> ref<WardrobeSystem> = WardrobeSystem.Get(GetGameInstance());
+
+public func RouteWardrobeBack(host: ref<inkIGameController>) -> Bool {
+  let service = GetTransmogWardrobeSystem();
+  return IsDefined(service) && service.HandleWardrobeBack(host);
+}
 
 public func DrawEquipmentPresetRow(label: ref<inkText>, id: CName) {
   let wardrobe = WardrobeSystem.Get(GetGameInstance());

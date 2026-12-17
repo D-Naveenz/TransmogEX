@@ -40,16 +40,31 @@ private func RestoreSavedCatalog(system: ref<OutfitSystem>, service: ref<Wardrob
   let identical = ArraySize(saved) == ArraySize(stock.outfits);
   let activeName: CName;
   for record in saved {
-    if !IsDefined(record) || Equals(record.id, n"") || ArrayContains(names, record.id) {
-      service.TXEX_LogCatalogStep(n"restore_invalid_saved_record", 2, ArraySize(replacement), ArraySize(saved));
+    if !IsDefined(record)
+      || Equals(record.id, n"")
+      || ArrayContains(names, record.id) {
+      service
+        .TXEX_LogCatalogStep(
+          n"restore_invalid_saved_record",
+          2,
+          ArraySize(replacement),
+          ArraySize(saved)
+        );
       return false;
     }
     let outfit = new TXEX_StockOutfit();
     outfit.name = record.id;
     outfit.timestamp = record.timestamp;
     for source in record.parts {
-      if !IsDefined(source) || !service.TXEX_CheckPresetPart(source.item, source.slot) {
-        service.TXEX_LogCatalogStep(n"restore_invalid_saved_part", 2, ArraySize(replacement), ArraySize(outfit.parts));
+      if !IsDefined(source)
+        || !service.TXEX_CheckPresetPart(source.item, source.slot) {
+        service
+          .TXEX_LogCatalogStep(
+            n"restore_invalid_saved_part",
+            2,
+            ArraySize(replacement),
+            ArraySize(outfit.parts)
+          );
         return false;
       }
       let part = new OutfitPart();
@@ -63,7 +78,8 @@ private func RestoreSavedCatalog(system: ref<OutfitSystem>, service: ref<Wardrob
         && Equals(previous.timestamp, outfit.timestamp)
         && TXEX_StockOutfit.SameParts(previous.parts, outfit.parts);
     }
-    if stock.activeMatchesPreset && Equals(stock.activeOutfit.name, outfit.name)
+    if stock.activeMatchesPreset
+      && Equals(stock.activeOutfit.name, outfit.name)
       && TXEX_StockOutfit.SameParts(stock.activeOutfit.parts, outfit.parts) {
       activeName = outfit.name;
     }
@@ -71,12 +87,30 @@ private func RestoreSavedCatalog(system: ref<OutfitSystem>, service: ref<Wardrob
     ArrayPush(replacement, outfit);
   }
   if identical {
-    service.TXEX_LogCatalogStep(n"restore_catalogs_identical", 0, ArraySize(stock.outfits), ArraySize(replacement));
+    service
+      .TXEX_LogCatalogStep(
+        n"restore_catalogs_identical",
+        0,
+        ArraySize(stock.outfits),
+        ArraySize(replacement)
+      );
     return true;
   }
-  service.TXEX_LogCatalogStep(n"restore_catalogs_differ", 0, ArraySize(stock.outfits), ArraySize(replacement));
+  service
+    .TXEX_LogCatalogStep(
+      n"restore_catalogs_differ",
+      0,
+      ArraySize(stock.outfits),
+      ArraySize(replacement)
+    );
   if system.IsBlocked() {
-    service.TXEX_LogCatalogStep(n"restore_equipment_blocked", 1, ArraySize(stock.outfits), ArraySize(replacement));
+    service
+      .TXEX_LogCatalogStep(
+        n"restore_equipment_blocked",
+        1,
+        ArraySize(stock.outfits),
+        ArraySize(replacement)
+      );
     return false;
   }
   if !service.BeginPresetCatalogBackup(stock.active, stock.activeOutfit.name) {
@@ -85,7 +119,13 @@ private func RestoreSavedCatalog(system: ref<OutfitSystem>, service: ref<Wardrob
   let backedUp = SubmitStockCatalog(stock, service) && service.TXEX_PrepareCatalogBackup();
   let committed = backedUp && system.TXEX_ReplacePresetCatalog(stock, replacement, activeName);
   if backedUp && !committed {
-    service.TXEX_LogCatalogStep(n"restore_replacement_rejected", 1, ArraySize(stock.outfits), ArraySize(replacement));
+    service
+      .TXEX_LogCatalogStep(
+        n"restore_replacement_rejected",
+        1,
+        ArraySize(stock.outfits),
+        ArraySize(replacement)
+      );
   }
   service.TXEX_EndMigration(committed);
   return committed;
@@ -93,7 +133,8 @@ private func RestoreSavedCatalog(system: ref<OutfitSystem>, service: ref<Wardrob
 
 public func TryMigratePresets(game: GameInstance, service: ref<WardrobeSystem>) {
   if service.IsPresetUninstallPrepared() {
-    service.TXEX_LogCatalogStep(n"uninstall_prepared_catalog_retained", 0, 0, 0);
+    service
+      .TXEX_LogCatalogStep(n"uninstall_prepared_catalog_retained", 0, 0, 0);
     return;
   }
   if NotEquals(EquipmentEx.Version(), "1.3.3") {
@@ -106,19 +147,22 @@ public func TryMigratePresets(game: GameInstance, service: ref<WardrobeSystem>) 
     return;
   }
   let version = system.TXEX_CatalogBridgeVersion();
-  service.TXEX_LogCatalogStep(n"equipment_bridge_version", version == 2 ? 0 : 1, version, 2);
+  service
+    .TXEX_LogCatalogStep(n"equipment_bridge_version", version == 2 ? 0 : 1, version, 2);
   if version != 2 {
     return;
   }
   let migrated = service.HasMigratedPresetCatalog();
   let initialized = service.HasSavedPresetCatalog();
   if service.HasUnsupportedPresetCatalog() {
-    service.TXEX_LogCatalogStep(n"catalog_schema_unsupported", 1, service.GetSavedPresetCount(), 0);
+    service
+      .TXEX_LogCatalogStep(n"catalog_schema_unsupported", 1, service.GetSavedPresetCount(), 0);
     return;
   }
   if migrated {
     if initialized && !RestoreSavedCatalog(system, service) {
-      service.TXEX_LogCatalogStep(n"restore_deferred_stock_retained", 1, service.GetSavedPresetCount(), 0);
+      service
+        .TXEX_LogCatalogStep(n"restore_deferred_stock_retained", 1, service.GetSavedPresetCount(), 0);
       return;
     }
     ConnectSavedCatalog(system, service);
@@ -147,7 +191,13 @@ public func TryMigratePresets(game: GameInstance, service: ref<WardrobeSystem>) 
   for outfit in stock.outfits {
     let name = service.TXEX_MigrationName(ArraySize(replacement));
     if Equals(name, n"") || ArrayContains(names, name) {
-      service.TXEX_LogCatalogStep(n"migration_invalid_converted_record", 2, ArraySize(replacement), ArraySize(stock.outfits));
+      service
+        .TXEX_LogCatalogStep(
+          n"migration_invalid_converted_record",
+          2,
+          ArraySize(replacement),
+          ArraySize(stock.outfits)
+        );
       service.TXEX_EndMigration(false);
       return;
     }
@@ -158,23 +208,33 @@ public func TryMigratePresets(game: GameInstance, service: ref<WardrobeSystem>) 
 
   let activeName = stock.activeMatchesPreset ? service.TXEX_MigrationName(-1) : n"";
   let catalogId = service.TXEX_PreparedCatalogId();
-  let committed = NotEquals(catalogId, n"") && system.TXEX_ReplacePresetCatalog(stock, replacement, activeName);
+  let committed = NotEquals(catalogId, n"")
+    && system.TXEX_ReplacePresetCatalog(stock, replacement, activeName);
   if committed {
     service.MarkPresetCatalogMigrated(originals, names, catalogId);
     ConnectSavedCatalog(system, service);
   } else {
-    service.TXEX_LogCatalogStep(n"migration_replacement_rejected", 1, ArraySize(stock.outfits), ArraySize(replacement));
+    service
+      .TXEX_LogCatalogStep(
+        n"migration_replacement_rejected",
+        1,
+        ArraySize(stock.outfits),
+        ArraySize(replacement)
+      );
   }
   service.TXEX_EndMigration(committed);
 }
 
 public func TryPrepareUninstall(game: GameInstance, service: ref<WardrobeSystem>) -> Bool {
-  if !service.HasMigratedPresetCatalog() || service.IsPresetUninstallPrepared()
+  if !service.HasMigratedPresetCatalog()
+    || service.IsPresetUninstallPrepared()
     || NotEquals(EquipmentEx.Version(), "1.3.3") {
     return false;
   }
   let system = OutfitSystem.GetInstance(game);
-  if !IsDefined(system) || system.TXEX_CatalogBridgeVersion() != 2 || system.IsBlocked() {
+  if !IsDefined(system)
+    || system.TXEX_CatalogBridgeVersion() != 2
+    || system.IsBlocked() {
     return false;
   }
   let stock = system.TXEX_ReadCatalog();
@@ -197,15 +257,23 @@ public func TryPrepareUninstall(game: GameInstance, service: ref<WardrobeSystem>
         service.TXEX_EndMigration(false);
         return false;
       }
-      ArrayPush(replacement, TXEX_StockOutfit.Capture(name, outfit.timestamp, outfit.parts));
+      ArrayPush(
+        replacement,
+        TXEX_StockOutfit.Capture(name, outfit.timestamp, outfit.parts)
+      );
     }
   }
   if NotEquals(service.TXEX_MigrationName(ArraySize(replacement)), n"") {
     service.TXEX_EndMigration(false);
     return false;
   }
-  let committed = system.TXEX_ReplacePresetCatalog(stock, replacement,
-    service.TXEX_MigrationName(-1), service.TXEX_UninstallDeactivatesOutfit());
+  let committed = system
+    .TXEX_ReplacePresetCatalog(
+      stock,
+      replacement,
+      service.TXEX_MigrationName(-1),
+      service.TXEX_UninstallDeactivatesOutfit()
+    );
   if committed {
     service.MarkPresetUninstallPrepared();
     system.TXEX_AttachCatalogSink(null);

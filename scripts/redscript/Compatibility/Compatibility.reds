@@ -6,3 +6,4 @@ import TransmogEX.Wardrobe.WardrobeSystem
 public func IsEquipmentExAvailable(game: GameInstance) -> Bool {
   return WardrobeSystem.IsEquipmentOutfitSystemReady(game);
 }
+

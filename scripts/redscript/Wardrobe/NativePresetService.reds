@@ -9,13 +9,31 @@ public native func TXEX_CheckPresetPart(item: ItemID, slot: TweakDBID) -> Bool;
 public native func TXEX_ReportPresetHandoff(count: Int32, checked: Int32, invalid: Int32) -> Void;
 
 @addMethod(ScriptableSystem)
-public native func TXEX_BeginMigration(active: Bool, activeName: CName, catalogId: CName, saveVersion: Int32, gameVersion: Int32) -> Bool;
+public native func TXEX_BeginMigration(
+    active: Bool,
+    activeName: CName,
+    catalogId: CName,
+    saveVersion: Int32,
+    gameVersion: Int32
+) -> Bool;
 
 @addMethod(ScriptableSystem)
-public native func TXEX_BeginCatalogBackup(active: Bool, activeName: CName, catalogId: CName, saveVersion: Int32, gameVersion: Int32) -> Bool;
+public native func TXEX_BeginCatalogBackup(
+    active: Bool,
+    activeName: CName,
+    catalogId: CName,
+    saveVersion: Int32,
+    gameVersion: Int32
+) -> Bool;
 
 @addMethod(ScriptableSystem)
-public native func TXEX_BeginUninstall(active: Bool, activeName: CName, catalogId: CName, saveVersion: Int32, gameVersion: Int32) -> Bool;
+public native func TXEX_BeginUninstall(
+    active: Bool,
+    activeName: CName,
+    catalogId: CName,
+    saveVersion: Int32,
+    gameVersion: Int32
+) -> Bool;
 
 @addMethod(ScriptableSystem)
 public native func TXEX_AddMigrationOutfit(name: CName, title: CName, owner: CName, credential: CName, timestamp: Float) -> Void;

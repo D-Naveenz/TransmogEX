@@ -2,6 +2,8 @@
 
 ## Cyberpunk 2077 2.51
 
+The December 17 18:45 session confirmed that the direct panel and split buttons mount. The user reported that Esc closed Wardrobe during a draft. In Equipment-EX 1.3.3 the Inventory and apartment hosts close the menu from their own `OnBack` callbacks. The tracked Global script now routes both callbacks through draft cancellation first. The copied 2.51 stack compiled with both stock and patched sources. Runtime confirmation of Back is pending.
+
 The pinned Equipment-EX 1.3.3 replacement now hands left-panel selection, drafts, and input to the TransmogEX redscript panel. The copied 2.51 stack compiled offline with both the original and patched scripts. The new handoff and split-button visibility still need an in-game check.
 
 The December 17 14:00 Wardrobe retest logged `wardrobe_split_mount_failed` with no input-validation failure. The stock Save Outfit fallback continued to save drafts. The follow-up mounts the retained button widgets from the game update, then checks their parentage on the next update. Split controls still need a runtime check.

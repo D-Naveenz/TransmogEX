@@ -13,10 +13,17 @@ public class WardrobePresetPanel {
   private let editHint: String;
   private let cancelHint: Bool;
 
-  public static func Create(manager: ref<inkLogicController>, screen: ref<inkIGameController>,
-                            system: ref<OutfitSystem>, hints: ref<ButtonHints>) -> ref<WardrobePresetPanel> {
+  public static func Create(
+    manager: ref<inkLogicController>,
+    screen: ref<inkIGameController>,
+    system: ref<OutfitSystem>,
+    hints: ref<ButtonHints>
+  ) -> ref<WardrobePresetPanel> {
     let service = GetTransmogWardrobeSystem();
-    if !IsDefined(service) || !IsDefined(system) || !IsDefined(hints) || service.IsPresetUninstallPrepared() {
+    if !IsDefined(service)
+      || !IsDefined(system)
+      || !IsDefined(hints)
+      || service.IsPresetUninstallPrepared() {
       return null;
     }
     let controls = service.CreateDirectWardrobeControls(manager, screen);
@@ -38,7 +45,9 @@ public class WardrobePresetPanel {
 
   public static func RejectNewPresetName(name: String) -> Bool {
     let service = GetTransmogWardrobeSystem();
-    return IsDefined(service) && service.HasMigratedPresetCatalog() && StrContains(name, ".");
+    return IsDefined(service)
+      && service.HasMigratedPresetCatalog()
+      && StrContains(name, ".");
   }
 
   public func IsEditing() -> Bool = IsDefined(this.draft);
@@ -49,14 +58,16 @@ public class WardrobePresetPanel {
     if this.IsEditing() {
       return;
     }
-    this.selected = this.system.HasOutfit(id) && this.system.IsEquipped(id) ? id : n"";
+    this.selected = (this.system.HasOutfit(id) && this.system.IsEquipped(id) ? id : n"");
     this.controls.DiscardAction();
     this.Sync();
   }
 
   public func CheckSelection() {
-    if !this.IsEditing() && NotEquals(this.selected, n"")
-      && (!this.system.HasOutfit(this.selected) || !this.system.IsEquipped(this.selected)) {
+    if !this.IsEditing()
+      && NotEquals(this.selected, n"")
+      && (!this.system.HasOutfit(this.selected)
+        || !this.system.IsEquipped(this.selected)) {
       this.Select(n"");
     }
   }
@@ -68,7 +79,7 @@ public class WardrobePresetPanel {
     if !IsDefined(this.hints) {
       return;
     }
-    let label = editing ? "Save" : (selected && this.controls.IsReady() ? "Edit" : "");
+    let label = editing ? "Save" : selected && this.controls.IsReady() ? "Edit" : "";
     if NotEquals(label, this.editHint) {
       this.editHint = label;
       if Equals(label, "") {
@@ -81,13 +92,17 @@ public class WardrobePresetPanel {
       this.cancelHint = editing;
       this.hints.RemoveButtonHint(n"click");
       this.hints.RemoveButtonHint(n"drop_item");
-      this.hints.AddButtonHint(n"back", editing ? "Cancel Editing" : this.service.GetWardrobeCloseLabel());
+      this
+        .hints
+        .AddButtonHint(
+          n"back",
+          editing ? "Cancel Editing" : this.service.GetWardrobeCloseLabel()
+        );
     }
   }
 
   public func ActionHint() -> String {
-    return this.controls.UsesStockDraftRow() ? "Save Outfit"
-      : (!this.IsEditing() && NotEquals(this.selected, n"") && this.controls.IsReady() ? "Edit Outfit" : "");
+    return this.controls.UsesStockDraftRow() ? "Save Outfit" : !this.IsEditing() && NotEquals(this.selected, n"") && this.controls.IsReady() ? "Edit Outfit" : "";
   }
 
   public func Update() -> Bool {
@@ -98,12 +113,21 @@ public class WardrobePresetPanel {
       this.Sync();
       return refresh;
     }
-    if command == 1 && !this.IsEditing() && !this.service.HasPendingWardrobeRestore() && !this.system.IsBlocked() {
+    if command
+      == 1
+      && !this.IsEditing()
+      && !this.service.HasPendingWardrobeRestore()
+      && !this.system.IsBlocked() {
       this.CheckSelection();
       this.draft = this.service.CaptureSelectedOutfit(this.system, this.selected);
     } else {
-      if this.IsEditing() && ((command == 2 && this.service.SaveDirectDraft(this.system, this.selected))
-        || (command == 3 && this.service.RestoreActiveOutfit(this.system, this.draft))) {
+      if this.IsEditing()
+        && (command
+          == 2
+          && this.service.SaveDirectDraft(this.system, this.selected)
+          || command
+            == 3
+            && this.service.RestoreActiveOutfit(this.system, this.draft)) {
         this.draft = null;
       }
     }
@@ -122,3 +146,4 @@ public class WardrobePresetPanel {
     this.service.ReleaseDirectWardrobeControls(this.controls);
   }
 }
+

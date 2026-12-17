@@ -1,6 +1,5 @@
 module TransmogEX.Wardrobe
 
-
 public class WardrobePanelUpdate extends Event {
   public let source: wref<WardrobeEditControls>;
 }
@@ -142,7 +141,10 @@ public class WardrobeEditControls extends IScriptable {
       return false;
     }
     if this.editing {
-      if actionRow && primaryClick && this.UsesStockDraftRow() && !this.wardrobe.HasWardrobePopup(this.manager)
+      if actionRow
+        && primaryClick
+        && this.UsesStockDraftRow()
+        && !this.wardrobe.HasWardrobePopup(this.manager)
         && Equals(this.pendingAction, WardrobeButtonCommand.None) {
         this.pendingAction = WardrobeButtonCommand.Save;
         this.RequestPanelUpdate();
@@ -150,7 +152,8 @@ public class WardrobeEditControls extends IScriptable {
       return true;
     }
     if primaryClick && actionRow && this.hasSelection && this.IsReady() {
-      if !this.wardrobe.HasWardrobePopup(this.manager) && Equals(this.pendingAction, WardrobeButtonCommand.None) {
+      if !this.wardrobe.HasWardrobePopup(this.manager)
+        && Equals(this.pendingAction, WardrobeButtonCommand.None) {
         this.pendingAction = WardrobeButtonCommand.Edit;
         this.RequestPanelUpdate();
       }
@@ -176,19 +179,33 @@ public class WardrobeEditControls extends IScriptable {
     this.draft = draft;
   }
 
-  private cb func OnShortcutRelease(event: ref<inkPointerEvent>) -> Bool {
-    if this.editing && event.IsAction(n"back")
-      && IsDefined(this.managerRoot) && this.managerRoot.IsInteractive()
-      && !this.wardrobe.HasWardrobePopup(this.manager) {
+  public func HandleHostBack(host: ref<inkIGameController>) -> Bool {
+    if !this.editing || !IsDefined(this.screen) || !IsDefined(host) {
+      return false;
+    }
+    let hostRoot: wref<inkWidget> = host.GetRootWidget();
+    let widget: wref<inkWidget> = this.screen.GetRootWidget();
+    while IsDefined(widget) && NotEquals(widget, hostRoot) {
+      widget = widget.GetParentWidget();
+    }
+    if !IsDefined(widget) {
+      return false;
+    }
+    if !this.wardrobe.HasWardrobePopup(this.manager) {
       if this.wardrobe.IsWardrobeSearchFocused(this.screen) {
         this.screen.RequestSetFocus(null);
       } else {
         this.pendingAction = WardrobeButtonCommand.Cancel;
         this.RequestPanelUpdate();
+        this
+          .wardrobe
+          .TXEX_LogCatalogStep(n"wardrobe_host_back_cancel", 0, 0, 0);
       }
-      event.Consume();
-      return true;
     }
+    return true;
+  }
+
+  private cb func OnShortcutRelease(event: ref<inkPointerEvent>) -> Bool {
     if !event.IsAction(n"TXEX_EditOutfit")
       || !IsDefined(this.managerRoot)
       || !this.managerRoot.IsInteractive()
@@ -239,8 +256,7 @@ public class WardrobeEditControls extends IScriptable {
       if this.editing {
         let check = row.GetChildWidgetByPath(n"titleAndCheckbox/checkbox/checkbox");
         if IsDefined(check) {
-          check
-            .SetVisible(Equals(id, this.draft));
+          check.SetVisible(Equals(id, this.draft));
         }
       }
       return;
@@ -269,7 +285,9 @@ public class WardrobeEditControls extends IScriptable {
       this.stockDraftRow = true;
       this.splitVisible = false;
       label.SetText(GetLocalizedTextByKey(n"UI-Wardrobe-SaveSet"));
-      this.wardrobe.TXEX_LogCatalogStep(n"wardrobe_split_input_unavailable", 1, 0, 0);
+      this
+        .wardrobe
+        .TXEX_LogCatalogStep(n"wardrobe_split_input_unavailable", 1, 0, 0);
       return;
     }
     root.SetState(n"Default");
@@ -295,10 +313,13 @@ public class WardrobeEditControls extends IScriptable {
     let root: wref<inkWidget> = actionRow.root;
     let panel: wref<inkWidget> = actionRow.panel;
     let attached = Equals(actionRow.panel.GetParentWidget(), root);
-    let buttons = Equals(actionRow.save.GetParentWidget(), panel) && Equals(actionRow.cancel.GetParentWidget(), panel);
+    let buttons = Equals(actionRow.save.GetParentWidget(), panel)
+      && Equals(actionRow.cancel.GetParentWidget(), panel);
     if !attached || !buttons {
       this.stockDraftRow = true;
-      this.wardrobe.TXEX_LogCatalogStep(n"wardrobe_split_mount_failed", 1, attached ? 1 : 0, buttons ? 2 : 0);
+      this
+        .wardrobe
+        .TXEX_LogCatalogStep(n"wardrobe_split_mount_failed", 1, attached ? 1 : 0, buttons ? 2 : 0);
       return false;
     }
     actionRow.mounted = true;
@@ -324,7 +345,9 @@ public class WardrobeEditControls extends IScriptable {
         panel = child as inkHorizontalPanel;
         if !IsDefined(panel) {
           this.stockDraftRow = true;
-          this.wardrobe.TXEX_LogCatalogStep(n"wardrobe_split_invalid_panel", 1, 0, 0);
+          this
+            .wardrobe
+            .TXEX_LogCatalogStep(n"wardrobe_split_invalid_panel", 1, 0, 0);
           return;
         }
         break;
@@ -344,13 +367,21 @@ public class WardrobeEditControls extends IScriptable {
       panel.SetVisible(false);
       panel.SetAffectsLayoutWhenHidden(false);
       actionRow.save = this.AddButton(panel, n"TXEX_Save", "Save", true);
-      actionRow.cancel = this.AddButton(panel, n"TXEX_Cancel", GetLocalizedTextByKey(n"Common-Access-Close"), false);
+      actionRow.cancel = this
+        .AddButton(
+          panel,
+          n"TXEX_Cancel",
+          GetLocalizedTextByKey(n"Common-Access-Close"),
+          false
+        );
       panel.Reparent(root);
     }
     if !IsDefined(actionRow.save) || !IsDefined(actionRow.cancel) {
       panel.SetVisible(false);
       this.stockDraftRow = true;
-      this.wardrobe.TXEX_LogCatalogStep(n"wardrobe_split_buttons_missing", 1, 0, 0);
+      this
+        .wardrobe
+        .TXEX_LogCatalogStep(n"wardrobe_split_buttons_missing", 1, 0, 0);
       return;
     }
     for button in [actionRow.save, actionRow.cancel] {

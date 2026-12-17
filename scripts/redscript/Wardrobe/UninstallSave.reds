@@ -1,3 +1,4 @@
+
 import TransmogEX.Wardrobe.WardrobeSystem
 
 @wrapMethod(SaveGameMenuGameController)
@@ -12,3 +13,4 @@ protected cb func OnSavingComplete(success: Bool, locks: array<gameSaveLock>) ->
   }
   return result;
 }
+
