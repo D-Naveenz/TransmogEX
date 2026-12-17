@@ -3,7 +3,8 @@
 param(
     [Parameter(Mandatory)]
     [string] $GameRoot,
-    [string] $OriginalScript
+    [string] $OriginalScript,
+    [switch] $StockTest
 )
 
 $ErrorActionPreference = 'Stop'
@@ -63,6 +64,39 @@ if (!(Test-Path -LiteralPath $stockBackup)) {
     Install-File $original $stockBackup
 }
 if ((Get-Hash $stockBackup) -ne $stockHash) { throw "Original backup verification failed: $stockBackup" }
+
+if ($StockTest) {
+    $disabled = Join-Path $deployments ('stock-test-' + (Get-Date -Format 'yyyyMMdd-HHmmss-ffff'))
+    $transmogFiles = @(
+        "$plugin/TransmogEX.dll"
+        'bin/x64/plugins/cyber_engine_tweaks/mods/TransmogEX/init.lua'
+        'r6/input/TransmogEX.xml'
+    )
+    Install-File $installed (Join-Path $disabled $equipment)
+    $moved = [Collections.Generic.List[string]]::new()
+    try {
+        Install-File $stockBackup $installed
+        foreach ($relative in $transmogFiles) {
+            $current = Join-Path $GameRoot $relative
+            if (Test-Path -LiteralPath $current -PathType Leaf) {
+                $target = Join-Path $disabled $relative
+                [IO.Directory]::CreateDirectory((Split-Path -Parent $target)) | Out-Null
+                Move-Item -LiteralPath $current -Destination $target
+                $moved.Add($relative)
+            }
+        }
+        if ((Get-Hash $installed) -ne $stockHash) { throw 'Stock Equipment-EX verification failed.' }
+    }
+    catch {
+        foreach ($relative in $moved) {
+            Move-Item -LiteralPath (Join-Path $disabled $relative) -Destination (Join-Path $GameRoot $relative)
+        }
+        Install-File (Join-Path $disabled $equipment) $installed
+        throw
+    }
+    Write-Output "Stock Equipment-EX verified. TransmogEX entry points archived at: $disabled"
+    return
+}
 
 if (!(Test-Path -LiteralPath (Join-Path $stage "$plugin/TransmogEX.dll") -PathType Leaf)) {
     throw 'Build and stage TransmogEX Release first.'

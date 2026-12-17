@@ -81,6 +81,7 @@ public class WardrobeSystem extends ScriptableSystem {
   private persistent let savedPresetCatalogReady: Bool;
   private persistent let presetUninstallPrepared: Bool;
   private let ready: Bool;
+  private let preparedManualSaveConfirmed: Bool;
   private let restored: Bool;
   private let restoredSaveVersion: Int32;
   private let restoredGameVersion: Int32;
@@ -277,6 +278,20 @@ public class WardrobeSystem extends ScriptableSystem {
 
   public func IsPresetUninstallPrepared() -> Bool = this.presetUninstallPrepared;
 
+  public func IsPreparedManualSaveConfirmed() -> Bool = this.preparedManualSaveConfirmed;
+
+  public func ConfirmPreparedManualSave(success: Bool) {
+    if !this.ready || !this.presetUninstallPrepared {
+      return;
+    }
+    if success {
+      this.preparedManualSaveConfirmed = true;
+      this.TXEX_LogCatalogStep(n"uninstall_manual_save_confirmed", 0, 0, 0);
+    } else {
+      this.TXEX_LogCatalogStep(n"uninstall_manual_save_failed", 1, 0, 0);
+    }
+  }
+
   @if(ModuleExists("TransmogEX.PresetMigration"))
   public func PreparePresetUninstall() -> Bool {
     return this.ready && TryPrepareUninstall(this.GetGameInstance(), this);
@@ -290,6 +305,7 @@ public class WardrobeSystem extends ScriptableSystem {
 
   public func MarkPresetUninstallPrepared() {
     this.presetUninstallPrepared = true;
+    this.preparedManualSaveConfirmed = false;
     this.savedPresetCatalogReady = false;
     ArrayClear(this.savedPresets);
     ArrayClear(this.reservations);
@@ -490,6 +506,7 @@ public class WardrobeSystem extends ScriptableSystem {
   public func SessionEnding() {
     this.TXEX_LogCatalogStep(n"session_ending", 0, this.GetSavedPresetCount(), 0);
     this.ready = false;
+    this.preparedManualSaveConfirmed = false;
     this.restored = false;
     this.restoredSaveVersion = 0;
     this.restoredGameVersion = 0;

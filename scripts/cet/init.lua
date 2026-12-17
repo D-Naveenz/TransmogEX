@@ -153,7 +153,11 @@ local function drawUninstall()
     local bridge = presets.bridge()
     if not IsDefined(bridge) then return end
     if bridge:IsPresetUninstallPrepared() then
-        ImGui.TextWrapped("Outfits prepared. Make a new manual save.")
+        if bridge:IsPreparedManualSaveConfirmed() then
+            ImGui.TextWrapped("Ready to remove. Keep the confirmed manual save.")
+        else
+            ImGui.TextWrapped("Outfits prepared. Make a new manual save.")
+        end
         return
     end
     if not wardrobeReady or not bridge:HasMigratedPresetCatalog() then return end
