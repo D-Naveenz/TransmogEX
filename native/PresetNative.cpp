@@ -186,6 +186,29 @@ void ValidateModId(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* res
         *result = IsValidModId({id.c_str(), id.Length()});
 }
 
+void DeriveReservedPresetName(RED4ext::IScriptable*, RED4ext::CStackFrame* frame,
+                              RED4ext::CName* result, std::int64_t)
+{
+    RED4ext::CName owner, title;
+    ReadArgs(frame, owner, title);
+    if (!result)
+        return;
+    *result = RED4ext::CName{};
+    try
+    {
+        const auto modId = ReadName(owner);
+        if (!IsValidModId(modId))
+            return;
+        const auto name = MakePresetName(ReadName(title), modId);
+        if (name)
+            *result = RED4ext::CNamePool::Add(name->c_str());
+    }
+    catch (...)
+    {
+        logger->Error(pluginHandle, "Could not derive the reserved preset name.");
+    }
+}
+
 void CheckPart(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* result, std::int64_t)
 {
     RED4ext::ItemID item{};
@@ -263,6 +286,8 @@ void RegisterMembers()
     addMigrationMethod("TXEX_PrepareMigration", PrepareMigration, "Bool", {});
     addMigrationMethod("TXEX_MigrationName", MigrationName, "CName", {{"Int32", "index"}});
     addMigrationMethod("TXEX_EndMigration", EndMigration, nullptr, {{"Bool", "committed"}});
+    addMigrationMethod("TXEX_DeriveReservedPresetName", DeriveReservedPresetName, "CName",
+        {{"CName", "owner"}, {"CName", "title"}});
 }
 }
 

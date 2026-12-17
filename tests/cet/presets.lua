@@ -101,6 +101,17 @@ local bridge = {
     GetPresetInfo = function(_, name) return reservations[name] end,
     ResolvePresetId = function(self, name) return self.aliases and self.aliases[name] or name end,
     HasMigratedPresetCatalog = function(self) return self.aliases ~= nil end,
+    DeriveReservedPresetName = function(_, owner, title)
+        if #owner > 12 or not owner:match("^[A-Z0-9]+$") or title:find(".", 1, true) then return "" end
+        return owner .. "." .. title
+    end,
+    CanRegisterPresetOwner = function(_, owner, credential)
+        for _, entry in pairs(reservations) do
+            if entry.ownerNamespace == owner and entry.credential ~= credential then return false end
+        end
+        return true
+    end,
+    RecordPresetAlias = function(self, name, alias) self.aliases[alias] = name end,
     MatchesOwner = function(_, name, credential) return reservations[name].credential == credential end,
     RecordPreset = function(_, name, label, owner, credential)
         reservations[name] = {
@@ -583,6 +594,17 @@ contents["TXEX.Nude"], contents["TXEX.NUDE"] = contents["TXEX.NUDE"], nil
 reservations["TXEX.Nude"] = reservations["TXEX.NUDE"]
 assert(presets.nudeAvailable() and presets.nudeParts() == contents["TXEX.Nude"])
 assert(presets.seed() == 2 and contents["TXEX.NUDE"] == nil)
+
+contents["Rain Outfit"] = { "ordinary outfit" }
+assert(register(bridge, "WEATHER1", "RAIN", "Rain Outfit", "credential", {}) == 1)
+assert(contents["WEATHER1.Rain Outfit"] and contents["Rain Outfit"][1] == "ordinary outfit")
+assert(contents["WEATHER1.RAIN"] == nil and bridge.aliases["WEATHER1.RAIN"] == "WEATHER1.Rain Outfit")
+assert(register(bridge, "WEATHER1", "RAIN", "Rain Outfit", "credential", {}) == 2)
+assert(register(bridge, "WEATHER1", "SNOW", "Snow Outfit", "other", {}) == 6)
+assert(register(bridge, "WEATHER1", "ANOTHER", "Rain Outfit", "credential", {}) == 5)
+assert(register(bridge, "WEATHER1", "SNOW", "Snow.Outfit", "credential", {}) == 4)
+assert(register(bridge, "WEATHER_MOD", "SNOW", "Snow Outfit", "credential", {}) == 4)
+assert(update(bridge, "WEATHER1.RAIN", "credential", {}) == 3)
 
 local popup = {
     m_outfitSystem = system,

@@ -6,6 +6,7 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ### Changed
 
+- On migrated saves, new reserved outfits use the mod ID and display name for their identity. Existing integrations can still use the old preset key, and a mod ID keeps the same owner credential across its presets.
 - Bundle redscript sources beside `TransmogEX.dll` and register them through RED4ext. When upgrading from the old layout, uninstall the previous package or remove its `r6/scripts/TransmogEX/` copies before launching.
 
 ### Fixed

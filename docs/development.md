@@ -73,6 +73,8 @@ The repeatable offline graph indexes first-party code supported by Graphify's pa
 
 For a packaging upgrade, remove the previous package's `r6/scripts/TransmogEX/` copies before launching. Check the RED4ext log for the TransmogEX `Scripts` directory in the compiler paths, then open Wardrobe and check that Edit Outfit and its shortcut still work.
 
+To verify reserved preset registration, load a disposable save that has already migrated. Through the v1 API, register `TESTMOD` / `RAIN` with the display name `Rain Outfit`, a test credential, and no parts. Confirm that `GetPresetInfo` resolves `TESTMOD.RAIN` to `TESTMOD.Rain Outfit` and that an ordinary outfit named `Rain Outfit` still exists. Repeat with a different credential and with a period in a new display name. Expect `Denied` and `InvalidInput` respectively. Reload a manual save and verify that the alias still resolves.
+
 For the native preset handoff check, open a disposable 2.51 save with Equipment-EX 1.3.3 and at least one outfit containing clothing. Check the same launch's TransmogEX RED4ext log for `Read-only Equipment-EX handoff` with nonzero outfit and part counts, then exit normally. This verifies that the game-owned Wardrobe system can pass Equipment-EX item and slot data to TransmogEX's native methods. The check reads the loaded outfit list and reports counts.
 
 ### Compile the Equipment-EX catalog adapter offline

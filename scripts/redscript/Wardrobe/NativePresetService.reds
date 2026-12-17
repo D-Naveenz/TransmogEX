@@ -24,3 +24,6 @@ public native func TXEX_MigrationName(index: Int32) -> CName;
 
 @addMethod(ScriptableSystem)
 public native func TXEX_EndMigration(committed: Bool) -> Void;
+
+@addMethod(ScriptableSystem)
+public native func TXEX_DeriveReservedPresetName(owner: CName, title: CName) -> CName;

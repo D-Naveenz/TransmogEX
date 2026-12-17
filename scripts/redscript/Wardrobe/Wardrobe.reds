@@ -225,6 +225,29 @@ public class WardrobeSystem extends ScriptableSystem {
 
   public func HasMigratedPresetCatalog() -> Bool = this.presetCatalogMigrated;
 
+  public func DeriveReservedPresetName(owner: String, title: String) -> String {
+    let id = this.TXEX_DeriveReservedPresetName(StringToName(owner), StringToName(title));
+    return Equals(id, n"") ? "" : NameToString(id);
+  }
+
+  public func CanRegisterPresetOwner(owner: String, credential: String) -> Bool {
+    let ownerId = StringToName(owner);
+    let proof = StringToName(credential);
+    for entry in this.reservations {
+      if Equals(entry.owner, ownerId) && NotEquals(entry.credential, proof) {
+        return false;
+      };
+    };
+    return true;
+  }
+
+  public func RecordPresetAlias(id: CName, legacyId: CName) {
+    let entry = this.Find(id);
+    if IsDefined(entry) && NotEquals(id, legacyId) && !IsDefined(this.Find(legacyId)) {
+      entry.legacyId = legacyId;
+    };
+  }
+
   public func SubmitLegacyPreset(name: CName, timestamp: Float) {
     let entry = this.Find(name);
     if IsDefined(entry) {

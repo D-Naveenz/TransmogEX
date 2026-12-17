@@ -172,11 +172,23 @@ local function register(bridge, owner, key, title, credential, parts, internal)
     end
     owner, key = owner:upper(), key:upper()
     if owner == "TXEX" and not internal then return result.Denied end
-    local id = bridge:ResolvePresetId(M.intern(owner .. "." .. key))
+    local legacyId = M.intern(owner .. "." .. key)
+    local id = bridge:ResolvePresetId(legacyId)
+    local migrated = bridge:HasMigratedPresetCatalog()
+    if migrated then
+        local name = bridge:DeriveReservedPresetName(owner, title)
+        if name == "" then return result.InvalidInput end
+        if not reserved(id) then
+            if not bridge:CanRegisterPresetOwner(owner, credential) then return result.Denied end
+            if system:HasOutfit(legacyId) then return result.Conflict end
+            id = M.intern(name)
+            if reserved(id) or system:HasOutfit(id) then return result.Conflict end
+        end
+    end
     if system:HasOutfit(id) then
         if not reserved(id) then return result.Conflict end
         if not bridge:MatchesOwner(id, credential) then return result.Denied end
-        if replaceRegularOutfit(bridge, system, id) then system:TriggerOutfitListEvent() end
+        if not migrated and replaceRegularOutfit(bridge, system, id) then system:TriggerOutfitListEvent() end
         return result.AlreadyRegistered
     end
     if reserved(id) and not bridge:MatchesOwner(id, credential) then return result.Denied end
@@ -186,7 +198,11 @@ local function register(bridge, owner, key, title, credential, parts, internal)
         return result.Conflict
     end
     bridge:RecordPreset(id, title, owner, credential)
-    replaceRegularOutfit(bridge, system, id)
+    if migrated then
+        bridge:RecordPresetAlias(id, legacyId)
+    else
+        replaceRegularOutfit(bridge, system, id)
+    end
     system:TriggerOutfitListEvent()
     return result.Created
 end
