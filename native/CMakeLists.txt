@@ -19,6 +19,10 @@ set(plugin_dir red4ext/plugins/TransmogEX)
 install(TARGETS TransmogEX RUNTIME DESTINATION "${plugin_dir}" CONFIGURATIONS Release)
 install(DIRECTORY "${PROJECT_SOURCE_DIR}/scripts/redscript/"
   DESTINATION "${plugin_dir}/Scripts" CONFIGURATIONS Release FILES_MATCHING PATTERN "*.reds")
+install(FILES "${PROJECT_SOURCE_DIR}/compatibility/EquipmentEx/PresetMigration.reds"
+  DESTINATION "${plugin_dir}/Scripts/PresetMigration" CONFIGURATIONS Release)
+install(FILES "${PROJECT_SOURCE_DIR}/compatibility/EquipmentEx/LICENSE"
+  DESTINATION "${plugin_dir}/licenses" RENAME EquipmentEx-LICENSE.txt CONFIGURATIONS Release)
 install(FILES "${PROJECT_SOURCE_DIR}/LICENSE.txt"
   DESTINATION "${plugin_dir}/licenses" CONFIGURATIONS Release)
 install(FILES "${sdk_dir}/LICENSE.md"

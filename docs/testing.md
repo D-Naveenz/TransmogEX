@@ -1,11 +1,11 @@
 # Testing
 
-## Verify a package upgrade
+## Verify a direct-install package
 
-Run the installer fixture check against the new ZIP, the published alpha.1 ZIP, and the directory containing the untouched Equipment-EX 1.3.3 scripts. The test creates game-shaped fixtures under `out/` and covers clean install, upgrade, a modified retired file, rollback, reinstall, and stock restoration.
+Run the fixture check against the release ZIP and a directory containing the untouched Equipment-EX 1.3.3 files. The test verifies the ZIP and checksum, copies the runtime folders into a stock fixture under `out/`, and exercises the stock backup command.
 
 ```powershell
-./tests/deployment/Installer.ps1 -Package $newZip -PreviousPackage $alphaZip -StockEquipmentEx $stockScripts
+./tests/deployment/DirectInstall.ps1 -Package $newZip -StockEquipmentEx $stockScripts
 ```
 
 ## Compile redscript offline
@@ -23,9 +23,9 @@ redscript-cli compile -b "$check/final.redscripts" -o "$check/missing-equipment-
 
 Expect an unresolved `EquipmentEx` import from the dependency check.
 
-For the shipping scripts, copy the installed compiler and its sibling DLL into the repository along with the vanilla bundle and dependencies. Create an empty source folder under the copied game's r6 directory. Build a newline-delimited list of absolute .reds paths, with each copied dependency, checkout source, and API consumer included once. Use the checkout as the only source of TransmogEX scripts. The local compiler invocation takes the empty source directory and base bundle as positional arguments after -compile, followed by -outputCacheFile and -compilePathsFile. Put both output and base cache paths in the copied workspace.
+For the shipping scripts, copy the installed compiler and its sibling DLL into the repository along with the vanilla bundle and dependencies. Create an empty source folder under the copied game's `r6/` directory. Build a newline-delimited list of absolute `.reds` paths, with each copied dependency, packaged script, and API consumer included once. Use the extracted ZIP or fresh stage for the TransmogEX scripts. The copied compiler takes the empty source directory and base bundle as positional arguments after `-compile`, followed by `-outputCacheFile` and `-compilePathsFile`. Put both output and base cache paths in the copied workspace.
 
-Run once with stock Equipment-EX 1.3.3. For the patched pass, substitute the two tracked Equipment-EX replacements, retain stock localization, and include PresetMigration.reds plus a copy of EquipmentExCatalogConsumer.reds.in renamed to EquipmentExCatalogConsumer.reds. See the [SCC command shape](https://github.com/wopss/RED4ext/issues/165).
+Run the stock diagnostic with Equipment-EX 1.3.3 and omit `PresetMigration.reds` and the catalog consumer from that input list. For the shipping pass, substitute the two packaged replacements at the same positions in the list as their stock Equipment-EX counterparts. Keep stock localization. Include the packaged `PresetMigration.reds` plus a copy of `EquipmentExCatalogConsumer.reds.in` renamed to `EquipmentExCatalogConsumer.reds`. Keeping the game path order lets SCC resolve wrappers from mods such as StreetSense and VFocus after it sees the Equipment-EX methods they wrap. [SCC command shape](https://github.com/wopss/RED4ext/issues/165)
 
 ## Manual runtime smoke test
 
@@ -33,13 +33,13 @@ To verify reserved preset registration, load a disposable save that has already 
 
 For the native preset handoff check, open a disposable 2.51 save with Equipment-EX 1.3.3 and at least one outfit containing clothing. Check the same launch's TransmogEX RED4ext log for `Read-only Equipment-EX handoff` with nonzero outfit and part counts, then exit normally. This verifies that the game-owned Wardrobe system can pass Equipment-EX item and slot data to TransmogEX's native methods. The check reads the loaded outfit list and reports counts.
 
-Deploy the tracked Equipment-EX replacement and optional TransmogEX module together. To test the save-owned catalog, load a disposable migrated save and compare `WardrobeSystem.GetSavedPresetCount()` with the number of named Equipment-EX outfits. Create, edit, copy, and delete an outfit, then make and reload a manual save. Check the TransmogEX RED4ext log for the expected restored record count and `initialized: yes` before Equipment-EX sync.
+Install the direct-install package. To test the save-owned catalog, load a disposable migrated save and compare `WardrobeSystem.GetSavedPresetCount()` with the number of named Equipment-EX outfits. Create, edit, copy, and delete an outfit, then make and reload a manual save. Check the TransmogEX RED4ext log for the expected restored record count and `initialized: yes` before Equipment-EX sync.
 
-For a separate handoff test, make a copy of a save with an initialized catalog. With the game closed, restore both stock Equipment-EX scripts and move the optional `PresetMigration.reds` out of the game's script directories. Keep the TransmogEX Release build installed. Load the copy, create an outfit, and make a manual save. Close the game and redeploy the compatibility build. Load that manual save and check for a verified catalog backup and for the TransmogEX-saved list to return. The equipped appearance should stay in place.
+For a separate stock handoff diagnostic, make a copy of a save with an initialized catalog. With the game closed, restore both stock Equipment-EX scripts and move `PresetMigration.reds` out of the game's script directories. Keep the TransmogEX Release build installed. Load the copy, create an outfit, and make a manual save. Close the game and reinstall the full package. Load that manual save and check for a verified catalog backup and for the TransmogEX-saved list to return. The equipped appearance should stay in place.
 
 To test uninstall preparation, use a separate disposable migrated save. Equip a reserved outfit, close Wardrobe, then choose **Prepare for Uninstall** and **Confirm** in the CET overlay. Look for the verified `uninstall-*.txex` backup and committed uninstall transaction in the native log. Reopen Wardrobe and verify that ordinary outfits still equip and the reserved ones are gone. Quick-save and check that the panel still asks for a manual save. Use **Save Game** to create a new manual save in the same session, then check for **Ready to remove** and `uninstall_manual_save_confirmed`. Reload the manual save and look for `uninstall_prepared_catalog_retained` with no migration or reservation recreation. The success notification is session-local, and the preparation state persists in the save.
 
-For the migration build, include the tracked `compatibility/EquipmentEx/PresetMigration.reds` in the patched compile and deploy it with the tracked replacement. Migration starts automatically on eligible loads. Use two disposable saves with different Equipment-EX outfit lists. For each, check the native log for a verified backup and a committed replacement, then make a manual save and reload it. Expect different catalog IDs and backup directories for the two saves. Each reload should report the corresponding restored ID and schema. Backups under the plugin's `cache/<catalog-id>/` directory record the engine's save-format and game version numbers from the source restore. Backups of any later catalog differences are stored alongside the original.
+Migration starts automatically on eligible loads. Use two disposable saves with different Equipment-EX outfit lists. For each, check the native log for a verified backup and a committed replacement, then make a manual save and reload it. Expect different catalog IDs and backup directories for the two saves. Each reload should report the corresponding restored ID and schema. Backups under the plugin's `cache/<catalog-id>/` directory record the engine's save-format and game version numbers from the source restore. Backups of any later catalog differences are stored alongside the original.
 
 1. Build, run CTest, and stage the Release artifact. Keep it in the repository until a runtime test is agreed.
 2. With the game closed, [deploy the staged build](deployment.md) for the agreed test. The tester disables the reference underwear remover and overlapping shower and toilet clothing features in their mod manager. Keep Make Immersive Showers Hygienic (Again) enabled when testing hygiene.

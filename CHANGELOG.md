@@ -4,6 +4,8 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ## Unreleased
 
+- Ship the mandatory Equipment-EX replacements and preset migration adapter in a direct-install ZIP for Vortex and manual copying, with the runtime folders, README, changelog, and license.
+
 - Validate pull requests before merge. On a merge into master, commit the next alpha version, build that commit, and draft its GitHub prerelease.
 - Optimize Release builds with MSVC link-time optimization and retain matching PDBs separately from the game package.
 - Add opt-in C++ formatting, build cleanup, and VS Code debugging configurations.

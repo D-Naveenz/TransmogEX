@@ -1,27 +1,32 @@
 # Deployment and releases
 
-## Local deployment
+## Create a local stage
 
-Create a fresh Release stage. With Cyberpunk closed, deploy to an explicitly selected game root. Set `$gameRoot` to the agreed installation or a repository-local fixture.
+Use the same game-root layout for local testing and release. The stage contains the DLL and adjacent scripts under `red4ext/plugins/TransmogEX/`, the CET adapter under `bin/`, and the input XML and mandatory Equipment-EX replacements under `r6/`. Install using the [Vortex or manual instructions](../README.md#install).
 
 ```powershell
 $stage = ./scripts/Build.ps1 -Task Stage
-./compatibility/EquipmentEx/Deploy-EquipmentExCompatibility.ps1 -GameRoot $gameRoot -StageRoot $stage
 ```
 
-The stage mirrors the game root. The DLL, scripts and notices go under `red4ext/plugins/TransmogEX/`, the Lua adapter goes under CET's `mods/TransmogEX/`, and input goes in `r6/input/TransmogEX.xml`. The packaged installer uses the ZIP's `game/` directory. The checkout installer also accepts the default CMake stage at `out/stage/`.
+## Upgrade from an older layout
 
-The installer checks both Equipment-EX 1.3.3 scripts and verifies the original backups before replacement. Checkout backups live under `out/equipment-ex-deployments/`. Packaged backups live under `red4ext/transmogex-backups/equipment-ex-deployments/` in the game root. If upgrading the older trial patch without a recorded stock backup, supply untouched Equipment-EX 1.3.3 with `-OriginalScript`.
+If Vortex managed the previous TransmogEX installation, replace that version. If the old PowerShell deployer or a manual copy placed loose files in the game, close Cyberpunk, save a copy of the TransmogEX preset backups, and remove the old TransmogEX plugin directory, CET mod directory, input XML, and any legacy `r6/scripts/TransmogEX/` folder. Reinstall Equipment-EX 1.3.3 before installing the new TransmogEX ZIP. Removing the old plugin directory clears superseded scripts under its `Scripts/Wardrobe/` folder that a copy-over upgrade would leave behind.
 
-The installer archives the recognized alpha.1 files from their retired script paths with the rest of the previous deployment. If a retired file was locally modified, move the reviewed copy outside the scanned directories before retrying. For packages that predate DLL-registered scripts, archive the legacy `r6/scripts/TransmogEX/` directory before deploying. The runtime cache and save data remain available to the upgraded plugin.
+## Capture and restore stock scripts for development
 
-## Stock restoration
+With stock Equipment-EX 1.3.3 deployed, run the checkout-only backup command with `$gameRoot` set to the development installation or a fixture.
 
-Follow the [uninstall procedure](../README.md#uninstall) for saves you want to keep. With the game closed, invoke the same installer with `-StockTest`. It restores verified stock Equipment-EX scripts and archives the TransmogEX entry points. For development, redeploy without that switch after closing the game.
+```powershell
+./scripts/Backup-EquipmentEx.ps1 -GameRoot $gameRoot
+```
+
+The command checks both originals against the stock hashes and creates `EquipmentEx.transmogex-stock.bak` and `EquipmentEx.Global.transmogex-stock.bak` beside them. It reuses matching backups and stops if a backup conflicts.
+
+For a stock comparison, follow the [uninstall procedure](../README.md#uninstall). In Vortex, disable TransmogEX and redeploy. In a manual test setup, copy the verified backup files over their corresponding `.reds` files or reinstall stock Equipment-EX. After the comparison, install the staged build again using the same deployment method.
 
 ## Release pipeline
 
-PRs into `development` or `master` run Debug and Release checks on Windows. A merge into `master` queues a separate prerelease workflow. The workflow commits the next alpha number to [VERSION](../VERSION) on `master` before packaging. The release includes everything merged before that version commit. CMake uses the same file for the DLL metadata and package name.
+PRs into `development` or `master` run Debug and Release checks on Windows. A merge into `master` queues a separate prerelease workflow. The workflow commits the next alpha number to `VERSION` on `master` before packaging. CMake uses that version for the DLL metadata and package name.
 
 After building and testing the recorded version commit, the workflow tags that commit and opens a GitHub draft with the ZIP and SHA-256. Download the matching Release PDB from the separate symbols workflow artifact. Review the draft and move the appropriate changelog entries from Unreleased when publishing. Set a new base version in a PR to start a new alpha series. Stable releases are handled by the maintainer from a commit with a stable version in `VERSION`. [GitHub Actions runs](https://github.com/D-Naveenz/TransmogEX/actions)
 

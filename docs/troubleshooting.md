@@ -6,4 +6,4 @@ Read the active launch's `red4ext/logs/transmogex-*.log` to diagnose a catalog l
 
 ## Isolate wardrobe UI crashes
 
-With the game closed, use the compatibility deployer with `-StockTest` to restore both verified Equipment-EX scripts and archive the TransmogEX entry points. Use a disposable save to compare the same wardrobe action. Exit the game and deploy again without `-StockTest` to restore the development build.
+With the game closed, restore stock Equipment-EX and disable TransmogEX using the [stock comparison procedure](deployment.md#capture-and-restore-stock-scripts-for-development). Use a disposable save to compare the same wardrobe action. Exit the game and install the development build again through Vortex or manual copying.

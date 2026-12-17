@@ -12,8 +12,8 @@ $stage = ./scripts/Build.ps1 -Task Stage
 | Task | Output |
 | --- | --- |
 | Check | Debug and Release builds and CTest results. |
-| Stage | A verified Release build in a fresh directory under `out/staging/`. The command returns the stage path. |
-| Package | Debug and Release checks, followed by a verified ZIP and SHA-256 sidecar in `out/releases/`. |
+| Stage | A verified Release build in a fresh game-root layout under `out/staging/`. The command returns the stage path. |
+| Package | Debug and Release checks, followed by a direct-install ZIP and SHA-256 sidecar in `out/releases/`. |
 | FormatCheck | Report formatting differences in tracked first-party C++ with clang-format 22.1.3. |
 | Format | Apply the same formatting locally. Use `-ClangFormat` to select the executable. |
 | Clean | Run CMake's clean target for Debug and Release in the selected build tree. Packages, stages, backups, and the game installation remain available. |
