@@ -6,6 +6,8 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ### Changed
 
+- Log preset catalog sessions, migration decisions, backups, and transaction outcomes in the TransmogEX RED4ext log. Save restores report the game and save-format versions supplied by the engine.
+- On migrated saves, use TransmogEX's saved catalog to initialize Equipment-EX. If the catalogs differ, verify a backup before replacing Equipment-EX's outfit list.
 - Track the Equipment-EX compatibility replacement in the repository. The deploy command verifies and backs up the original 1.3.3 script before installing the replacement.
 - The optional Equipment-EX 1.3.3 bridge now saves a TransmogEX copy of migrated outfit IDs, timestamps, items, and slots and refreshes it when an outfit is saved, copied, or deleted.
 - On migrated saves, new reserved outfits use the mod ID and display name for their identity. Existing integrations can still use the old preset key, and a mod ID keeps the same owner credential across its presets.

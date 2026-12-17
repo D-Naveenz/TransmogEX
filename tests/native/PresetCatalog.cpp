@@ -1,11 +1,11 @@
-#include "PresetCatalog.hpp"
+#include "Wardrobe/PresetCatalog.hpp"
 
 #include <chrono>
 #include <fstream>
 #include <iostream>
 #include <stdexcept>
 
-using namespace TransmogEX;
+using namespace TransmogEX::Wardrobe;
 
 namespace
 {
@@ -30,6 +30,7 @@ struct TestDirectory
         std::error_code error;
         std::filesystem::remove(path / "outfits.txex", error);
         std::filesystem::remove(path / "partial.txex", error);
+        std::filesystem::remove(path / "uninstall.txex", error);
         std::filesystem::remove(path, error);
     }
 
@@ -109,6 +110,23 @@ int main(int argc, char** argv)
         Require(stockActive.active && stockActive.activeParts == ordinaryActive.activeParts &&
                     stockActive.activePreset == "Nude",
                 "uninstall conversion changed the active ordinary outfit");
+        auto renamedActive = ordinaryActive;
+        renamedActive.outfits[3].displayName = "Everyday";
+        Require(ConvertForUninstall(renamedActive).activePreset == "Everyday",
+                "uninstall did not remap the active outfit to its exported name");
+        Require(!PreparePresetUninstall(*migration, temp.path / "missing" / "uninstall.txex"),
+                "uninstall was prepared without a backup");
+        const auto uninstallPath = temp.path / "uninstall.txex";
+        auto duplicate = *migration;
+        duplicate.outfits[1].displayName = duplicate.outfits[0].displayName;
+        Require(!PreparePresetUninstall(duplicate, uninstallPath) && !std::filesystem::exists(uninstallPath),
+                "uninstall accepted ambiguous exported names");
+        Require(PreparePresetUninstall(*migration, uninstallPath) == stock &&
+                    ReadPresetBackup(uninstallPath) == migration,
+                "uninstall did not preserve a verified copy of the original catalog");
+        Require(PreparePresetUninstall(*migration, uninstallPath) == stock &&
+                    !PreparePresetUninstall(ordinaryActive, uninstallPath),
+                "uninstall retry accepted a backup from another catalog");
     }
     catch (const std::exception& failure)
     {

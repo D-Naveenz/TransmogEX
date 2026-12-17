@@ -2,6 +2,12 @@
 
 ## Cyberpunk 2077 2.51
 
+The December 17 12:10 launch verified the structured TransmogEX RED4ext log. It recorded two save restores with save format 277 and engine game versions 2500 and 2510. Both reported zero saved TransmogEX outfits, `migrated=no`, bridge revision 2, and `migration_disabled`. Equipment-EX loaded nine outfits with no invalid parts. These runs exercised the stock catalog path.
+
+In the December 17 11:53 launch, the player edited an outfit and successfully reloaded a manual save. The native log recorded two Equipment-EX reads with no invalid parts. Neither read reached the migrated catalog branch. The updated bridge logs both the migration flag and the restored record count before it chooses a path.
+
+In the December 17 11:44 launch, the player reported a successful wardrobe and reload test. The native log recorded two Equipment-EX reads with no invalid parts. That launch did not emit the saved catalog count. The updated bridge reports the count and initialization status in the native log before syncing.
+
 The player reported a successful follow-up test of reserved preset registration and reload. Bridge revision 2 adds a persistent outfit catalog to the TransmogEX save system and attaches it only to the live Equipment-EX state after migration. Equipment-EX remains the source for initializing and applying outfits in this revision. The bridge's persistence and write coverage still need a game test.
 
 The package uses the RED4ext 1.32 script API to register `Scripts/` relative to `TransmogEX.dll`, following the directory layout inspected in the installed Codeware 1.22.1 package. RED4ext resolves relative registrations from the plugin DLL's directory. [RED4ext script path resolution](https://github.com/WopsS/RED4ext/blob/master/src/dll/Systems/ScriptCompilationSystem.cpp)

@@ -8,7 +8,7 @@
 #include <string_view>
 #include <vector>
 
-namespace TransmogEX
+namespace TransmogEX::Wardrobe
 {
 struct OutfitPart
 {
@@ -62,6 +62,8 @@ private:
 
 std::optional<OutfitSnapshot> ConvertLegacyOutfits(const OutfitSnapshot& original);
 OutfitSnapshot ConvertForUninstall(const OutfitSnapshot& catalog);
+std::optional<OutfitSnapshot> PreparePresetUninstall(
+    const OutfitSnapshot& original, const std::filesystem::path& backupPath);
 std::optional<OutfitSnapshot> PreparePresetMigration(
     const OutfitSnapshot& original, const std::filesystem::path& backupPath);
 

@@ -76,7 +76,17 @@ public class WardrobeSystem extends ScriptableSystem {
   private persistent let reservations: array<ref<PresetReservation>>;
   private persistent let presetCatalogMigrated: Bool;
   private persistent let savedPresets: array<ref<SavedPreset>>;
+  private persistent let savedPresetCatalogReady: Bool;
   private let ready: Bool;
+  private let restored: Bool;
+  private let restoredSaveVersion: Int32;
+  private let restoredGameVersion: Int32;
+
+  private func OnRestored(saveVersion: Int32, gameVersion: Int32) {
+    this.restored = true;
+    this.restoredSaveVersion = saveVersion;
+    this.restoredGameVersion = gameVersion;
+  }
 
   public static func Get(game: GameInstance) -> ref<WardrobeSystem> {
     let systems = GameInstance.GetScriptableSystemsContainer(game);
@@ -259,11 +269,19 @@ public class WardrobeSystem extends ScriptableSystem {
 
   public func StorePresetCatalog(outfits: array<ref<SavedPreset>>) {
     if this.presetCatalogMigrated {
+      let previous = ArraySize(this.savedPresets);
       this.savedPresets = outfits;
+      this.savedPresetCatalogReady = true;
+      this.TXEX_LogCatalogStep(n"catalog_written", 0, previous, ArraySize(outfits));
     }
   }
 
   public func GetSavedPresetCount() -> Int32 = ArraySize(this.savedPresets);
+
+  public func HasSavedPresetCatalog() -> Bool =
+    this.savedPresetCatalogReady || ArraySize(this.savedPresets) > 0;
+
+  public func ReadSavedPresetCatalog() -> array<ref<SavedPreset>> = this.savedPresets;
 
   public func DeriveReservedPresetName(owner: String, title: String) -> String {
     let id = this
@@ -386,6 +404,8 @@ public class WardrobeSystem extends ScriptableSystem {
   }
 
   public func SessionReady() {
+    this.TXEX_ReportCatalogSession(this.restored, this.restoredSaveVersion, this.restoredGameVersion);
+    this.TXEX_ReportSavedCatalog(this.GetSavedPresetCount(), this.presetCatalogMigrated, this.HasSavedPresetCatalog());
     this.CheckNativePresetHandoff();
     this.RunOptionalPresetMigration();
     this.ready = true;
@@ -393,11 +413,13 @@ public class WardrobeSystem extends ScriptableSystem {
 
   @if(ModuleExists("TransmogEX.PresetMigration"))
   private func RunOptionalPresetMigration() {
+    this.TXEX_LogCatalogStep(n"compatibility_module_present", 0, 0, 0);
     TryMigratePresets(this.GetGameInstance(), this);
   }
 
   @if(!ModuleExists("TransmogEX.PresetMigration"))
   private func RunOptionalPresetMigration() {
+    this.TXEX_LogCatalogStep(n"compatibility_module_missing", 0, 0, 0);
   }
 
   private func CheckNativePresetHandoff() {
@@ -426,7 +448,9 @@ public class WardrobeSystem extends ScriptableSystem {
   }
 
   public func SessionEnding() {
+    this.TXEX_LogCatalogStep(n"session_ending", 0, this.GetSavedPresetCount(), 0);
     this.ready = false;
+    this.restored = false;
   }
 }
 

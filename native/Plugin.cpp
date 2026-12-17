@@ -5,7 +5,11 @@
 #include <RED4ext/Api/v1/Sdk.hpp>
 #include <RED4ext/Api/v1/Version.hpp>
 
-#include "PresetNative.hpp"
+#include "Utilities/Log.hpp"
+#include "Wardrobe/PresetNative.hpp"
+
+using TransmogEX::Utilities::Log;
+using TransmogEX::Utilities::LogLevel;
 
 RED4EXT_C_EXPORT std::uint32_t RED4EXT_CALL Supports()
 {
@@ -27,14 +31,15 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(
 {
     if (reason == RED4ext::v1::EMainReason::Load)
     {
+        Log::Initialize(handle, *sdk->logger);
         if (!sdk->scripts->Add(handle, L"Scripts"))
         {
-            sdk->logger->Error(handle, "Could not register the Scripts directory beside TransmogEX.dll.");
+            Log::Write(LogLevel::Error, "Could not register the Scripts directory beside TransmogEX.dll.");
             return false;
         }
 
-        TransmogEX::RegisterPresetNative(handle, *sdk);
-        sdk->logger->Info(handle, "TransmogEX initialized");
+        TransmogEX::Wardrobe::RegisterPresetNative();
+        Log::Write(LogLevel::Info, "TransmogEX initialized");
     }
 
     return true;

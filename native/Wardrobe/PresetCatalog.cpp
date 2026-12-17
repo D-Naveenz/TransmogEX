@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <set>
 
-namespace TransmogEX
+namespace TransmogEX::Wardrobe
 {
 bool IsValidModId(std::string_view id) noexcept
 {
@@ -115,6 +115,10 @@ OutfitSnapshot ConvertForUninstall(const OutfitSnapshot& catalog)
         result.activePreset.clear();
         result.activeParts.clear();
     }
+    else if (active)
+    {
+        result.activePreset = active->displayName;
+    }
     std::erase_if(result.outfits, [](const auto& outfit) { return !outfit.reservedBy.empty(); });
     for (auto& outfit : result.outfits)
     {
@@ -123,6 +127,21 @@ OutfitSnapshot ConvertForUninstall(const OutfitSnapshot& catalog)
         outfit.credentialHash = 0;
     }
     return result;
+}
+
+std::optional<OutfitSnapshot> PreparePresetUninstall(
+    const OutfitSnapshot& original, const std::filesystem::path& backupPath)
+{
+    auto converted = ConvertForUninstall(original);
+    std::set<std::string, std::less<>> names;
+    for (const auto& outfit : converted.outfits)
+    {
+        if (!IsValidDisplayName(outfit.name) || !names.insert(outfit.name).second)
+            return std::nullopt;
+    }
+    if (!WriteVerifiedPresetBackup(backupPath, original) && ReadPresetBackup(backupPath) != original)
+        return std::nullopt;
+    return converted;
 }
 
 std::optional<OutfitSnapshot> PreparePresetMigration(

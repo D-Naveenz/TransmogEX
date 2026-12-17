@@ -16,6 +16,8 @@ The DLL uses RED4ext's x64 ABI. `Supports` identifies the loader API, `Query` fi
 
 ## Configure, build, and stage
 
+`native/Plugin.cpp` owns RED4ext startup and initializes the shared logger in `native/Utilities/`. Wardrobe owns preset catalog logic, backups, and the RTTI bridge in `native/Wardrobe/`. The catalog and backup library builds without the RED4ext SDK for engine-independent tests.
+
 Install the Visual Studio 2026 Desktop development with C++ workload with MSVC 14.52 or later and the Windows SDK. Use CMake 4.2 or later and Git. The local setup uses MSVC 14.52 and the Visual Studio-bundled CMake 4.3.1. The Visual Studio installer also provides vcpkg. [Visual Studio 2026 CMake generator](https://cmake.org/cmake/help/v4.2/generator/Visual%20Studio%2018%202026.html)
 
 Run these commands from the repository root in Developer PowerShell for Visual Studio.
@@ -79,9 +81,13 @@ For the native preset handoff check, open a disposable 2.51 save with Equipment-
 
 ### Compile the Equipment-EX catalog adapter offline
 
+Read the active launch's `red4ext/logs/transmogex-*.log` to diagnose a catalog load. The `session` number groups events until the next session starts. `session_ready` includes save-format and game version numbers when the engine calls `OnRestored`. This callback does not supply the selected save slot. `catalog_state` reports migration and initialization flags, followed by the compatibility module and bridge checks. Search by `preset_tx` to follow an attempted conversion or restore from begin through backup verification and commit. `catalog_written` reports the previous and new record counts. Counts and backup paths are logged without outfit names, item contents, or credentials.
+
 The compatibility directory tracks the complete Equipment-EX 1.3.3 replacement and its upstream MIT notice. After staging Release, run `./compatibility/EquipmentEx/Deploy-EquipmentExCompatibility.ps1 -GameRoot '<game root>'` with the game closed. The deployer verifies the installed version, saves the untouched script under `out/equipment-ex-deployments/`, and backs up the previous deployment before installing the new files. If upgrading an earlier trial patch, pass the untouched 1.3.3 script with `-OriginalScript`. The command prints both backup paths.
 
-Deploy the tracked Equipment-EX replacement and optional TransmogEX module together. To test the save-owned catalog, load a disposable migrated save and compare `WardrobeSystem.GetSavedPresetCount()` with the number of named Equipment-EX outfits. Create, edit, copy, and delete an outfit, then make and reload a manual save. Check the `PresetCatalog` log for the expected record count restored before the bridge synchronizes with Equipment-EX.
+Deploy the tracked Equipment-EX replacement and optional TransmogEX module together. To test the save-owned catalog, load a disposable migrated save and compare `WardrobeSystem.GetSavedPresetCount()` with the number of named Equipment-EX outfits. Create, edit, copy, and delete an outfit, then make and reload a manual save. Check the TransmogEX RED4ext log for the expected restored record count and `initialized: yes` before Equipment-EX sync.
+
+For a separate handoff test, make a copy of a save with an initialized catalog. With the game closed, restore stock `EquipmentEx.reds` and move the optional `PresetMigration.reds` out of the game's script directories. Keep the TransmogEX Release build installed. Load the copy, create an outfit, and make a manual save. Close the game and redeploy the compatibility build. Load that manual save and check for a verified catalog backup and for the TransmogEX-saved list to return. The equipped appearance should stay in place.
 
 Use the tracked `compatibility/EquipmentEx/EquipmentEx.reds` in the offline compiler input list in place of the copied stock script. Keep the copied Equipment-EX global and localization scripts. Copy the Equipment-EX catalog consumer from `tests/redscript` into the offline workspace with a `.reds` extension.
 

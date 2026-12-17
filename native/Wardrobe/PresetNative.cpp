@@ -1,5 +1,6 @@
 #include "PresetNative.hpp"
 #include "PresetCatalog.hpp"
+#include "Utilities/Log.hpp"
 
 #include <RED4ext/RED4ext.hpp>
 #include <RED4ext/RTTITypes.hpp>
@@ -7,18 +8,27 @@
 #include <RED4ext/Scripting/Utils.hpp>
 
 #include <bit>
+#include <atomic>
 #include <chrono>
 #include <initializer_list>
 
-namespace TransmogEX
+namespace TransmogEX::Wardrobe
 {
 namespace
 {
-RED4ext::v1::PluginHandle pluginHandle{};
-const RED4ext::v1::Logger* logger{};
+using Utilities::Log;
+using Utilities::LogLevel;
 thread_local std::optional<OutfitSnapshot> migrationInput;
 thread_local std::optional<OutfitSnapshot> migrationResult;
 thread_local bool migrationInvalid = false;
+std::atomic_uint32_t nextSession{};
+std::atomic_uint32_t nextTransaction{};
+thread_local std::uint32_t transaction{};
+thread_local bool backupOnly{};
+thread_local bool backupVerified{};
+thread_local std::chrono::steady_clock::time_point transactionStarted;
+
+const char* YesNo(bool value) { return value ? "yes" : "no"; }
 
 template <typename... Args>
 void ReadArgs(RED4ext::CStackFrame* frame, Args&... args)
@@ -45,7 +55,8 @@ std::filesystem::path GetPresetCache()
            "red4ext" / "plugins" / "TransmogEX" / "cache";
 }
 
-void BeginMigration(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* result, std::int64_t)
+template<bool requireMigrationMarker>
+void BeginCatalogSnapshot(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* result, std::int64_t)
 {
     bool active{};
     RED4ext::CName activeName;
@@ -56,20 +67,47 @@ void BeginMigration(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* re
     migrationInput.reset();
     migrationResult.reset();
     migrationInvalid = false;
+    transaction = ++nextTransaction;
+    transactionStarted = std::chrono::steady_clock::now();
+    backupOnly = !requireMigrationMarker;
+    backupVerified = false;
+    Log::Write(LogLevel::Info, "session=%u preset_tx=%u phase=begin operation=%s active=%s named=%s", nextSession.load(), transaction,
+                  backupOnly ? "catalog_restore" : "migration", YesNo(active), YesNo(activeName.hash != 0));
     try
     {
         const auto cache = GetPresetCache();
-        std::error_code error;
-        if (cache.empty() || !std::filesystem::is_regular_file(cache.parent_path() / "preset-migration-enabled.txt", error))
+        if (cache.empty())
+        {
+            Log::Write(LogLevel::Error, "preset_tx=%u phase=begin result=rejected reason=cache_path_unavailable", transaction);
             return;
+        }
+        if constexpr (requireMigrationMarker)
+        {
+            std::error_code error;
+            if (!std::filesystem::is_regular_file(cache.parent_path() / "preset-migration-enabled.txt", error))
+            {
+                if (error && error != std::errc::no_such_file_or_directory)
+                    Log::Write(LogLevel::Warning, "preset_tx=%u phase=begin result=skipped reason=marker_check_failed code=%d",
+                                  transaction, error.value());
+                else
+                    Log::Write(LogLevel::Info, "preset_tx=%u phase=begin result=skipped reason=migration_disabled", transaction);
+                return;
+            }
+        }
         migrationInput.emplace();
         migrationInput->active = active;
         migrationInput->activePreset = ReadName(activeName);
         *result = !activeName.hash || !migrationInput->activePreset.empty();
+        if (!*result)
+        {
+            Log::Write(LogLevel::Warning, "preset_tx=%u phase=begin result=rejected reason=unresolved_active_name", transaction);
+            migrationInput.reset();
+        }
     }
     catch (const std::exception&)
     {
         migrationInput.reset();
+        Log::Write(LogLevel::Error, "preset_tx=%u phase=begin result=failed reason=snapshot_exception", transaction);
     }
 }
 
@@ -83,14 +121,20 @@ void AddMigrationOutfit(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void
     try
     {
         auto ownerText = ReadName(owner);
-        if (owner.hash && ownerText.empty())
+        auto presetName = ReadName(name);
+        if (presetName.empty() || (owner.hash && ownerText.empty()))
+        {
             migrationInvalid = true;
-        migrationInput->outfits.push_back({ReadName(name), ReadName(title), std::move(ownerText),
+            Log::Write(LogLevel::Warning, "preset_tx=%u phase=collect result=invalid reason=unresolved_preset_identity index=%zu",
+                          transaction, migrationInput->outfits.size());
+        }
+        migrationInput->outfits.push_back({std::move(presetName), ReadName(title), std::move(ownerText),
             credential.hash, {}, {}, std::bit_cast<std::uint32_t>(timestamp)});
     }
     catch (const std::exception&)
     {
         migrationInvalid = true;
+        Log::Write(LogLevel::Warning, "preset_tx=%u phase=collect result=invalid reason=outfit_exception", transaction);
     }
 }
 
@@ -104,6 +148,9 @@ void AddMigrationPart(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*,
         return;
     if (!item.IsValid() || !slot.IsValid() || (!active && migrationInput->outfits.empty()))
     {
+        if (!migrationInvalid)
+            Log::Write(LogLevel::Warning, "preset_tx=%u phase=collect result=invalid item_valid=%s slot_valid=%s active_part=%s",
+                          transaction, YesNo(item.IsValid()), YesNo(slot.IsValid()), YesNo(active));
         migrationInvalid = true;
         return;
     }
@@ -115,38 +162,76 @@ void AddMigrationPart(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*,
     catch (const std::exception&)
     {
         migrationInvalid = true;
+        Log::Write(LogLevel::Warning, "preset_tx=%u phase=collect result=invalid reason=part_exception", transaction);
     }
 }
 
-void PrepareMigration(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* result, std::int64_t)
+template<bool convert>
+void PrepareCatalogSnapshot(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* result, std::int64_t)
 {
     ++frame->code;
     if (!result)
         return;
     *result = false;
     if (!migrationInput || migrationInvalid)
+    {
+        Log::Write(LogLevel::Warning, "preset_tx=%u phase=prepare result=rejected reason=invalid_snapshot", transaction);
         return;
+    }
     try
     {
+        std::size_t parts{}, reserved{};
+        for (const auto& outfit : migrationInput->outfits)
+        {
+            parts += outfit.parts.size();
+            reserved += !outfit.reservedBy.empty();
+        }
+        Log::Write(LogLevel::Info, "preset_tx=%u phase=prepare outfits=%zu reserved=%zu parts=%zu active_parts=%zu",
+                      transaction, migrationInput->outfits.size(), reserved, parts, migrationInput->activeParts.size());
         const auto cache = GetPresetCache();
         if (cache.empty())
+        {
+            Log::Write(LogLevel::Error, "preset_tx=%u phase=backup result=failed reason=cache_path_unavailable", transaction);
             return;
+        }
         std::filesystem::create_directories(cache);
         const auto stamp = std::chrono::system_clock::now().time_since_epoch().count();
         const auto backup = cache / ("presets-" + std::to_string(stamp) + "-" +
                                      std::to_string(GetCurrentProcessId()) + ".txex");
-        migrationResult = PreparePresetMigration(*migrationInput, backup);
-        if (!migrationResult)
+        if constexpr (convert)
         {
-            logger->Error(pluginHandle, "Preset migration stopped before commit. Conversion or backup verification failed.");
+            migrationResult = PreparePresetMigration(*migrationInput, backup);
+            *result = migrationResult.has_value();
+        }
+        else
+        {
+            *result = WriteVerifiedPresetBackup(backup, *migrationInput);
+        }
+        if (!*result)
+        {
+            Log::Write(LogLevel::Error, "preset_tx=%u phase=prepare result=failed reason=conversion_or_backup_verification",
+                           transaction);
             return;
         }
-        logger->InfoWF(pluginHandle, L"Verified preset migration backup: %ls", backup.c_str());
-        *result = true;
+        backupVerified = true;
+        Log::Info(L"preset_tx=%u phase=backup result=verified path=%ls", transaction, backup.c_str());
+        if (migrationResult)
+        {
+            std::size_t renamed{};
+            for (std::size_t index = 0; index < migrationResult->outfits.size(); ++index)
+                renamed += migrationResult->outfits[index].name != migrationInput->outfits[index].name;
+            Log::Write(LogLevel::Info, "preset_tx=%u phase=convert result=prepared outfits=%zu renamed=%zu",
+                          transaction, migrationResult->outfits.size(), renamed);
+        }
+    }
+    catch (const std::filesystem::filesystem_error& error)
+    {
+        Log::Write(LogLevel::Error, "preset_tx=%u phase=backup result=failed reason=filesystem_error code=%d",
+                       transaction, error.code().value());
     }
     catch (const std::exception&)
     {
-        logger->Error(pluginHandle, "Preset migration could not prepare its backup.");
+        Log::Write(LogLevel::Error, "preset_tx=%u phase=prepare result=failed reason=exception", transaction);
     }
 }
 
@@ -169,10 +254,12 @@ void EndMigration(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, std
 {
     bool committed{};
     ReadArgs(frame, committed);
-    if (committed)
-        logger->Info(pluginHandle, "Preset migration applied to the loaded catalog.");
-    else if (migrationResult)
-        logger->Warn(pluginHandle, "Preset migration was prepared but the catalog replacement was rejected.");
+    const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - transactionStarted).count();
+    const auto level = committed ? LogLevel::Info : LogLevel::Warning;
+    Log::Write(level, "preset_tx=%u phase=end operation=%s result=%s backup_verified=%s elapsed_ms=%lld", transaction,
+        backupOnly ? "catalog_restore" : "migration", committed ? "committed" : "aborted",
+        YesNo(backupVerified), static_cast<long long>(elapsed));
     migrationInput.reset();
     migrationResult.reset();
 }
@@ -205,7 +292,7 @@ void DeriveReservedPresetName(RED4ext::IScriptable*, RED4ext::CStackFrame* frame
     }
     catch (...)
     {
-        logger->Error(pluginHandle, "Could not derive the reserved preset name.");
+        Log::Write(LogLevel::Error, "Could not derive the reserved preset name.");
     }
 }
 
@@ -229,8 +316,41 @@ void ReportHandoff(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, st
     RED4ext::GetParameter(frame, &checked);
     RED4ext::GetParameter(frame, &invalid);
     ++frame->code;
-    logger->InfoF(pluginHandle, "Read-only Equipment-EX handoff: %d outfits, %d parts, %d invalid parts.",
+    Log::Write(LogLevel::Info, "Read-only Equipment-EX handoff: %d outfits, %d parts, %d invalid parts.",
                   count, checked, invalid);
+}
+
+void ReportSavedCatalog(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, std::int64_t)
+{
+    std::int32_t count{};
+    bool migrated{}, initialized{};
+    ReadArgs(frame, count, migrated, initialized);
+    Log::Write(LogLevel::Info, "session=%u event=catalog_state saved_outfits=%d migrated=%s initialized=%s",
+                  nextSession.load(), count, YesNo(migrated), YesNo(initialized));
+}
+
+void ReportCatalogSession(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, std::int64_t)
+{
+    bool restored{};
+    std::int32_t saveVersion{}, gameVersion{};
+    ReadArgs(frame, restored, saveVersion, gameVersion);
+    const auto session = ++nextSession;
+    if (restored)
+        Log::Write(LogLevel::Info, "session=%u event=session_ready source=save save_version=%d game_version=%d",
+                      session, saveVersion, gameVersion);
+    else
+        Log::Write(LogLevel::Info, "session=%u event=session_ready source=unreported", session);
+}
+
+void LogCatalogStep(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, std::int64_t)
+{
+    RED4ext::CName event;
+    std::int32_t severity{}, input{}, output{};
+    ReadArgs(frame, event, severity, input, output);
+    const auto* label = event.hash ? RED4ext::CNamePool::Get(event) : nullptr;
+    const auto level = severity == 2 ? LogLevel::Error : severity == 1 ? LogLevel::Warning : LogLevel::Info;
+    Log::Write(level, "session=%u event=%s input=%d output=%d", nextSession.load(),
+        label ? label : "catalog_event_unknown", input, output);
 }
 
 void RegisterMembers()
@@ -239,7 +359,7 @@ void RegisterMembers()
     auto* systemClass = rtti->GetClass(RED4ext::game::ScriptableSystem::NAME);
     if (!systemClass)
     {
-        logger->Error(pluginHandle, "Could not register the preset handoff methods on ScriptableSystem.");
+        Log::Write(LogLevel::Error, "Could not register the preset handoff methods on ScriptableSystem.");
         return;
     }
     const RED4ext::CBaseFunction::Flags nativeFlags = {.isNative = true};
@@ -278,12 +398,20 @@ void RegisterMembers()
             function->AddParam(type, parameter);
         systemClass->RegisterFunction(function);
     };
-    addMigrationMethod("TXEX_BeginMigration", BeginMigration, "Bool", {{"Bool", "active"}, {"CName", "activeName"}});
+    addMigrationMethod("TXEX_BeginMigration", BeginCatalogSnapshot<true>, "Bool", {{"Bool", "active"}, {"CName", "activeName"}});
+    addMigrationMethod("TXEX_BeginCatalogBackup", BeginCatalogSnapshot<false>, "Bool", {{"Bool", "active"}, {"CName", "activeName"}});
     addMigrationMethod("TXEX_AddMigrationOutfit", AddMigrationOutfit, nullptr,
         {{"CName", "name"}, {"CName", "title"}, {"CName", "owner"}, {"CName", "credential"}, {"Float", "timestamp"}});
     addMigrationMethod("TXEX_AddMigrationPart", AddMigrationPart, nullptr,
         {{"Bool", "active"}, {rtti->GetType("gameItemID") ? "gameItemID" : "ItemID", "item"}, {"TweakDBID", "slot"}});
-    addMigrationMethod("TXEX_PrepareMigration", PrepareMigration, "Bool", {});
+    addMigrationMethod("TXEX_PrepareMigration", PrepareCatalogSnapshot<true>, "Bool", {});
+    addMigrationMethod("TXEX_PrepareCatalogBackup", PrepareCatalogSnapshot<false>, "Bool", {});
+    addMigrationMethod("TXEX_ReportSavedCatalog", ReportSavedCatalog, nullptr,
+        {{"Int32", "count"}, {"Bool", "migrated"}, {"Bool", "initialized"}});
+    addMigrationMethod("TXEX_ReportCatalogSession", ReportCatalogSession, nullptr,
+        {{"Bool", "restored"}, {"Int32", "saveVersion"}, {"Int32", "gameVersion"}});
+    addMigrationMethod("TXEX_LogCatalogStep", LogCatalogStep, nullptr,
+        {{"CName", "event"}, {"Int32", "severity"}, {"Int32", "input"}, {"Int32", "output"}});
     addMigrationMethod("TXEX_MigrationName", MigrationName, "CName", {{"Int32", "index"}});
     addMigrationMethod("TXEX_EndMigration", EndMigration, nullptr, {{"Bool", "committed"}});
     addMigrationMethod("TXEX_DeriveReservedPresetName", DeriveReservedPresetName, "CName",
@@ -291,10 +419,8 @@ void RegisterMembers()
 }
 }
 
-void RegisterPresetNative(RED4ext::v1::PluginHandle handle, const RED4ext::v1::Sdk& sdk)
+void RegisterPresetNative()
 {
-    pluginHandle = handle;
-    logger = sdk.logger;
     RED4ext::CRTTISystem::Get()->AddPostRegisterCallback(RegisterMembers);
 }
 }

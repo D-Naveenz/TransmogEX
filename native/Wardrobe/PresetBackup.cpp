@@ -5,7 +5,7 @@
 #include <fstream>
 #include <sstream>
 
-namespace TransmogEX
+namespace TransmogEX::Wardrobe
 {
 namespace
 {

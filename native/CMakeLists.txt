@@ -1,8 +1,8 @@
-add_library(transmogex_presets STATIC PresetCatalog.cpp PresetBackup.cpp)
+add_library(transmogex_presets STATIC Wardrobe/PresetCatalog.cpp Wardrobe/PresetBackup.cpp)
 set_target_properties(transmogex_presets PROPERTIES CXX_SCAN_FOR_MODULES OFF)
 target_include_directories(transmogex_presets PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 
-add_library(TransmogEX SHARED Plugin.cpp PresetNative.cpp)
+add_library(TransmogEX SHARED Plugin.cpp Wardrobe/PresetNative.cpp)
 set_target_properties(TransmogEX PROPERTIES CXX_SCAN_FOR_MODULES OFF)
 target_link_libraries(TransmogEX PRIVATE RED4ext::SDK transmogex_presets)
 target_compile_definitions(TransmogEX PRIVATE
