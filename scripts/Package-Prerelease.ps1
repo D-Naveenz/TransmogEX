@@ -10,6 +10,10 @@ $ErrorActionPreference = 'Stop'
 $repository = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $build = [IO.Path]::GetFullPath($BuildDirectory, $repository)
 $version = (Get-Content -LiteralPath (Join-Path $build 'TransmogEX-version.txt') -Raw).Trim()
+$sourceVersion = (Get-Content -LiteralPath (Join-Path $repository 'VERSION') -Raw).Trim()
+if ($sourceVersion -cne $version) {
+    throw 'The Release build version differs from VERSION. Rebuild before packaging.'
+}
 if ($version -notmatch '^\d+\.\d+\.\d+(-alpha\.[1-9][0-9]*)?$') {
     throw "Unexpected release version: $version"
 }
@@ -30,7 +34,7 @@ if ($LASTEXITCODE -ne 0) {
 $compatibility = Join-Path $stage 'compatibility'
 [IO.Directory]::CreateDirectory($compatibility) | Out-Null
 Copy-Item -LiteralPath (Join-Path $repository 'compatibility/EquipmentEx') -Destination $compatibility -Recurse
-foreach ($file in @('README.md', 'CHANGELOG.md', 'LICENSE.txt')) {
+foreach ($file in @('README.md', 'CHANGELOG.md', 'LICENSE.txt', 'VERSION')) {
     Copy-Item -LiteralPath (Join-Path $repository $file) -Destination $stage
 }
 Copy-Item -LiteralPath (Join-Path $repository 'docs') -Destination $stage -Recurse
@@ -48,6 +52,7 @@ $expected = @(
     'README.md'
     'CHANGELOG.md'
     'LICENSE.txt'
+    'VERSION'
     'scripts/redscript/README.md'
 )
 foreach ($source in @(

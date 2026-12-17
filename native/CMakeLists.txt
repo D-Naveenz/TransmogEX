@@ -5,6 +5,9 @@ target_include_directories(transmogex_presets PUBLIC "${CMAKE_CURRENT_SOURCE_DIR
 add_library(TransmogEX SHARED Plugin.cpp Wardrobe/PresetNative.cpp)
 set_target_properties(TransmogEX PROPERTIES CXX_SCAN_FOR_MODULES OFF)
 target_link_libraries(TransmogEX PRIVATE RED4ext::SDK transmogex_presets)
+target_link_options(TransmogEX PRIVATE
+  "$<$<CONFIG:Release>:/DEBUG:FULL;/OPT:REF;/OPT:ICF;/INCREMENTAL:NO;/PDBALTPATH:%_PDB%>"
+)
 target_compile_definitions(TransmogEX PRIVATE
   TRANSMOGEX_VERSION_MAJOR=${PROJECT_VERSION_MAJOR}
   TRANSMOGEX_VERSION_MINOR=${PROJECT_VERSION_MINOR}
@@ -36,6 +39,7 @@ if(BUILD_TESTING)
     COMMAND "${CMAKE_COMMAND}"
       "-DDUMPBIN=${TRANSMOGEX_DUMPBIN}"
       "-DPLUGIN=$<TARGET_FILE:TransmogEX>"
+      "-DRELEASE_PDB=$<$<CONFIG:Release>:$<TARGET_PDB_FILE:TransmogEX>>"
       "-DNATIVE_SCRIPT=${PROJECT_SOURCE_DIR}/scripts/redscript/NativePresetService.reds"
       -P "${PROJECT_SOURCE_DIR}/cmake/VerifyPlugin.cmake"
   )

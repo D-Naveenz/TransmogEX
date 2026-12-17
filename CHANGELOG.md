@@ -4,6 +4,10 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ## Unreleased
 
+- Validate pull requests before merge. On a merge into master, commit the next alpha version, build that commit, and draft its GitHub prerelease.
+- Optimize Release builds with MSVC link-time optimization and retain matching PDBs separately from the game package.
+- Add opt-in C++ formatting, build cleanup, and VS Code debugging configurations.
+
 - Build against the RED4ext SDK update for Cyberpunk 2077 2.51 and adapt the Wardrobe native callbacks to its revised signature.
 - Organize redscript features and public modules by namespace. The Equipment-EX installer backs up and removes retired alpha.1 script copies during an upgrade.
 - Add a PowerShell build and packaging command, Windows CI, and draft GitHub releases for matching version tags.

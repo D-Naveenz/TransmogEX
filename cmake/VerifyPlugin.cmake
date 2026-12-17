@@ -23,10 +23,14 @@ if(NOT inspection MATCHES "[\n]File Type: DLL[\n]" OR NOT inspection MATCHES "86
   message(FATAL_ERROR "Expected an x64 DLL: ${PLUGIN}")
 endif()
 
+if(RELEASE_PDB AND (NOT EXISTS "${RELEASE_PDB}" OR NOT inspection MATCHES "RSDS,[^\n]*, TransmogEX\\.pdb"))
+  message(FATAL_ERROR "Release DLL must reference its separate TransmogEX.pdb by filename.")
+endif()
+
 foreach(entry IN ITEMS Main Query Supports)
-  # Debug exports can include DUMPBIN's annotation for an incremental-link thunk.
-  set(export_name "${entry}([ \t]+=[ \t]+@ILT\\+[0-9]+\\(${entry}\\))?")
-  set(export_row "[\n][ \t]+[0-9]+[ \t]+[0-9A-Fa-f]+[ \t]+[0-9A-Fa-f]+[ \t]+${export_name}[ \t]*[\n]")
+  # With symbols loaded, DUMPBIN appends the name at the RVA after the export.
+  # It can be a Debug thunk or another symbol folded into the same Release RVA.
+  set(export_row "[\n][ \t]+[0-9]+[ \t]+[0-9A-Fa-f]+[ \t]+[0-9A-Fa-f]+[ \t]+${entry}([ \t]+=[ \t]+[^\n]+)?[ \t]*[\n]")
   if(NOT inspection MATCHES "${export_row}")
     message(FATAL_ERROR "Missing RED4ext export ${entry}: ${PLUGIN}")
   endif()

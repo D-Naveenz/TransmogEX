@@ -6,3 +6,7 @@
 - The copied redscript 0.5.32 compiler compiled the 2.51 stack with stock Equipment-EX and with the tracked replacements and migration adapter. Both passes included the public REDscript consumers. The patched pass also included the catalog consumer.
 - Verified the archive contents and SHA-256. The extracted installer passed clean install, alpha.1 upgrade, rejection of a modified retired file, recovery after an installation failure, reinstall, and stock restoration.
 - Verified the installed build and bridge file hashes and confirmed the former Wardrobe folder contains only its save system script. The in-game check requires a user-launched session. Hosted checks start when the workflow reaches GitHub.
+
+## Release build verification
+
+On the same checkout with MSVC 19.52.37029 and Ninja Multi-Config, the prior Release flags produced a 404,992-byte DLL. The new Release flags, including `/GL` and `/LTCG`, produced a 402,944-byte DLL. Both use the static runtime. Windows DbgHelp reported the same GUID and age for the optimized DLL and its separate PDB. The DLL references the PDB by filename. The ZIP contains the runtime files, and the release workflow keeps the PDB in a separate symbols artifact.

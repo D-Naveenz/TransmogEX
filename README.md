@@ -6,7 +6,7 @@ The first core feature suppresses V's built-in default underwear when **Nudity C
 
 ## Install
 
-**TransmogEX 0.2.0-alpha.1** targets Cyberpunk 2077 2.51 (`3.0.88.65183`). Install Equipment-EX 1.3.3 and its dependencies, RED4ext 1.32.1, redscript 0.5.32, Codeware 1.22.1, Cyber Engine Tweaks 1.39.2, and an Input Loader build for 2.51. These are the versions used for verification. [Input Loader 0.2.7](https://www.nexusmods.com/cyberpunk2077/mods/4575?tab=files)
+**TransmogEX** targets Cyberpunk 2077 2.51 (`3.0.88.65183`). Install Equipment-EX 1.3.3 and its dependencies, RED4ext 1.32.1, redscript 0.5.32, Codeware 1.22.1, Cyber Engine Tweaks 1.39.2, and an Input Loader build for 2.51. These are the versions used for verification. [Input Loader 0.2.7](https://www.nexusmods.com/cyberpunk2077/mods/4575?tab=files)
 
 1. Quit Cyberpunk 2077 and extract the ZIP outside the game folder.
 2. If upgrading from an old TransmogEX package, remove its loose `r6/scripts/TransmogEX/` scripts. If using a previous development compatibility patch, restore both original Equipment-EX scripts before running the packaged installer.
