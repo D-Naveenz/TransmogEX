@@ -81,6 +81,7 @@ public class WardrobeSystem extends ScriptableSystem {
   private persistent let savedPresetCatalogReady: Bool;
   private persistent let presetUninstallPrepared: Bool;
   private let ready: Bool;
+  private let catalogConnected: Bool;
   private let preparedManualSaveConfirmed: Bool;
   private let directControls: wref<WardrobeEditControls>;
   private let directDraftWrite: CName;
@@ -106,6 +107,16 @@ public class WardrobeSystem extends ScriptableSystem {
   public static func IsEquipmentOutfitSystemReady(game: GameInstance) -> Bool = IsDefined(OutfitSystem.GetInstance(game));
 
   public func IsReady() -> Bool = this.ready;
+
+  public func CanWriteReservedPresets() -> Bool =
+    this.ready && !this.HasUnsupportedPresetCatalog() && !this.IsPresetUninstallPrepared()
+    && this.IsCatalogAvailableForReservedWrites();
+
+  @if(ModuleExists("TransmogEX.PresetMigration"))
+  private func IsCatalogAvailableForReservedWrites() -> Bool = this.catalogConnected;
+
+  @if(!ModuleExists("TransmogEX.PresetMigration"))
+  private func IsCatalogAvailableForReservedWrites() -> Bool = true;
 
   public func CanChangeAppearance() -> Bool {
     return this.ready
@@ -354,6 +365,7 @@ public class WardrobeSystem extends ScriptableSystem {
       let previous = ArraySize(this.savedPresets);
       this.savedPresets = outfits;
       this.savedPresetCatalogReady = true;
+      this.catalogConnected = true;
       this
         .TXEX_LogCatalogStep(n"catalog_written", 0, previous, ArraySize(outfits));
     }
@@ -444,18 +456,6 @@ public class WardrobeSystem extends ScriptableSystem {
       && Equals(entry.credential, StringToName(credential));
   }
 
-  private func IsReplacementHandled(id: CName) -> Bool {
-    let entry = this.Find(id);
-    return IsDefined(entry) && entry.replacementHandled;
-  }
-
-  private func MarkReplacementHandled(id: CName) {
-    let entry = this.Find(id);
-    if IsDefined(entry) {
-      entry.replacementHandled = true;
-    }
-  }
-
   private func RecordPreset(id: CName, title: String, owner: String, credential: String) {
     if !IsDefined(this.Find(id)) {
       let entry = new PresetReservation();
@@ -463,7 +463,6 @@ public class WardrobeSystem extends ScriptableSystem {
       entry.title = StringToName(title);
       entry.owner = StringToName(owner);
       entry.credential = StringToName(credential);
-      entry.replacementHandled = this.HasMigratedPresetCatalog();
       ArrayPush(this.reservations, entry);
     }
   }
@@ -545,6 +544,7 @@ public class WardrobeSystem extends ScriptableSystem {
   public func SessionEnding() {
     this.TXEX_LogCatalogStep(n"session_ending", 0, this.GetSavedPresetCount(), 0);
     this.ready = false;
+    this.catalogConnected = false;
     this.preparedManualSaveConfirmed = false;
     this.directControls = null;
     this.directDraftWrite = n"";

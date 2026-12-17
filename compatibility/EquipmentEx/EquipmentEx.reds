@@ -1423,11 +1423,20 @@ public class OutfitSystem extends ScriptableSystem {
       this.m_lastUsedOutfit = n"";
       return;
     }
+    if this.m_state.IsOutfit(this.m_lastUsedOutfit) {
+      return;
+    }
     for outfit in this.m_state.GetOutfits() {
       if this.m_state.IsOutfit(outfit.GetName()) {
         this.m_lastUsedOutfit = outfit.GetName();
         return;
       }
+    }
+  }
+
+  public func TXEX_RememberEquippedOutfit(name: CName) {
+    if this.m_state.IsActive() && this.m_state.IsOutfit(name) {
+      this.SetLastUsedOutfit(name);
     }
   }
 
@@ -4069,6 +4078,9 @@ class OutfitManagerController extends inkLogicController {
       let current: wref<WardrobeEditControls> = this.m_txexPanel.GetControls();
       if Equals(source, current) && this.m_txexPanel.Update() {
         this.RefreshList(true);
+        if !this.m_txexPanel.IsEditing() {
+          this.m_outfitSystem.TXEX_RememberEquippedOutfit(this.m_txexPanel.GetSelectedPreset());
+        }
       }
     }
   }
@@ -4145,6 +4157,9 @@ class OutfitManagerController extends inkLogicController {
   }
 
   protected func PopulateList() {
+    if IsDefined(this.m_txexPanel) {
+      this.m_txexPanel.CheckSelection();
+    }
     let saveAction = new OutfitListEntryData();
     saveAction.Title = GetLocalizedTextByKey(n"UI-Wardrobe-SaveSet");
     saveAction.Color = n"MainColors.ActiveBlue";
@@ -4154,7 +4169,7 @@ class OutfitManagerController extends inkLogicController {
     unequipAction.Title = GetLocalizedTextByKey(n"UI-Wardrobe-NoOutfit");
     unequipAction.Action = OutfitListAction.Unequip;
     unequipAction.IsSelectable = true;
-    unequipAction.IsSelected = !this.m_outfitSystem.IsActive();
+    unequipAction.IsSelected = !this.m_outfitSystem.IsActive() && !this.TXEX_IsEditing();
     unequipAction.Postition = 2;
     if IsDefined(this.m_txexPanel) {
       saveAction.TXEX_Controls = this.m_txexPanel.GetControls();
@@ -4175,7 +4190,7 @@ class OutfitManagerController extends inkLogicController {
     outfitEntry.Title = NameToString(outfitName);
     outfitEntry.IsRemovable = true;
     outfitEntry.IsSelectable = true;
-    outfitEntry.IsSelected = this.m_outfitSystem.IsEquipped(outfitEntry.Name);
+    outfitEntry.IsSelected = this.IsPresetRowSelected(outfitName);
     if IsDefined(this.m_txexPanel) {
       outfitEntry.TXEX_Controls = this.m_txexPanel.GetControls();
       outfitEntry.IsRemovable = this.m_txexPanel.CanDelete(outfitName);
@@ -4207,11 +4222,20 @@ class OutfitManagerController extends inkLogicController {
       for data in this.m_outfitListDataSource.GetArray() {
         let outfitEntry = data as OutfitListEntryData;
         if outfitEntry.IsSelectable {
-          outfitEntry.IsSelected = (Equals(outfitEntry.Action, OutfitListAction.Unequip) ? !this.m_outfitSystem.IsActive() : this.m_outfitSystem.IsEquipped(outfitEntry.Name));
+          outfitEntry.IsSelected = Equals(outfitEntry.Action, OutfitListAction.Unequip)
+            ? !this.m_outfitSystem.IsActive() && !this.TXEX_IsEditing()
+            : this.IsPresetRowSelected(outfitEntry.Name);
         }
       }
     }
     this.QueueEvent(new OutfitListRefresh());
+  }
+
+  private func IsPresetRowSelected(id: CName) -> Bool {
+    if IsDefined(this.m_txexPanel) {
+      return Equals(id, this.m_txexPanel.GetSelectedPreset());
+    }
+    return this.m_outfitSystem.IsEquipped(id);
   }
 
   protected cb func OnOutfitListEntryClick(evt: ref<OutfitListEntryClick>) {
@@ -4232,17 +4256,16 @@ class OutfitManagerController extends inkLogicController {
       this.PlaySound(n"Button", n"OnPress");
       switch evt.entry.Action {
         case OutfitListAction.Equip:
-          this.m_outfitSystem.LoadOutfit(evt.entry.Name);
-          if IsDefined(this.m_txexPanel) {
+          if this.m_outfitSystem.LoadOutfit(evt.entry.Name) && IsDefined(this.m_txexPanel) {
             this.m_txexPanel.Select(evt.entry.Name);
-            this.RefreshList();
+            this.RefreshList(true);
           }
           break;
         case OutfitListAction.Unequip:
           this.m_outfitSystem.Deactivate();
           if IsDefined(this.m_txexPanel) {
             this.m_txexPanel.Select(n"");
-            this.RefreshList();
+            this.RefreshList(true);
           }
           break;
         case OutfitListAction.Save:
@@ -4282,10 +4305,13 @@ class OutfitManagerController extends inkLogicController {
     if Equals(outfitName, n"") {
       return;
     }
+    if IsDefined(this.m_txexPanel) {
+      this.m_outfitSystem.TXEX_RememberEquippedOutfit(outfitName);
+      this.m_txexPanel.Select(outfitName);
+    }
     this.PopulateList();
     if IsDefined(this.m_txexPanel) {
-      this.m_txexPanel.Select(outfitName);
-      this.RefreshList();
+      this.RefreshList(true);
     }
   }
 
@@ -4307,6 +4333,9 @@ class OutfitManagerController extends inkLogicController {
       this.PlaySound(n"Item", n"OnDisassemble");
       if this.m_outfitSystem.DeleteOutfit(this.m_popupOutfit) {
         this.RemoveFromList(this.m_popupOutfit, true);
+        if IsDefined(this.m_txexPanel) {
+          this.RefreshList(true);
+        }
       }
     }
     this.ResetPopupState();
@@ -4349,6 +4378,11 @@ class OutfitManagerController extends inkLogicController {
   }
 
   protected cb func OnOutfitUpdated(evt: ref<OutfitUpdated>) {
+    if IsDefined(this.m_txexPanel) && evt.isActive && NotEquals(evt.outfitName, n"")
+      && Equals(evt.outfitName, this.m_outfitSystem.GetLastUsedOutfit())
+      && NotEquals(evt.outfitName, this.m_txexPanel.GetSelectedPreset()) {
+      this.m_txexPanel.Select(evt.outfitName);
+    }
     this.RefreshList(true);
   }
 

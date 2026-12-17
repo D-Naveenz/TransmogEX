@@ -52,6 +52,8 @@ public class WardrobePresetPanel {
 
   public func IsEditing() -> Bool = IsDefined(this.draft);
 
+  public func GetSelectedPreset() -> CName = this.selected;
+
   public func CanDelete(id: CName) -> Bool = !this.service.GetPresetInfo(id).isReserved;
 
   public func Select(id: CName) {

@@ -44,6 +44,8 @@ Debug compilation uses `/Z7` to embed debug information in object files. This av
 
 The Release install command stages the plugin at `out/stage/red4ext/plugins/TransmogEX/TransmogEX.dll`, with the redscript modules in `Scripts/` and the license notices beside it. The CET adapter stages under `out/stage/bin/x64/plugins/cyber_engine_tweaks/mods/TransmogEX/` and the input definition under `out/stage/r6/input/TransmogEX.xml`. Use an empty stage for release packaging. CMake installs the current files and leaves older staged files in place, including any previous `r6/scripts/TransmogEX/` tree.
 
+After building and testing both presets, run `./scripts/Package-Prerelease.ps1` from Developer PowerShell. It installs Release into a fresh directory, adds the tracked Equipment-EX bridge and installer, and writes a versioned ZIP and SHA-256 file under `out/releases/`. Verify the extracted installer against a stock Equipment-EX 1.3.3 fixture before publishing the ZIP on GitHub.
+
 ## Compile scripts offline
 
 Use the [redscript 0.5.32 standalone CLI](https://github.com/jac3km4/redscript/releases/tag/v0.5.32) to verify that the dependency is enforced. Copy the vanilla bundle and the installed Codeware scripts into ignored repository output. Run from the repository root.
@@ -110,4 +112,4 @@ For the migration build, include the tracked `compatibility/EquipmentEx/PresetMi
 
 ## Isolate wardrobe UI crashes
 
-With the game closed, use the compatibility deployer with `-StockTest` to restore the verified Equipment-EX original and archive the TransmogEX entry points. Use a disposable save to compare the same wardrobe action. Exit the game and deploy again without `-StockTest` to restore the development build.
+With the game closed, use the compatibility deployer with `-StockTest` to restore both verified Equipment-EX scripts and archive the TransmogEX entry points. Use a disposable save to compare the same wardrobe action. Exit the game and deploy again without `-StockTest` to restore the development build.

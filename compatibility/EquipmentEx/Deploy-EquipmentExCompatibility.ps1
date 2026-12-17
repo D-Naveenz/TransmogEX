@@ -10,7 +10,13 @@ param(
 $ErrorActionPreference = 'Stop'
 $GameRoot = (Resolve-Path -LiteralPath $GameRoot).Path
 $repository = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path
-$stage = (Resolve-Path -LiteralPath (Join-Path $repository 'out/stage')).Path
+$packagedStage = Join-Path $repository 'game'
+$isPackage = Test-Path -LiteralPath (Join-Path $packagedStage 'red4ext/plugins/TransmogEX/TransmogEX.dll') -PathType Leaf
+$stage = if ($isPackage) {
+    (Resolve-Path -LiteralPath $packagedStage).Path
+} else {
+    (Resolve-Path -LiteralPath (Join-Path $repository 'out/stage')).Path
+}
 $equipment = 'r6/scripts/EquipmentEx/EquipmentEx.reds'
 $equipmentGlobal = 'r6/scripts/EquipmentEx/EquipmentEx.Global.reds'
 $plugin = 'red4ext/plugins/TransmogEX'
@@ -19,7 +25,11 @@ $stockHash = 'CE00AC4005E29034F99D9EFF005028422348BE4FF17354F2D9FDE1D86006FFD6'
 $stockGlobalHash = 'A072DB36761375077285F5635599C9FF118AC3B1E0125144015CBCAE261DC620'
 $previousTrialHash = '3FB69E7DF4D5C1A4026DCB6E184E4A27603B9BBB9A49C0DD25CFD2E207878F70'
 $rootKey = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($GameRoot)))
-$deployments = Join-Path $repository "out/equipment-ex-deployments/$rootKey"
+$deployments = if ($isPackage) {
+    Join-Path $GameRoot 'red4ext/transmogex-backups/equipment-ex-deployments'
+} else {
+    Join-Path $repository "out/equipment-ex-deployments/$rootKey"
+}
 $stockBackup = Join-Path $deployments 'original/EquipmentEx.reds'
 $lastHash = Join-Path $deployments 'deployed.sha256'
 $stockGlobalBackup = Join-Path $deployments 'original/EquipmentEx.Global.reds'

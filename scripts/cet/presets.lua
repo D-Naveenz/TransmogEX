@@ -132,42 +132,9 @@ local function materialize(bridge, system, parts)
     return converted
 end
 
-local function replaceRegularOutfit(bridge, system, id)
-    if bridge:IsReplacementHandled(id) then return false end
-    local info = bridge:GetPresetInfo(id)
-    if not info.isReserved or not system:HasOutfit(id) then return false end
-    local exact, folded
-    local matches = 0
-    local label = info.displayName
-    for _, candidate in ipairs(system:GetOutfits()) do
-        if candidate ~= id and not reserved(candidate) then
-            local name = M.name(candidate)
-            if name == label then
-                exact = candidate
-                break
-            elseif name:lower() == label:lower() then
-                folded = candidate
-                matches = matches + 1
-            end
-        end
-    end
-    local target = exact or (matches == 1 and folded or nil)
-    if target then
-        if not system:DeleteOutfit(target) then
-            print("[TransmogEX] Could not replace regular outfit for " .. M.name(id))
-            return false
-        end
-    elseif matches > 1 then
-        print("[TransmogEX] Multiple regular outfits match " .. M.name(id) .. " by case")
-    end
-    bridge:MarkReplacementHandled(id)
-    return target ~= nil
-end
-
 local function register(bridge, owner, key, title, credential, parts, internal)
     local system = installed and M.liveSystem() or nil
-    if not IsDefined(system) or not bridge:IsReady() or bridge:HasUnsupportedPresetCatalog()
-        or bridge:IsPresetUninstallPrepared()
+    if not IsDefined(system) or not bridge:CanWriteReservedPresets()
         or not verifyGuards() then return result.Unavailable end
     if not owner:match("^[%w_]+$") or not key:match("^[%w_]+$")
         or #owner + #key + 1 > 32 or not title:match("%S") or credential == "" then
@@ -178,12 +145,12 @@ local function register(bridge, owner, key, title, credential, parts, internal)
     local legacyId = M.intern(owner .. "." .. key)
     local id = bridge:ResolvePresetId(legacyId)
     local migrated = bridge:HasMigratedPresetCatalog()
-    if migrated then
+    if not reserved(id) then
         local name = bridge:DeriveReservedPresetName(owner, title)
         if name == "" then return result.InvalidInput end
-        if not reserved(id) then
-            if not bridge:CanRegisterPresetOwner(owner, credential) then return result.Denied end
-            if system:HasOutfit(legacyId) then return result.Conflict end
+        if not bridge:CanRegisterPresetOwner(owner, credential) then return result.Denied end
+        if system:HasOutfit(legacyId) then return result.Conflict end
+        if migrated then
             id = M.intern(name)
             if reserved(id) or system:HasOutfit(id) then return result.Conflict end
         end
@@ -191,7 +158,6 @@ local function register(bridge, owner, key, title, credential, parts, internal)
     if system:HasOutfit(id) then
         if not reserved(id) then return result.Conflict end
         if not bridge:MatchesOwner(id, credential) then return result.Denied end
-        if not migrated and replaceRegularOutfit(bridge, system, id) then system:TriggerOutfitListEvent() end
         return result.AlreadyRegistered
     end
     if reserved(id) and not bridge:MatchesOwner(id, credential) then return result.Denied end
@@ -203,8 +169,6 @@ local function register(bridge, owner, key, title, credential, parts, internal)
     bridge:RecordPreset(id, title, owner, credential)
     if migrated then
         bridge:RecordPresetAlias(id, legacyId)
-    else
-        replaceRegularOutfit(bridge, system, id)
     end
     system:TriggerOutfitListEvent()
     return result.Created
@@ -297,8 +261,7 @@ function M.installGuards()
     end)
     local function updateOwned(bridge, id, credential, requested)
         local system = M.system()
-        if not IsDefined(system) or not bridge:IsReady() or bridge:HasUnsupportedPresetCatalog()
-            or bridge:IsPresetUninstallPrepared()
+        if not IsDefined(system) or not bridge:CanWriteReservedPresets()
             or not verifyGuards() then return result.Unavailable end
         id = bridge:ResolvePresetId(id)
         if not reserved(id) or id == bridge:ResolvePresetId(CName.new("TXEX.NUDE"))

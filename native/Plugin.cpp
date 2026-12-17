@@ -21,8 +21,9 @@ RED4EXT_C_EXPORT void RED4EXT_CALL Query(RED4ext::v1::PluginInfo* info)
     info->sdk = RED4EXT_V1_SDK_VERSION_CURRENT;
     info->name = L"TransmogEX";
     info->author = L"Naveen Dharmathunga and TransmogEX contributors";
-    info->version = RED4EXT_V1_SEMVER(
-        TRANSMOGEX_VERSION_MAJOR, TRANSMOGEX_VERSION_MINOR, TRANSMOGEX_VERSION_PATCH);
+    info->version = RED4EXT_V1_SEMVER_EX(
+        TRANSMOGEX_VERSION_MAJOR, TRANSMOGEX_VERSION_MINOR, TRANSMOGEX_VERSION_PATCH,
+        RED4EXT_V1_SEMVER_PRERELEASE_TYPE_ALPHA, TRANSMOGEX_ALPHA_NUMBER);
     info->runtime = RED4EXT_V1_FILEVER(3, 0, 88, 65183); // Cyberpunk 2077 2.51
 }
 

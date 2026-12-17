@@ -53,7 +53,6 @@ Override = function(class, name, func) hooks[class .. "." .. name] = func end
 local contents = { NORMAL = {}, NUDE = { "legacy" }, ["NUDE(P)"] = { "keep" },
     ["Uniform"] = {}, ["UNIFORM"] = {} }
 local reservations = {}
-local deniedDelete
 local bridgeClass = "TransmogEX.Wardrobe.WardrobeSystem"
 local outfitClass = "EquipmentEx.OutfitSystem"
 local stateClass = "EquipmentEx.OutfitState"
@@ -82,11 +81,6 @@ local system = {
         for name in pairs(contents) do names[#names + 1] = name end
         return names
     end,
-    DeleteOutfit = function(_, name)
-        if name == deniedDelete or not contents[name] then return false end
-        contents[name] = nil
-        return true
-    end,
     AddOutfit = function(self, id, parts, overwrite)
         return hook(outfitClass, "AddOutfit", 3)(self, id, parts, overwrite, function(name, items, canOverwrite)
             if contents[name] and not canOverwrite then return false end
@@ -97,12 +91,12 @@ local system = {
     TriggerOutfitListEvent = function() end
 }
 local bridge = {
-    IsReady = function() return true end,
+    CanWriteReservedPresets = function(self)
+        return not (self.catalogDisconnected or self.unsupportedCatalog or self.uninstallPrepared)
+    end,
     GetPresetInfo = function(_, name) return reservations[name] end,
     ResolvePresetId = function(self, name) return self.aliases and self.aliases[name] or name end,
     HasMigratedPresetCatalog = function(self) return self.aliases ~= nil end,
-    HasUnsupportedPresetCatalog = function(self) return self.unsupportedCatalog == true end,
-    IsPresetUninstallPrepared = function(self) return self.uninstallPrepared == true end,
     IsSavingDirectDraft = function(self, id) return self.directDraftId == id end,
     IsEditingDirectDraft = function(self, id) return self.editingDirectDraftId == id end,
     DeriveReservedPresetName = function(_, owner, title)
@@ -122,8 +116,6 @@ local bridge = {
             isReserved = true, displayName = label, ownerNamespace = owner, credential = credential
         }
     end,
-    IsReplacementHandled = function(_, name) return reservations[name].handled end,
-    MarkReplacementHandled = function(_, name) reservations[name].handled = true end,
 }
 local systems = { [outfitClass] = system, [bridgeClass] = bridge }
 Game = {
@@ -139,9 +131,12 @@ Game = {
 local presets = require("presets")
 assert(presets.installGuards())
 presets.enable()
+bridge.catalogDisconnected = true
+assert(presets.seed() == 0 and contents["TXEX.NUDE"] == nil and contents.NUDE[1] == "legacy")
+bridge.catalogDisconnected = false
 assert(presets.seed() == 1 and presets.seed() == 2)
 assert(reservations["TXEX.NUDE"].displayName == "Nude")
-assert(contents.NUDE == nil and contents["NUDE(P)"][1] == "keep")
+assert(contents.NUDE[1] == "legacy" and contents["NUDE(P)"][1] == "keep")
 contents["TXEX.NUDE"][1] = "saved accessory"
 contents.NUDE = { "created later" }
 assert(presets.seed() == 2 and contents.NUDE[1] == "created later")
@@ -153,16 +148,11 @@ local register = hook(bridgeClass, "Register", 5)
 local update = hook(bridgeClass, "UpdateOwned", 3)
 assert(register(bridge, "TXEX", "NUDE", "Other", "TransmogEX", {}) == 6)
 assert(register(bridge, "example", "uniform", "Nude", "owner", {}) == 1)
-assert(contents.NUDE == nil and contents["TXEX.NUDE"][1] == "saved accessory")
+assert(contents.NUDE[1] == "created later" and contents["TXEX.NUDE"][1] == "saved accessory")
 assert(register(bridge, "example", "exact", "Uniform", "owner", {}) == 1)
-assert(contents.Uniform == nil and contents.UNIFORM)
-contents.CORPO = {}
-deniedDelete = "CORPO"
-assert(register(bridge, "example", "retry", "Corpo", "owner", {}) == 1)
-assert(contents.CORPO and not reservations["EXAMPLE.RETRY"].handled)
-deniedDelete = nil
-assert(register(bridge, "example", "retry", "Corpo", "owner", {}) == 2)
-assert(contents.CORPO == nil and reservations["EXAMPLE.RETRY"].handled)
+assert(contents.Uniform and contents.UNIFORM)
+assert(register(bridge, "example", "new", "Uniform", "other", {}) == 6)
+assert(register(bridge, "example_mod", "new", "Uniform", "owner", {}) == 4)
 contents.MAID, contents.maid = {}, {}
 assert(register(bridge, "example", "ambiguous", "Maid", "owner", {}) == 1)
 assert(contents.MAID and contents.maid)
@@ -212,6 +202,11 @@ assert(register(bridge, "WEATHER1", "ANOTHER", "Rain Outfit", "credential", {}) 
 assert(register(bridge, "WEATHER1", "SNOW", "Snow.Outfit", "credential", {}) == 4)
 assert(register(bridge, "WEATHER_MOD", "SNOW", "Snow Outfit", "credential", {}) == 4)
 assert(update(bridge, "WEATHER1.RAIN", "credential", {}) == 3)
+bridge.catalogDisconnected = true
+assert(register(bridge, "WEATHER1", "SNOW", "Snow Outfit", "credential", {}) == 0)
+assert(update(bridge, "WEATHER1.RAIN", "credential", {}) == 0)
+assert(contents["WEATHER1.Snow Outfit"] == nil)
+bridge.catalogDisconnected = false
 bridge.unsupportedCatalog = true
 assert(register(bridge, "WEATHER1", "SNOW", "Snow Outfit", "credential", {}) == 0)
 assert(update(bridge, "WEATHER1.RAIN", "credential", {}) == 0)

@@ -6,19 +6,31 @@ The first core feature suppresses V's built-in default underwear when **Nudity C
 
 ## Install
 
-The current build targets Cyberpunk 2077 2.51 (`3.0.88.65183`). The development baseline uses RED4ext 1.32.0, redscript 0.5.32, Codeware 1.22.1, and Equipment-EX 1.3.3. Equipment-EX is required for redscript compilation. Merge the package's `red4ext/`, `r6/`, and `bin/` folders into the game root. Wardrobe editing uses the pinned Equipment-EX 1.3.3 replacement in the repository. The uninstall menu, Lua preset API, and bathroom outfit changes use Cyber Engine Tweaks 1.39.2. The wardrobe shortcut uses `r6/input/TransmogEX.xml` and requires an input loader compatible with 2.51. [Input Loader 0.2.7](https://www.nexusmods.com/cyberpunk2077/mods/4575?tab=files)
+**TransmogEX 0.2.0-alpha.1** targets Cyberpunk 2077 2.51 (`3.0.88.65183`). Install Equipment-EX 1.3.3 and its dependencies, RED4ext 1.32.1, redscript 0.5.32, Codeware 1.22.1, Cyber Engine Tweaks 1.39.2, and an Input Loader build for 2.51. These are the versions used for verification. [Input Loader 0.2.7](https://www.nexusmods.com/cyberpunk2077/mods/4575?tab=files)
 
-TransmogEX's redscript files live in `red4ext/plugins/TransmogEX/Scripts/`. When upgrading from an older package, uninstall that package in your mod manager or remove the old `r6/scripts/TransmogEX/` copies before launching. If you installed the optional preset migration module, move it to `red4ext/plugins/TransmogEX/Scripts/Wardrobe/`.
+1. Quit Cyberpunk 2077 and extract the ZIP outside the game folder.
+2. If upgrading from an old TransmogEX package, remove its loose `r6/scripts/TransmogEX/` scripts. If using a previous development compatibility patch, restore both original Equipment-EX scripts before running the packaged installer.
+3. Run this command in PowerShell 7 from the extracted folder.
+
+```powershell
+./compatibility/EquipmentEx/Deploy-EquipmentExCompatibility.ps1 -GameRoot 'C:/Program Files (x86)/Steam/steamapps/common/Cyberpunk 2077'
+```
+
+Use your own game path if it differs. The installer verifies both Equipment-EX 1.3.3 scripts and backs them up before replacement. Keep the backup under `red4ext/transmogex-backups/equipment-ex-deployments/`. If your mod manager later restores the original Equipment-EX scripts, run the TransmogEX installer again.
 
 ## Wardrobe and bathroom settings
 
 With the Equipment-EX compatibility build installed, TransmogEX migrates eligible presets automatically when loading a save. It verifies an original backup before making changes. The next successful game save records the catalog ID and schema, and the original backup stays under `red4ext/plugins/TransmogEX/cache/`.
 
-Select a saved outfit and click **Edit Outfit** above the preset list or press **Z** (**Y** on Xbox, **Triangle** on PlayStation). Make changes in the clothing grid, then press the same shortcut to save or choose **Save** or **Close** when the split controls are available. During an edit, Esc or controller Back cancels the draft and keeps Wardrobe open. Reserved outfits have a yellow label. The **Nude** preset starts empty and can include any Equipment-EX clothing or accessories you want to keep during showers. On registration, TransmogEX replaces a regular **Nude** with its reserved outfit and discards the regular outfit's contents. The same replacement applies to presets registered by other mods.
+Select a saved outfit and click **Edit Outfit** above the preset list or press **Z** (**Y** on Xbox, **Triangle** on PlayStation). Make changes in the clothing grid, then press the same shortcut to save or choose **Save** or **Close** when the split controls are available. During an edit, Esc or controller Back cancels the draft and keeps Wardrobe open. Reserved outfits have a yellow label. The **Nude** preset starts empty and can include any Equipment-EX clothing or accessories you want to keep during showers. A regular **Nude** outfit and the reserved **Nude** preset can coexist.
 
 The **TransmogEX** CET overlay shows **Preset: Nude** when the reserved outfit is available. If it reports **Preset unavailable**, TransmogEX skips the shower outfit change. The toilet controls default to legwear. These settings apply to supported apartment and scripted showers, Native Interactions Framework showers, Flushing Etiquette seated toilets, and The Immersive Way shower and toilet scenes including Lizzie's variants. Use the existing hygiene add-on for hygiene and relief. Disable Immersive Striptease's toilet clothing option and other shower outfit switching while testing these features.
 
-Equipment-EX saves the outfits in the game save. If you remove TransmogEX, outfits such as `TXEX.NUDE` appear under their internal names as ordinary Equipment-EX outfits. See the [compatibility notes](docs/compatibility.md#wardrobe-and-bathroom-interactions) for verification status.
+## Uninstall
+
+Close Wardrobe, open the TransmogEX CET overlay, and choose **Prepare for Uninstall**. Make a manual save and wait for **Ready to remove**. Prepare each save you want to keep playing that still has reserved presets.
+
+Exit the game, then run the installer command again with `-StockTest` to restore both original Equipment-EX scripts and disable TransmogEX. Remove TransmogEX and any mods that require it before continuing from the prepared save. Keep the preset and script backups separately if you delete the TransmogEX plugin folder.
 
 See the [changelog](CHANGELOG.md) for project changes.
 
