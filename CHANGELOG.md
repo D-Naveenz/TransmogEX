@@ -4,14 +4,24 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ## Unreleased
 
-### Added
+## 0.2.0-alpha.1 (2026-12-17)
 
-- Windows x64 RED4ext plugin foundation for Cyberpunk 2077 2.50 (`3.0.88.46235`) and RED4ext 1.31.1. The plugin reports successful initialization through the RED4ext logger.
-- Debug and Release build presets, offline DLL checks, and a locally staged Release package with license notices.
-- Core default underwear suppression for V, controlled by the game's Nudity Censor setting. Smoke-tested in Photo Mode and Immersive Way's shower with a custom outfit also checked in the Equipment-EX wardrobe.
-- Reusable REDscript player and diagnostics modules. The core package stages these modules and uses redscript and Codeware.
-- Optional Equipment-EX outfit-service detection through the native compatibility module, reported once per gameplay session at readiness.
+First public prerelease for Cyberpunk 2077 2.51 and Equipment-EX 1.3.3.
 
-### Changed
+### Wardrobe
 
-- The native plugin and pinned RED4ext.SDK now build in production C++23 mode. Building from source requires MSVC 14.52 or later.
+- Edit saved presets from the Wardrobe action row with **Edit Outfit** or **Z / Y / Triangle**. While editing, the outfit list stays locked and the clothing panel remains available.
+- Save from the split action row or the shortcut. Choose **Close** or press **Esc / controller Back** to discard the draft and stay in Wardrobe. A single **Save Outfit** button is available if the split controls cannot mount.
+- Keep ordinary and reserved presets independently selectable even when their labels and clothing match. Yellow labels identify reserved presets.
+
+### Preset catalog
+
+- Migrate eligible saves automatically after verifying a per-catalog binary backup. Retain item and slot IDs, rename legacy ordinary presets that contain periods, and preserve outfits when names collide.
+- Derive new reserved preset IDs from the owner Mod ID and display name. Existing consumers can continue using legacy aliases such as `TXEX.NUDE`. Preserve owner credentials for preset updates.
+- Use **Prepare for Uninstall** in the CET overlay to preserve ordinary outfits and remove reserved outfits from the prepared save. **Ready to remove** appears after the game confirms a successful manual save.
+
+### Integration and packaging
+
+- Suppress V's built-in underwear when **Nudity Censor** is off. Provide configurable temporary clothing changes for supported showers and seated toilet interactions.
+- Include the pinned Equipment-EX 1.3.3 compatibility scripts and an installer that verifies and backs up the originals.
+- Bundle redscript sources beside the RED4ext plugin and log migration, backup, restore, and uninstall outcomes in the TransmogEX RED4ext log.

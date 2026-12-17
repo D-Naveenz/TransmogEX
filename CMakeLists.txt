@@ -1,6 +1,11 @@
 cmake_minimum_required(VERSION 4.2)
 
-project(TransmogEX VERSION 0.1.0 LANGUAGES CXX)
+project(TransmogEX VERSION 0.2.0 LANGUAGES CXX)
+
+set(TRANSMOGEX_ALPHA_NUMBER 1)
+set(TRANSMOGEX_RELEASE_VERSION "${PROJECT_VERSION}-alpha.${TRANSMOGEX_ALPHA_NUMBER}")
+file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/TransmogEX-version.txt"
+  CONTENT "${TRANSMOGEX_RELEASE_VERSION}\n")
 
 if(NOT WIN32 OR NOT CMAKE_CXX_COMPILER_ID STREQUAL "MSVC" OR NOT CMAKE_VS_PLATFORM_NAME STREQUAL "x64")
   message(FATAL_ERROR "TransmogEX requires Windows x64 and MSVC. Use the windows-x64 preset.")
@@ -31,5 +36,19 @@ add_subdirectory("${sdk_dir}" EXCLUDE_FROM_ALL)
 include(CTest)
 add_subdirectory(native)
 
-install(DIRECTORY scripts/redscript/
-  DESTINATION r6/scripts/TransmogEX CONFIGURATIONS Release FILES_MATCHING PATTERN "*.reds")
+install(DIRECTORY scripts/cet/
+  DESTINATION bin/x64/plugins/cyber_engine_tweaks/mods/TransmogEX
+  CONFIGURATIONS Release FILES_MATCHING PATTERN "*.lua")
+install(FILES input/TransmogEX.xml DESTINATION r6/input CONFIGURATIONS Release)
+
+if(BUILD_TESTING)
+  find_program(TRANSMOGEX_LUA NAMES lua lua5.4 luajit)
+  if(TRANSMOGEX_LUA)
+    add_test(NAME transmogex.clothing
+      COMMAND "${TRANSMOGEX_LUA}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/cet/clothing.lua")
+    add_test(NAME transmogex.presets
+      COMMAND "${TRANSMOGEX_LUA}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/cet/presets.lua")
+    set_tests_properties(transmogex.clothing transmogex.presets
+      PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+  endif()
+endif()

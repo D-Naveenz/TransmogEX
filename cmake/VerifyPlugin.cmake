@@ -1,5 +1,17 @@
 cmake_minimum_required(VERSION 4.2)
 
+file(STRINGS "${NATIVE_SCRIPT}" native_declarations REGEX "public native func TXEX_")
+if(NOT native_declarations)
+  message(FATAL_ERROR "No preset native declarations found in ${NATIVE_SCRIPT}")
+endif()
+file(STRINGS "${PLUGIN}" native_names REGEX "^TXEX_[A-Za-z0-9_]+$")
+foreach(declaration IN LISTS native_declarations)
+  string(REGEX MATCH "TXEX_[A-Za-z0-9_]+" native_name "${declaration}")
+  if(NOT native_name IN_LIST native_names)
+    message(FATAL_ERROR "Missing preset native binding name ${native_name}: ${PLUGIN}")
+  endif()
+endforeach()
+
 execute_process(
   COMMAND "${DUMPBIN}" /nologo /headers /exports /dependents "${PLUGIN}"
   OUTPUT_VARIABLE inspection
