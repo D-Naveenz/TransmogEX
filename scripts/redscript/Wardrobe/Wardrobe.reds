@@ -82,6 +82,7 @@ public class WardrobeSystem extends ScriptableSystem {
   private persistent let presetUninstallPrepared: Bool;
   private let ready: Bool;
   private let preparedManualSaveConfirmed: Bool;
+  private let typedPresetRows: Bool;
   private let restored: Bool;
   private let restoredSaveVersion: Int32;
   private let restoredGameVersion: Int32;
@@ -202,42 +203,28 @@ public class WardrobeSystem extends ScriptableSystem {
   }
 
   public func DecorateOutfitRow(controller: ref<inkLogicController>) {
+    if this.typedPresetRows {
+      return;
+    }
     let label = controller.GetChildWidgetByPath(n"titleAndCheckbox/FilterName") as inkText;
     if !IsDefined(label) {
       return;
     }
-    let reservation = this.Find(WardrobeEditControls.GetOutfitId(controller, label));
-    let visible = IsDefined(reservation);
-    if visible {
+    this.DrawReservedPresetLabel(label, WardrobeEditControls.GetOutfitId(controller, label));
+  }
+
+  public func DrawTypedPresetRow(label: ref<inkText>, id: CName) {
+    this.typedPresetRows = true;
+    this.DrawReservedPresetLabel(label, id);
+  }
+
+  public func UsesTypedPresetRows() -> Bool = this.typedPresetRows;
+
+  private func DrawReservedPresetLabel(label: ref<inkText>, id: CName) {
+    let reservation = this.Find(id);
+    if IsDefined(reservation) {
       label.SetText(NameToString(reservation.title));
       label.BindProperty(n"tintColor", n"MainColors.Yellow");
-    }
-    let root = controller.GetChildWidgetByPath(n"titleAndCheckbox") as inkCompoundWidget;
-    if !IsDefined(root) {
-      return;
-    }
-    let icon = root.GetWidget(n"TXEX_ReservedLock") as inkImage;
-    if !IsDefined(icon) && visible {
-      icon = new inkImage();
-      icon.SetName(n"TXEX_ReservedLock");
-      icon
-        .SetAtlasResource(r"base\\gameplay\\gui\\common\\icons\\atlas_common.inkatlas");
-      icon.SetTexturePart(n"ico_lock");
-      icon.SetSize(22.0, 30.0);
-      icon.SetFitToContent(false);
-      icon.SetVAlign(inkEVerticalAlign.Center);
-      icon.SetMargin(16.0, 0.0, 0.0, 0.0);
-      icon.SetAffectsLayoutWhenHidden(false);
-      icon.SetInteractive(false);
-      icon.SetStyle(r"base\\gameplay\\gui\\common\\main_colors.inkstyle");
-      icon.BindProperty(n"tintColor", n"MainColors.Yellow");
-      icon.Reparent(root, 1);
-    }
-    if IsDefined(icon) {
-      icon.SetVisible(visible);
-      if visible {
-        label.SetMargin(inkMargin(12.0, 0.0, 0.0, 0.0));
-      }
     }
   }
 
@@ -507,9 +494,17 @@ public class WardrobeSystem extends ScriptableSystem {
     this.TXEX_LogCatalogStep(n"session_ending", 0, this.GetSavedPresetCount(), 0);
     this.ready = false;
     this.preparedManualSaveConfirmed = false;
+    this.typedPresetRows = false;
     this.restored = false;
     this.restoredSaveVersion = 0;
     this.restoredGameVersion = 0;
+  }
+}
+
+public func DrawEquipmentPresetRow(label: ref<inkText>, id: CName) {
+  let wardrobe = WardrobeSystem.Get(GetGameInstance());
+  if IsDefined(wardrobe) && IsDefined(label) {
+    wardrobe.DrawTypedPresetRow(label, id);
   }
 }
 

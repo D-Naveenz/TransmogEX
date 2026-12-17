@@ -2,6 +2,14 @@
 
 ## Cyberpunk 2077 2.51
 
+The December 17 14:00 Wardrobe retest logged `wardrobe_split_mount_failed` with no input-validation failure. The stock Save Outfit fallback continued to save drafts. The follow-up mounts the retained button widgets from the game update, then checks their parentage on the next update. Split controls still need a runtime check.
+
+The December 17 13:42 launch verified typed preset rows in Wardrobe. The player showed a selected ordinary preset, a yellow reserved label, and the locked list with Save and Cancel Editing hints. The draft used the stock Save Outfit row. The lock sprite was absent, so the current build uses the yellow label as its reserved marker. Split controls still need a fresh runtime check.
+
+The December 17 13:35 removal test loaded the confirmed manual save with stock Equipment-EX 1.3.3 and RED4ext 1.32.1. The loader compiled successfully without loading TransmogEX. The player reported that the TransmogEX presets were gone and Wardrobe selected **No Outfit**, matching the earlier deactivation of the reserved outfit.
+
+The December 17 13:24 launch recorded `uninstall_manual_save_confirmed` at 13:27:08 in the prepared session. The uninstall transaction retained nine ordinary outfits and verified its backup before removing the active reserved outfit. The game was then configured for a separate stock Equipment-EX reload of that manual save.
+
 The December 17 13:09 launch verified uninstall preparation and reload. The native log recorded a verified uninstall backup, a reduction from ten outfits to nine, and deactivation of the active reserved outfit. Reloading the manual save retained nine ordinary outfits and skipped migration. The new confirmation hook uses the 2.51 Save Game menu's `OnSavingComplete` callback and captures the menu's manual save state before its completion handler clears it. The callback signature and state were checked against the repository-local 2.51 script bundle. In-game confirmation still needs verification.
 
 The December 17 12:34 launch verified automatic migration for one disposable save. TransmogEX verified its original backup and committed the nine-outfit catalog. After a new manual save, the same catalog ID and schema 1 restored ten outfits, including the newly registered reservation. The restored parts matched Equipment-EX. The native log contained one migration and one restore, so a separate saves comparison remains open.

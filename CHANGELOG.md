@@ -6,6 +6,8 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ### Changed
 
+- Route Wardrobe's preset action row through the typed Equipment-EX bridge and verify the split controls after they become visible. Use yellow labels for reserved presets.
+- Use typed outfit IDs and actions when rendering rows through the Equipment-EX compatibility build. The stock compatibility path still supports the existing CET adapter.
 - Show **Ready to remove** after the game's Save Game menu confirms a manual save of the prepared outfit catalog.
 - Add **Prepare for Uninstall** to the CET overlay for migrated saves. Preparation verifies a backup, preserves ordinary outfits, removes reserved outfits, and pauses TransmogEX preset registration for the prepared save.
 - Migrate compatible Equipment-EX saves automatically after verifying a backup. Each newly migrated save carries a TransmogEX catalog ID and schema version. The backup records that ID and the source save versions.
@@ -18,6 +20,7 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ### Fixed
 
+- Mount Wardrobe's split draft controls outside virtual row redraws and keep stock Save Outfit usable until the game attaches both buttons.
 - Use the stock action row to save an outfit draft if the two-button bar cannot mount. The Edit, Save, and Cancel Editing shortcuts still work in that session.
 - Defer mounting the wardrobe's split controls until a draft opens and compare the panel's parent using the same widget reference type.
 - Keep the wardrobe's draft controls mounted when cancelling and reopening a draft on the same preset.

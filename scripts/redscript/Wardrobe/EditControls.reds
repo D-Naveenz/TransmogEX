@@ -31,15 +31,19 @@ private struct WardrobeStockWidget {
 
 private class WardrobeActionRow {
   public let root: wref<inkCompoundWidget>;
-  public let panel: wref<inkHorizontalPanel>;
+  public let panel: ref<inkHorizontalPanel>;
+  public let save: ref<inkCanvas>;
+  public let cancel: ref<inkCanvas>;
+  public let mounted: Bool;
   private let stockWidgets: array<WardrobeStockWidget>;
 
   public func Show() {
     if ArraySize(this.stockWidgets) == 0 {
+      let panelWidget: wref<inkWidget> = this.panel;
       let index = 0;
       while index < this.root.GetNumChildren() {
         let child = this.root.GetWidgetByIndex(index);
-        if IsDefined(child) && NotEquals(child as inkHorizontalPanel, this.panel) {
+        if IsDefined(child) && NotEquals(child, panelWidget) {
           ArrayPush(
             this.stockWidgets,
             new WardrobeStockWidget(child, child.IsVisible(), child.GetAffectsLayoutWhenHidden())
@@ -87,6 +91,8 @@ public class WardrobeEditControls extends IScriptable {
   private let draft: CName;
   private let pendingAction: WardrobeButtonCommand;
   private let ready: Bool;
+  private let actionRoot: wref<inkCompoundWidget>;
+  private let splitVisible: Bool;
 
   public func Attach(
     manager: ref<inkLogicController>,
@@ -124,7 +130,27 @@ public class WardrobeEditControls extends IScriptable {
 
   public func IsReady() -> Bool = IsDefined(this.list) && this.ready;
 
-  public func UsesStockDraftRow() -> Bool = this.editing && this.stockDraftRow;
+  public func UsesStockDraftRow() -> Bool = this.editing && !this.splitVisible;
+
+  public func RoutePresetClick(actionRow: Bool, primaryClick: Bool) -> Bool {
+    if !IsDefined(this.managerRoot) {
+      return false;
+    }
+    if this.editing {
+      if actionRow && primaryClick && this.UsesStockDraftRow() && !this.wardrobe.HasWardrobePopup(this.manager)
+        && Equals(this.pendingAction, WardrobeButtonCommand.None) {
+        this.pendingAction = WardrobeButtonCommand.Save;
+      }
+      return true;
+    }
+    if primaryClick && actionRow && this.hasSelection && this.IsReady() {
+      if !this.wardrobe.HasWardrobePopup(this.manager) && Equals(this.pendingAction, WardrobeButtonCommand.None) {
+        this.pendingAction = WardrobeButtonCommand.Edit;
+      }
+      return true;
+    }
+    return false;
+  }
 
   public func IsStockDraftActionRow(row: ref<inkLogicController>) -> Bool {
     return this.UsesStockDraftRow() && WardrobeEditControls.IsActionRow(row);
@@ -132,6 +158,7 @@ public class WardrobeEditControls extends IScriptable {
 
   public func SetState(hasSelection: Bool, editing: Bool, opt draft: CName) {
     if this.editing && !editing {
+      this.splitVisible = false;
       if IsDefined(this.screen)
         && !this.wardrobe.IsWardrobeSearchFocused(this.screen) {
         this.screen.RequestSetFocus(null);
@@ -210,6 +237,13 @@ public class WardrobeEditControls extends IScriptable {
   }
 
   public func DrawRow(row: ref<inkLogicController>) {
+    let label = row.GetChildWidgetByPath(n"titleAndCheckbox/FilterName") as inkText;
+    if IsDefined(label) {
+      this.DrawKnownRow(row, WardrobeEditControls.IsActionRow(row), WardrobeEditControls.GetOutfitId(row, label));
+    }
+  }
+
+  public func DrawKnownRow(row: ref<inkLogicController>, isAction: Bool, id: CName) {
     let root = row.GetRootCompoundWidget();
     let title = row.GetChildWidgetByPath(n"titleAndCheckbox");
     let label = row.GetChildWidgetByPath(n"titleAndCheckbox/FilterName") as inkText;
@@ -217,7 +251,11 @@ public class WardrobeEditControls extends IScriptable {
       return;
     }
     let actionRow = this.FindActionRow(root);
-    if !WardrobeEditControls.IsActionRow(row) {
+    if !isAction {
+      if Equals(this.actionRoot, root) {
+        this.actionRoot = null;
+        this.splitVisible = false;
+      }
       if IsDefined(actionRow) {
         this.HideButtons(actionRow);
       }
@@ -225,11 +263,12 @@ public class WardrobeEditControls extends IScriptable {
         let check = row.GetChildWidgetByPath(n"titleAndCheckbox/checkbox/checkbox");
         if IsDefined(check) {
           check
-            .SetVisible(Equals(WardrobeEditControls.GetOutfitId(row, label), this.draft));
+            .SetVisible(Equals(id, this.draft));
         }
       }
       return;
     }
+    this.actionRoot = root;
     this.ready = true;
     if !this.editing {
       if this.hasSelection {
@@ -238,23 +277,49 @@ public class WardrobeEditControls extends IScriptable {
       return;
     }
     this.UnlockRow(root);
-    if this.stockDraftRow {
+    if this.stockDraftRow || !IsDefined(actionRow) || !actionRow.mounted {
+      this.splitVisible = false;
       label.SetText(GetLocalizedTextByKey(n"UI-Wardrobe-SaveSet"));
       return;
     }
-    if !IsDefined(actionRow) {
-      actionRow = this.MountActionRow(root);
-    }
-    if !IsDefined(actionRow) || !this.HasValidButtons(actionRow.panel, root) {
+    actionRow.panel.SetVisible(true);
+    if !actionRow.save.IsInteractive() || !actionRow.cancel.IsInteractive() {
+      this.HideButtons(actionRow);
       this.stockDraftRow = true;
-      for mounted in this.actionRows {
-        this.HideButtons(mounted);
-      }
+      this.splitVisible = false;
       label.SetText(GetLocalizedTextByKey(n"UI-Wardrobe-SaveSet"));
+      this.wardrobe.TXEX_LogCatalogStep(n"wardrobe_split_input_unavailable", 1, 0, 0);
       return;
     }
     root.SetState(n"Default");
     actionRow.Show();
+    this.splitVisible = true;
+  }
+
+  public func PrepareSplitRow() -> Bool {
+    if this.stockDraftRow || !IsDefined(this.actionRoot) {
+      return false;
+    }
+    let actionRow = this.FindActionRow(this.actionRoot);
+    if !IsDefined(actionRow) {
+      this.MountActionRow(this.actionRoot);
+      return false;
+    }
+    if actionRow.mounted {
+      return false;
+    }
+    let root: wref<inkWidget> = actionRow.root;
+    let panel: wref<inkWidget> = actionRow.panel;
+    let attached = Equals(actionRow.panel.GetParentWidget(), root);
+    let buttons = Equals(actionRow.save.GetParentWidget(), panel) && Equals(actionRow.cancel.GetParentWidget(), panel);
+    if !attached || !buttons {
+      this.stockDraftRow = true;
+      this.wardrobe.TXEX_LogCatalogStep(n"wardrobe_split_mount_failed", 1, attached ? 1 : 0, buttons ? 2 : 0);
+      return false;
+    }
+    actionRow.mounted = true;
+    this.wardrobe.TXEX_LogCatalogStep(n"wardrobe_split_mounted", 0, 1, 2);
+    return this.editing;
   }
 
   private func FindActionRow(root: wref<inkCompoundWidget>) -> ref<WardrobeActionRow> {
@@ -266,62 +331,59 @@ public class WardrobeEditControls extends IScriptable {
     return null;
   }
 
-  private func MountActionRow(root: ref<inkCompoundWidget>) -> ref<WardrobeActionRow> {
-    let existing = root.GetWidget(n"TXEX_EditActions");
-    let panel = existing as inkHorizontalPanel;
-    if IsDefined(existing) && !IsDefined(panel) {
-      return null;
+  private func MountActionRow(root: ref<inkCompoundWidget>) {
+    let panel: ref<inkHorizontalPanel>;
+    let index = 0;
+    while index < root.GetNumChildren() {
+      let child = root.GetWidgetByIndex(index);
+      if IsDefined(child) && Equals(child.GetName(), n"TXEX_EditActions") {
+        panel = child as inkHorizontalPanel;
+        if !IsDefined(panel) {
+          this.stockDraftRow = true;
+          this.wardrobe.TXEX_LogCatalogStep(n"wardrobe_split_invalid_panel", 1, 0, 0);
+          return;
+        }
+        break;
+      }
+      index += 1;
     }
-    if !IsDefined(panel) {
+    let actionRow = new WardrobeActionRow();
+    actionRow.root = root;
+    if IsDefined(panel) {
+      actionRow.save = panel.GetWidgetByIndex(0) as inkCanvas;
+      actionRow.cancel = panel.GetWidgetByIndex(1) as inkCanvas;
+    } else {
       panel = new inkHorizontalPanel();
       panel.SetName(n"TXEX_EditActions");
       panel.SetAnchor(inkEAnchor.Fill);
       panel.SetChildMargin(inkMargin(0.0, 0.0, 6.0, 0.0));
       panel.SetVisible(false);
       panel.SetAffectsLayoutWhenHidden(false);
-      this.AddButton(panel, n"TXEX_Save", "Save", true);
-      this
-        .AddButton(
-          panel,
-          n"TXEX_Cancel",
-          GetLocalizedTextByKey(n"Common-Access-Close"),
-          false
-        );
+      actionRow.save = this.AddButton(panel, n"TXEX_Save", "Save", true);
+      actionRow.cancel = this.AddButton(panel, n"TXEX_Cancel", GetLocalizedTextByKey(n"Common-Access-Close"), false);
       panel.Reparent(root);
     }
-    if !this.HasValidButtons(panel, root) {
+    if !IsDefined(actionRow.save) || !IsDefined(actionRow.cancel) {
       panel.SetVisible(false);
-      return null;
+      this.stockDraftRow = true;
+      this.wardrobe.TXEX_LogCatalogStep(n"wardrobe_split_buttons_missing", 1, 0, 0);
+      return;
     }
-    for button in [panel.GetWidget(n"TXEX_Save"), panel.GetWidget(n"TXEX_Cancel")] {
+    for button in [actionRow.save, actionRow.cancel] {
       button.RegisterToCallback(n"OnRelease", this, n"OnButtonRelease");
       button.RegisterToCallback(n"OnEnter", this, n"OnButtonEnter");
       button.RegisterToCallback(n"OnLeave", this, n"OnButtonLeave");
     }
-    let actionRow = new WardrobeActionRow();
-    actionRow.root = root;
     actionRow.panel = panel;
     ArrayPush(this.actionRows, actionRow);
-    return actionRow;
-  }
-
-  private func HasValidButtons(panel: wref<inkHorizontalPanel>, root: wref<inkWidget>) -> Bool {
-    if !IsDefined(panel) || NotEquals(panel.GetParentWidget(), root) {
-      return false;
-    }
-    let panelWidget: wref<inkWidget> = panel;
-    let save = panel.GetWidget(n"TXEX_Save") as inkCanvas;
-    let cancel = panel.GetWidget(n"TXEX_Cancel") as inkCanvas;
-    return IsDefined(save)
-      && IsDefined(cancel)
-      && Equals(save.GetParentWidget(), panelWidget)
-      && Equals(cancel.GetParentWidget(), panelWidget)
-      && save.IsInteractive()
-      && cancel.IsInteractive();
   }
 
   public func ApplyRowState(row: ref<inkLogicController>) {
-    if !this.editing || WardrobeEditControls.IsActionRow(row) {
+    this.ApplyKnownRowState(row, WardrobeEditControls.IsActionRow(row));
+  }
+
+  public func ApplyKnownRowState(row: ref<inkLogicController>, isAction: Bool) {
+    if !this.editing || isAction {
       return;
     }
     let root = row.GetRootWidget();
@@ -371,7 +433,7 @@ public class WardrobeEditControls extends IScriptable {
     ArrayClear(this.lockedRows);
   }
 
-  private func AddButton(panel: ref<inkHorizontalPanel>, name: CName, label: String, mirrored: Bool) {
+  private func AddButton(panel: ref<inkHorizontalPanel>, name: CName, label: String, mirrored: Bool) -> ref<inkCanvas> {
     let widget = new inkCanvas();
     widget.SetName(name);
     widget.SetSizeRule(inkESizeRule.Stretch);
@@ -407,6 +469,7 @@ public class WardrobeEditControls extends IScriptable {
     text.SetInteractive(false);
     text.Reparent(widget);
     widget.Reparent(panel);
+    return widget;
   }
 
   private func AddShape(button: ref<inkCanvas>, name: CName, part: CName, color: CName) {
@@ -441,7 +504,7 @@ public class WardrobeEditControls extends IScriptable {
   }
 
   private cb func OnButtonRelease(event: ref<inkPointerEvent>) {
-    if this.editing && !this.stockDraftRow && event.IsAction(n"click") {
+    if this.editing && this.splitVisible && event.IsAction(n"click") {
       let button = event.GetCurrentTarget();
       if IsDefined(button)
         && IsDefined(button.GetParentWidget())
@@ -460,20 +523,14 @@ public class WardrobeEditControls extends IScriptable {
     return EnumInt(command);
   }
 
+  public func DiscardAction() {
+    this.pendingAction = WardrobeButtonCommand.None;
+  }
+
   private func HideButtons(actionRow: ref<WardrobeActionRow>) {
     actionRow.Hide();
-    if IsDefined(actionRow.panel) {
-      this
-        .TintFrame(
-          actionRow.panel.GetWidget(n"TXEX_Save") as inkCompoundWidget,
-          n"MainColors.Red"
-        );
-      this
-        .TintFrame(
-          actionRow.panel.GetWidget(n"TXEX_Cancel") as inkCompoundWidget,
-          n"MainColors.Red"
-        );
-    }
+    this.TintFrame(actionRow.save, n"MainColors.Red");
+    this.TintFrame(actionRow.cancel, n"MainColors.Red");
   }
 
   public func Detach() {
@@ -488,10 +545,7 @@ public class WardrobeEditControls extends IScriptable {
     for actionRow in this.actionRows {
       this.HideButtons(actionRow);
       if IsDefined(actionRow.panel) {
-        for button in [
-          actionRow.panel.GetWidget(n"TXEX_Save"),
-          actionRow.panel.GetWidget(n"TXEX_Cancel")
-        ] {
+        for button in [actionRow.save, actionRow.cancel] {
           if IsDefined(button) {
             button
               .UnregisterFromCallback(n"OnRelease", this, n"OnButtonRelease");
@@ -509,6 +563,8 @@ public class WardrobeEditControls extends IScriptable {
     this.wardrobe = null;
     this.pendingAction = WardrobeButtonCommand.None;
     this.ready = false;
+    this.actionRoot = null;
+    this.splitVisible = false;
   }
 }
 

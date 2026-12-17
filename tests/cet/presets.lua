@@ -103,6 +103,7 @@ local bridge = {
     HasMigratedPresetCatalog = function(self) return self.aliases ~= nil end,
     HasUnsupportedPresetCatalog = function(self) return self.unsupportedCatalog == true end,
     IsPresetUninstallPrepared = function(self) return self.uninstallPrepared == true end,
+    UsesTypedPresetRows = function(self) return self.typedPresetRows == true end,
     DeriveReservedPresetName = function(_, owner, title)
         if #owner > 12 or not owner:match("^[A-Z0-9]+$") or title:find(".", 1, true) then return "" end
         return owner .. "." .. title
@@ -160,6 +161,7 @@ local bridge = {
                 self.pendingAction = nil
                 return command
             end,
+            PrepareSplitRow = function() return false end,
             Detach = function(self)
                 self.attached = false
                 self.pendingAction = nil
@@ -185,10 +187,10 @@ local bridge = {
     IsWardrobeHostedBy = function(_, screen, host) return screen.host == host end,
     HasWardrobePopup = function(_, manager) return manager.popup == true end,
     GetWardrobeCloseLabel = function() return "Close" end,
-    DecorateOutfitRow = function(_, row)
+    DecorateOutfitRow = function(self, row)
+        if self.typedPresetRows then return end
         if row.failDecoration then error("test decoration failure") end
         local info = reservations[row.label]
-        row.icon = info ~= nil
         if info then
             row.label = info.displayName
             row.color = "MainColors.Yellow"
@@ -295,14 +297,14 @@ local function draw(name)
     wardrobeHooks.OnDataChanged(row)
 end
 draw("TXEX.NUDE")
-assert(row.label == "Nude" and row.color == "MainColors.Yellow" and row.icon)
+assert(row.label == "Nude" and row.color == "MainColors.Yellow")
 draw("EXAMPLE.RETRY")
-assert(row.label == "Corpo" and row.color == "MainColors.Yellow" and row.icon)
+assert(row.label == "Corpo" and row.color == "MainColors.Yellow")
 draw("Regular")
-assert(row.label == "Regular" and row.color == "MainColors.Red" and not row.icon)
+assert(row.label == "Regular" and row.color == "MainColors.Red")
 row.failDecoration = true
 draw("Regular")
-assert(row.label == "Regular" and not row.icon)
+assert(row.label == "Regular" and row.color == "MainColors.Red")
 
 local function event(name)
     return { IsAction = function(_, action) return action == name end, Consume = function(self) self.consumed = true end }
@@ -590,6 +592,28 @@ wardrobeHooks.OnRefresh(actionRow)
 assert(not manager.controls:UsesStockDraftRow() and actionRow.splitVisible)
 assert(manager.controls.mountAttempts == 1)
 wardrobeHooks.OnUninitialize(screen)
+
+bridge.typedPresetRows = true
+manager.TXEX_BindPresetControls = function(self, controls) self.typedControls = controls end
+wardrobeHooks.Setup(manager, system, screen, hints)
+clickRow(0, "REGULAR")
+local typedRow = {
+    manager = manager,
+    TXEX_DrawPresetControls = function(self, controls)
+        assert(controls == manager.typedControls)
+        self.typedDrawn = true
+    end
+}
+wardrobeHooks.OnRefresh(typedRow)
+assert(typedRow.typedDrawn)
+clickRow(2, "", function()
+    assert(manager.typedControls == manager.controls)
+    manager.typedControls.pendingAction = 1
+end)
+wardrobe.update()
+assert(manager.controls.save)
+wardrobeHooks.OnUninitialize(screen)
+bridge.typedPresetRows = false
 
 bridge.aliases = { ["TXEX.NUDE"] = "TXEX.Nude" }
 contents["TXEX.Nude"], contents["TXEX.NUDE"] = contents["TXEX.NUDE"], nil

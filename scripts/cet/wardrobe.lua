@@ -151,6 +151,9 @@ function M.update()
         pendingRestore = nil
     end
     if not view or not IsDefined(view.controls) then return end
+    if view.controls:PrepareSplitRow() then
+        view.manager:RefreshList(false)
+    end
     local buttonCommand = view.controls:TakeAction()
     local command = view.pendingAction or buttonCommand
     view.pendingAction = nil
@@ -213,8 +216,17 @@ function M.install()
     local function drawRow(self)
         if view and IsDefined(view.controls) and view.controls:Owns(self) then
             local drawn, failure = pcall(function()
-                view.controls:DrawRow(self)
-                if draft then view.controls:ApplyRowState(self) end
+                local bridge = presets.bridge()
+                if IsDefined(bridge) and bridge:UsesTypedPresetRows() then
+                    if not view.typedInput then
+                        view.manager:TXEX_BindPresetControls(view.controls)
+                        view.typedInput = true
+                    end
+                    self:TXEX_DrawPresetControls(view.controls)
+                else
+                    view.controls:DrawRow(self)
+                    if draft then view.controls:ApplyRowState(self) end
+                end
             end)
             if not drawn then reportOnce("Could not draw wardrobe actions", failure) end
             syncHints()
@@ -230,8 +242,15 @@ function M.install()
     ObserveAfter(rowClass, "OnRefresh", drawRow)
     for _, method in ipairs({ "OnHoverOver", "OnHoverOut", "OnRelease" }) do
         presets.override(rowClass, method, 1, function(self, event, wrapped)
-            if draft and IsDefined(view.controls) and view.controls:Owns(self)
-                and not view.controls:IsStockDraftActionRow(self) then return end
+            if draft and IsDefined(view.controls) and view.controls:Owns(self) then
+                local isStockAction
+                if view.typedInput then
+                    isStockAction = self:TXEX_IsStockDraftActionRow(view.controls)
+                else
+                    isStockAction = view.controls:IsStockDraftActionRow(self)
+                end
+                if not isStockAction then return end
+            end
             return wrapped(event)
         end)
     end
@@ -277,6 +296,7 @@ function M.install()
         local kind = tonumber(EnumInt(evt.entry.Action))
         local click = evt.action:IsAction(action("click"))
         if draft then
+            if view.typedInput then return wrapped(evt) end
             if click and kind == saveRow and view.controls:UsesStockDraftRow() and inputAvailable() then
                 view.pendingAction = view.pendingAction or saveCommand
             end
@@ -284,6 +304,7 @@ function M.install()
         end
         if click and kind == saveRow then
             reconcileSelection()
+            if view.typedInput then return wrapped(evt) end
             if selected then
                 if controlsReady() then
                     if inputAvailable() then view.pendingAction = editCommand end
@@ -295,7 +316,10 @@ function M.install()
         local info = presets.info(id)
         if evt.action:IsAction(action("drop_item")) and info and info.isReserved then return end
         local canSelect = click and not system:IsBlocked()
-        if canSelect then view.pendingAction = nil end
+        if canSelect then
+            view.pendingAction = nil
+            if view.typedInput then view.controls:DiscardAction() end
+        end
         local result = wrapped(evt)
         if canSelect then
             if kind == equipRow and system:HasOutfit(id) and system:IsEquipped(id) then

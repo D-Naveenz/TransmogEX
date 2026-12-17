@@ -2,7 +2,7 @@ module EquipmentEx
 
 // EquipmentEx 1.3.3
 // TransmogEX compatibility replacement. See LICENSE for upstream attribution.
-import TransmogEX.Wardrobe.{PresetCatalogSink, SavedPreset, SavedPresetPart}
+import TransmogEX.Wardrobe.{DrawEquipmentPresetRow, PresetCatalogSink, SavedPreset, SavedPresetPart, WardrobeEditControls}
 import Codeware.UI.*
 
 public abstract class CompatibilityManager {
@@ -3958,6 +3958,22 @@ class OutfitListEntryController extends inkVirtualCompoundItemController {
       this.m_checkbox.SetVisible(false);
       this.m_label.SetMargin(inkMargin(10.0, 0.0, 0.0, 0.0));
     }
+    DrawEquipmentPresetRow(this.m_label, this.m_data.Name);
+  }
+
+  public func TXEX_DrawPresetControls(controls: ref<WardrobeEditControls>) {
+    if !IsDefined(this.m_data) {
+      return;
+    }
+    let actionRow = Equals(this.m_data.Action, OutfitListAction.Save);
+    controls.DrawKnownRow(this, actionRow, this.m_data.Name);
+    controls.ApplyKnownRowState(this, actionRow);
+  }
+
+  public func TXEX_IsStockDraftActionRow(controls: ref<WardrobeEditControls>) -> Bool {
+    return IsDefined(this.m_data)
+      && Equals(this.m_data.Action, OutfitListAction.Save)
+      && controls.UsesStockDraftRow();
   }
 
   protected func UpdateState() {
@@ -4011,6 +4027,11 @@ class OutfitManagerController extends inkLogicController {
   protected let m_popupToken: ref<inkGameNotificationToken>;
   protected let m_popupOutfit: CName;
   protected let m_enabled: Bool;
+  private let m_txexControls: wref<WardrobeEditControls>;
+
+  public func TXEX_BindPresetControls(controls: ref<WardrobeEditControls>) {
+    this.m_txexControls = controls;
+  }
 
   protected cb func OnInitialize() -> Bool {
     this.InitializeLayout();
@@ -4142,6 +4163,12 @@ class OutfitManagerController extends inkLogicController {
 
   protected cb func OnOutfitListEntryClick(evt: ref<OutfitListEntryClick>) {
     if !this.m_enabled {
+      return;
+    }
+    if IsDefined(this.m_txexControls)
+      && this.m_txexControls.RoutePresetClick(
+        Equals(evt.entry.Action, OutfitListAction.Save), evt.action.IsAction(n"click")
+      ) {
       return;
     }
     if evt.action.IsAction(n"click") && this.AccessOutfitSystem() {
