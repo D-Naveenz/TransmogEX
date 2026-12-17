@@ -2,6 +2,8 @@
 
 ## Cyberpunk 2077 2.51
 
+The pinned Equipment-EX 1.3.3 replacement now hands left-panel selection, drafts, and input to the TransmogEX redscript panel. The copied 2.51 stack compiled offline with both the original and patched scripts. The new handoff and split-button visibility still need an in-game check.
+
 The December 17 14:00 Wardrobe retest logged `wardrobe_split_mount_failed` with no input-validation failure. The stock Save Outfit fallback continued to save drafts. The follow-up mounts the retained button widgets from the game update, then checks their parentage on the next update. Split controls still need a runtime check.
 
 The December 17 13:42 launch verified typed preset rows in Wardrobe. The player showed a selected ordinary preset, a yellow reserved label, and the locked list with Save and Cancel Editing hints. The draft used the stock Save Outfit row. The lock sprite was absent, so the current build uses the yellow label as its reserved marker. Split controls still need a fresh runtime check.

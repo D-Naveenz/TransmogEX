@@ -6,7 +6,7 @@ The first core feature suppresses V's built-in default underwear when **Nudity C
 
 ## Install
 
-The current build targets Cyberpunk 2077 2.51 (`3.0.88.65183`). The development baseline uses RED4ext 1.32.0, redscript 0.5.32, Codeware 1.22.1, and Equipment-EX 1.3.3. Equipment-EX is required for redscript compilation. Merge the package's `red4ext/`, `r6/`, and `bin/` folders into the game root. Wardrobe editing and bathroom outfit changes use Cyber Engine Tweaks 1.39.2. The wardrobe shortcut uses `r6/input/TransmogEX.xml` and requires an input loader compatible with 2.51. [Input Loader 0.2.7](https://www.nexusmods.com/cyberpunk2077/mods/4575?tab=files)
+The current build targets Cyberpunk 2077 2.51 (`3.0.88.65183`). The development baseline uses RED4ext 1.32.0, redscript 0.5.32, Codeware 1.22.1, and Equipment-EX 1.3.3. Equipment-EX is required for redscript compilation. Merge the package's `red4ext/`, `r6/`, and `bin/` folders into the game root. Wardrobe editing uses the pinned Equipment-EX 1.3.3 replacement in the repository. The uninstall menu, Lua preset API, and bathroom outfit changes use Cyber Engine Tweaks 1.39.2. The wardrobe shortcut uses `r6/input/TransmogEX.xml` and requires an input loader compatible with 2.51. [Input Loader 0.2.7](https://www.nexusmods.com/cyberpunk2077/mods/4575?tab=files)
 
 TransmogEX's redscript files live in `red4ext/plugins/TransmogEX/Scripts/`. When upgrading from an older package, uninstall that package in your mod manager or remove the old `r6/scripts/TransmogEX/` copies before launching. If you installed the optional preset migration module, move it to `red4ext/plugins/TransmogEX/Scripts/Wardrobe/`.
 

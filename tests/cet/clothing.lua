@@ -1,5 +1,5 @@
 package.path = "scripts/cet/?.lua;" .. package.path
-for _, module in ipairs({ "init", "adapters", "clothing", "presets", "wardrobe" }) do
+for _, module in ipairs({ "init", "adapters", "clothing", "presets" }) do
     assert(loadfile("scripts/cet/" .. module .. ".lua"))
 end
 

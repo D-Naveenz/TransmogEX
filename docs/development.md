@@ -12,7 +12,7 @@
 | `cmake/` | Build verification. `VerifyPlugin.cmake` inspects the compiled DLL without loading it. |
 | `out/stage/` | Repository-local Release package laid out relative to the game root. |
 
-The DLL uses RED4ext's x64 ABI. `Supports` identifies the loader API, `Query` fills in the plugin and runtime metadata, and `Main` logs startup. Script diagnostics use Codeware's `ModLog`. The REDscript features consume the same [public APIs](../scripts/redscript/README.md) available to dependent mods and own their gameplay lifecycle. The wardrobe bridge draws the draft controls in Equipment-EX's existing action row and applies selection and interactivity when the virtual list redraws. CET owns the draft and processes queued pointer and shortcut commands after input dispatch. [RED4ext plugin API](https://docs.red4ext.com/mod-developers/creating-a-plugin)
+The DLL uses RED4ext's x64 ABI. `Supports` identifies the loader API, `Query` fills in the plugin and runtime metadata, and `Main` logs startup. Script diagnostics use Codeware's `ModLog`. The REDscript features consume the same [public APIs](../scripts/redscript/README.md) available to dependent mods and own their gameplay lifecycle. The pinned Equipment-EX outfit controller delegates left-panel behavior to the TransmogEX redscript panel. The panel owns selection and drafts, applies row state as the virtual list redraws, and processes queued commands after input dispatch. Equipment-EX supplies the scrolling list, applies clothing, and runs the right-hand panel. CET continues to host the uninstall menu, public Lua preset API, and bathroom integrations. [RED4ext plugin API](https://docs.red4ext.com/mod-developers/creating-a-plugin)
 
 ## Configure, build, and stage
 
@@ -110,4 +110,4 @@ For the migration build, include the tracked `compatibility/EquipmentEx/PresetMi
 
 ## Isolate wardrobe UI crashes
 
-With the game closed, place a file named `wardrobe-ui-disabled.txt` in the deployed TransmogEX CET folder. Its presence skips TransmogEX's wardrobe UI hooks while leaving its preset service and interaction adapters active. In the next launch, confirm CET's `scripting.log` says `Wardrobe UI hooks disabled`, then open Equipment-EX Wardrobe from Inventory and select the same preset used to reproduce the crash. The stock row shows **Save Outfit**. Record whether opening and selecting crash under the same mod setup. Remove the marker with the game closed to re-enable the wardrobe hooks on the next launch.
+With the game closed, use the compatibility deployer with `-StockTest` to restore the verified Equipment-EX original and archive the TransmogEX entry points. Use a disposable save to compare the same wardrobe action. Exit the game and deploy again without `-StockTest` to restore the development build.

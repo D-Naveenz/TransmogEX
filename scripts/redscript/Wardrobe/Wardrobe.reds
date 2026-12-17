@@ -82,7 +82,9 @@ public class WardrobeSystem extends ScriptableSystem {
   private persistent let presetUninstallPrepared: Bool;
   private let ready: Bool;
   private let preparedManualSaveConfirmed: Bool;
-  private let typedPresetRows: Bool;
+  private let directControls: wref<WardrobeEditControls>;
+  private let directDraftWrite: CName;
+  private let pendingWardrobeRestore: Bool;
   private let restored: Bool;
   private let restoredSaveVersion: Int32;
   private let restoredGameVersion: Int32;
@@ -133,12 +135,6 @@ public class WardrobeSystem extends ScriptableSystem {
     return IsDefined(left) && IsDefined(right) && Equals(left, right);
   }
 
-  public func IsWardrobeHostedBy(screen: ref<inkIGameController>, host: ref<inkIGameController>) -> Bool {
-    return IsDefined(screen)
-      && IsDefined(host)
-      && WardrobeEditControls.IsInside(screen.GetRootWidget(), host.GetRootWidget());
-  }
-
   public func HasWardrobePopup(manager: ref<inkLogicController>) -> Bool {
     if IsDefined(
       FromVariant<ref<inkGameNotificationToken>>(WardrobeEditControls.ReadField(manager, n"m_popupToken"))
@@ -153,9 +149,53 @@ public class WardrobeSystem extends ScriptableSystem {
       );
   }
 
-  public func CreateWardrobeEditControls(manager: ref<inkLogicController>, screen: ref<inkIGameController>) -> ref<WardrobeEditControls> {
+  public func CreateDirectWardrobeControls(manager: ref<inkLogicController>, screen: ref<inkIGameController>) -> ref<WardrobeEditControls> {
     let controls = new WardrobeEditControls();
-    return controls.Attach(manager, screen, this) ? controls : null;
+    if controls.Attach(manager, screen, this) {
+      this.directControls = controls;
+      return controls;
+    }
+    return null;
+  }
+
+  public func ReleaseDirectWardrobeControls(controls: ref<WardrobeEditControls>) {
+    let closing: wref<WardrobeEditControls> = controls;
+    if Equals(this.directControls, closing) {
+      this.directControls = null;
+    }
+  }
+
+  public func IsDirectWardrobeBusy() -> Bool = IsDefined(this.directControls) || this.pendingWardrobeRestore;
+
+  public func HasPendingWardrobeRestore() -> Bool = this.pendingWardrobeRestore;
+
+  public func IsEditingDirectDraft(id: CName) -> Bool =
+    IsDefined(this.directControls) && this.directControls.IsEditingPreset(id);
+
+  public func IsSavingDirectDraft(id: CName) -> Bool =
+    NotEquals(id, n"") && Equals(this.directDraftWrite, id);
+
+  public func SaveDirectDraft(system: ref<OutfitSystem>, id: CName) -> Bool {
+    if !IsDefined(this.directControls) || !this.directControls.IsEditingPreset(id) || !system.HasOutfit(id) || system.IsBlocked() {
+      return false;
+    }
+    this.directDraftWrite = id;
+    let saved = system.SaveOutfit(id, true);
+    this.directDraftWrite = n"";
+    return saved;
+  }
+
+  public func RetryClosedWardrobeRestore(system: ref<OutfitSystem>, snapshot: ref<WardrobeOutfitSnapshot>) {
+    if !this.ready || !IsDefined(system) || this.RestoreActiveOutfit(system, snapshot) {
+      this.pendingWardrobeRestore = false;
+      return;
+    }
+    this.pendingWardrobeRestore = true;
+    let callback = new WardrobeRestoreCallback();
+    callback.service = this;
+    callback.system = system;
+    callback.snapshot = snapshot;
+    GameInstance.GetDelaySystem(this.GetGameInstance()).DelayCallback(callback, 0.25, false);
   }
 
   public func IsWardrobeSearchFocused(controller: ref<IScriptable>) -> Bool {
@@ -202,25 +242,7 @@ public class WardrobeSystem extends ScriptableSystem {
     return true;
   }
 
-  public func DecorateOutfitRow(controller: ref<inkLogicController>) {
-    if this.typedPresetRows {
-      return;
-    }
-    let label = controller.GetChildWidgetByPath(n"titleAndCheckbox/FilterName") as inkText;
-    if !IsDefined(label) {
-      return;
-    }
-    this.DrawReservedPresetLabel(label, WardrobeEditControls.GetOutfitId(controller, label));
-  }
-
-  public func DrawTypedPresetRow(label: ref<inkText>, id: CName) {
-    this.typedPresetRows = true;
-    this.DrawReservedPresetLabel(label, id);
-  }
-
-  public func UsesTypedPresetRows() -> Bool = this.typedPresetRows;
-
-  private func DrawReservedPresetLabel(label: ref<inkText>, id: CName) {
+  public func DrawReservedPresetLabel(label: ref<inkText>, id: CName) {
     let reservation = this.Find(id);
     if IsDefined(reservation) {
       label.SetText(NameToString(reservation.title));
@@ -281,7 +303,7 @@ public class WardrobeSystem extends ScriptableSystem {
 
   @if(ModuleExists("TransmogEX.PresetMigration"))
   public func PreparePresetUninstall() -> Bool {
-    return this.ready && TryPrepareUninstall(this.GetGameInstance(), this);
+    return this.ready && !this.IsDirectWardrobeBusy() && TryPrepareUninstall(this.GetGameInstance(), this);
   }
 
   @if(!ModuleExists("TransmogEX.PresetMigration"))
@@ -494,17 +516,33 @@ public class WardrobeSystem extends ScriptableSystem {
     this.TXEX_LogCatalogStep(n"session_ending", 0, this.GetSavedPresetCount(), 0);
     this.ready = false;
     this.preparedManualSaveConfirmed = false;
-    this.typedPresetRows = false;
+    this.directControls = null;
+    this.directDraftWrite = n"";
+    this.pendingWardrobeRestore = false;
     this.restored = false;
     this.restoredSaveVersion = 0;
     this.restoredGameVersion = 0;
   }
 }
 
+private class WardrobeRestoreCallback extends DelayCallback {
+  public let service: wref<WardrobeSystem>;
+  public let system: wref<OutfitSystem>;
+  public let snapshot: ref<WardrobeOutfitSnapshot>;
+
+  public func Call() {
+    if IsDefined(this.service) {
+      this.service.RetryClosedWardrobeRestore(this.system, this.snapshot);
+    }
+  }
+}
+
+public func GetTransmogWardrobeSystem() -> ref<WardrobeSystem> = WardrobeSystem.Get(GetGameInstance());
+
 public func DrawEquipmentPresetRow(label: ref<inkText>, id: CName) {
   let wardrobe = WardrobeSystem.Get(GetGameInstance());
   if IsDefined(wardrobe) && IsDefined(label) {
-    wardrobe.DrawTypedPresetRow(label, id);
+    wardrobe.DrawReservedPresetLabel(label, id);
   }
 }
 

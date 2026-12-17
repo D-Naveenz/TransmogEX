@@ -1,5 +1,4 @@
 local presets = require("presets")
-local wardrobe = require("wardrobe")
 local clothing = require("clothing")
 local adapters = require("adapters")
 
@@ -12,7 +11,6 @@ local tick = 0
 local nextSeed = 0
 local lastFailure
 local adaptersReady = false
-local wardrobeReady = false
 local confirmUninstall = false
 local pendingUninstall = false
 local uninstallFailed = false
@@ -46,7 +44,6 @@ local function reset()
     confirmUninstall, pendingUninstall, uninstallFailed = false, false, false
     nextSeed = 0
     equipmentStatus = "Waiting for a game session"
-    if wardrobeReady then wardrobe.reset() end
     adapters.reset()
 end
 
@@ -65,13 +62,6 @@ registerForEvent("onInit", function()
     local ok, installed = pcall(presets.installGuards)
     if report(ok, installed) and installed then
         presets.enable()
-        local marker = io.open("wardrobe-ui-disabled.txt", "r")
-        if marker then
-            marker:close()
-            print("[TransmogEX] Wardrobe UI hooks disabled for the stock Equipment-EX comparison")
-        else
-            wardrobeReady = report(pcall(wardrobe.install))
-        end
     end
     ObserveBefore("TransmogEX.Wardrobe.WardrobeSystem", "SessionEnding", function()
         report(pcall(reset))
@@ -91,13 +81,12 @@ local function update(elapsed)
     if pendingUninstall then
         pendingUninstall = false
         local ok, prepared = pcall(function()
-            return wardrobe.isClosed() and not clothing.hasActiveChange() and bridge:PreparePresetUninstall()
+            return not bridge:IsDirectWardrobeBusy() and not clothing.hasActiveChange() and bridge:PreparePresetUninstall()
         end)
         uninstallFailed = not report(ok, prepared) or not prepared
     end
     if bridge:IsPresetUninstallPrepared() then
         equipmentStatus = "Equipment-EX · Uninstall preparation active"
-        if wardrobeReady then wardrobe.update() end
         return
     end
     if not seeded and nextSeed <= 0 then
@@ -113,7 +102,6 @@ local function update(elapsed)
         end
     end
     nextSeed = nextSeed - elapsed
-    if wardrobeReady then wardrobe.update() end
     if adaptersReady and not report(pcall(adapters.update, elapsed, player, bridge)) then
         report(pcall(adapters.reset))
     end
@@ -160,8 +148,8 @@ local function drawUninstall()
         end
         return
     end
-    if not wardrobeReady or not bridge:HasMigratedPresetCatalog() then return end
-    if not wardrobe.isClosed() then
+    if not bridge:HasMigratedPresetCatalog() then return end
+    if bridge:IsDirectWardrobeBusy() then
         confirmUninstall = false
         ImGui.TextWrapped("Close Wardrobe before preparing for uninstall.")
         return

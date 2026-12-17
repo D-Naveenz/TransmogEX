@@ -6,8 +6,7 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ### Changed
 
-- Route Wardrobe's preset action row through the typed Equipment-EX bridge and verify the split controls after they become visible. Use yellow labels for reserved presets.
-- Use typed outfit IDs and actions when rendering rows through the Equipment-EX compatibility build. The stock compatibility path still supports the existing CET adapter.
+- Let the pinned Equipment-EX controller hand the Wardrobe preset panel directly to TransmogEX redscript. The panel owns draft input, selection, row state, and the split controls, with the stock action row available as a fallback. Reserved presets keep their yellow labels.
 - Show **Ready to remove** after the game's Save Game menu confirms a manual save of the prepared outfit catalog.
 - Add **Prepare for Uninstall** to the CET overlay for migrated saves. Preparation verifies a backup, preserves ordinary outfits, removes reserved outfits, and pauses TransmogEX preset registration for the prepared save.
 - Migrate compatible Equipment-EX saves automatically after verifying a backup. Each newly migrated save carries a TransmogEX catalog ID and schema version. The backup records that ID and the source save versions.

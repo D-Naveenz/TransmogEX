@@ -2,7 +2,7 @@ module EquipmentEx
 
 // EquipmentEx 1.3.3
 // TransmogEX compatibility replacement. See LICENSE for upstream attribution.
-import TransmogEX.Wardrobe.{DrawEquipmentPresetRow, PresetCatalogSink, SavedPreset, SavedPresetPart, WardrobeEditControls}
+import TransmogEX.Wardrobe.{DrawEquipmentPresetRow, PresetCatalogSink, SavedPreset, SavedPresetPart, WardrobeEditControls, WardrobePanelUpdate, WardrobePresetPanel}
 import Codeware.UI.*
 
 public abstract class CompatibilityManager {
@@ -3848,6 +3848,7 @@ class OutfitListEntryData {
   public let IsRemovable: Bool;
   public let IsSelectable: Bool;
   public let IsSelected: Bool;
+  public let TXEX_Controls: wref<WardrobeEditControls>;
 }
 
 class OutfitListDataView extends ScriptableDataView {
@@ -3911,6 +3912,7 @@ class OutfitListEntryController extends inkVirtualCompoundItemController {
     if IsDefined(this.m_data) {
       this.UpdateView();
       this.UpdateState();
+      this.TXEX_DrawPresetControls();
     }
   }
 
@@ -3918,17 +3920,18 @@ class OutfitListEntryController extends inkVirtualCompoundItemController {
     if IsDefined(this.m_data) {
       this.UpdateView();
       this.UpdateState();
+      this.TXEX_DrawPresetControls();
     }
   }
 
   protected cb func OnRelease(evt: ref<inkPointerEvent>) {
-    if !this.m_isDisabled {
+    if !this.m_isDisabled && this.TXEX_RowAcceptsInput() {
       this.TriggerClickEvent(evt.GetActionName());
     }
   }
 
   protected cb func OnHoverOver(evt: ref<inkPointerEvent>) {
-    if !this.m_isDisabled {
+    if !this.m_isDisabled && this.TXEX_RowAcceptsInput() {
       this.m_isHovered = true;
       this.UpdateState();
       this.TriggerHoverOverEvent();
@@ -3936,7 +3939,7 @@ class OutfitListEntryController extends inkVirtualCompoundItemController {
   }
 
   protected cb func OnHoverOut(evt: ref<inkPointerEvent>) {
-    if !this.m_isDisabled {
+    if !this.m_isDisabled && this.TXEX_RowAcceptsInput() {
       this.m_isHovered = false;
       this.UpdateState();
       this.TriggerHoverOutEvent();
@@ -3961,19 +3964,26 @@ class OutfitListEntryController extends inkVirtualCompoundItemController {
     DrawEquipmentPresetRow(this.m_label, this.m_data.Name);
   }
 
-  public func TXEX_DrawPresetControls(controls: ref<WardrobeEditControls>) {
-    if !IsDefined(this.m_data) {
+  private func TXEX_DrawPresetControls() {
+    let controls = this.m_data.TXEX_Controls;
+    if !IsDefined(controls) {
       return;
     }
     let actionRow = Equals(this.m_data.Action, OutfitListAction.Save);
+    if !actionRow && controls.IsEditing() {
+      this.m_isHovered = false;
+    }
     controls.DrawKnownRow(this, actionRow, this.m_data.Name);
     controls.ApplyKnownRowState(this, actionRow);
   }
 
-  public func TXEX_IsStockDraftActionRow(controls: ref<WardrobeEditControls>) -> Bool {
-    return IsDefined(this.m_data)
-      && Equals(this.m_data.Action, OutfitListAction.Save)
-      && controls.UsesStockDraftRow();
+  private func TXEX_RowAcceptsInput() -> Bool {
+    if !IsDefined(this.m_data) {
+      return false;
+    }
+    let controls = this.m_data.TXEX_Controls;
+    return !IsDefined(controls) || !controls.IsEditing()
+      || Equals(this.m_data.Action, OutfitListAction.Save) && controls.UsesStockDraftRow();
   }
 
   protected func UpdateState() {
@@ -4027,10 +4037,36 @@ class OutfitManagerController extends inkLogicController {
   protected let m_popupToken: ref<inkGameNotificationToken>;
   protected let m_popupOutfit: CName;
   protected let m_enabled: Bool;
-  private let m_txexControls: wref<WardrobeEditControls>;
+  private let m_txexPanel: ref<WardrobePresetPanel>;
 
-  public func TXEX_BindPresetControls(controls: ref<WardrobeEditControls>) {
-    this.m_txexControls = controls;
+  public func TXEX_IsEditing() -> Bool = IsDefined(this.m_txexPanel) && this.m_txexPanel.IsEditing();
+
+  public func TXEX_ClosePresetPanel() {
+    if IsDefined(this.m_txexPanel) {
+      this.m_txexPanel.Close();
+      this.m_txexPanel = null;
+    }
+  }
+
+  protected cb func OnWardrobePanelUpdate(event: ref<WardrobePanelUpdate>) {
+    if IsDefined(this.m_txexPanel) {
+      let source: wref<WardrobeEditControls> = this.m_txexPanel.GetControls();
+      if Equals(event.source, source) {
+        let callback = new TransmogPresetPanelCallback();
+        callback.manager = this;
+        callback.source = source;
+        GameInstance.GetDelaySystem(GetGameInstance()).DelayCallbackNextFrame(callback);
+      }
+    }
+  }
+
+  public func TXEX_UpdatePresetPanel(source: wref<WardrobeEditControls>) {
+    if IsDefined(this.m_txexPanel) {
+      let current: wref<WardrobeEditControls> = this.m_txexPanel.GetControls();
+      if Equals(source, current) && this.m_txexPanel.Update() {
+        this.RefreshList(true);
+      }
+    }
   }
 
   protected cb func OnInitialize() -> Bool {
@@ -4047,6 +4083,8 @@ class OutfitManagerController extends inkLogicController {
     this.m_wardrobeScreen = wardrobeScreen;
     this.m_buttonHints = buttonHints;
     this.m_outfitSystem.UpdateLastUsedOutfit();
+    this.TXEX_ClosePresetPanel();
+    this.m_txexPanel = WardrobePresetPanel.Create(this, wardrobeScreen, outfitSystem, buttonHints);
     this.PopulateList();
     this.SetEnabled(true);
   }
@@ -4114,6 +4152,10 @@ class OutfitManagerController extends inkLogicController {
     unequipAction.IsSelectable = true;
     unequipAction.IsSelected = !this.m_outfitSystem.IsActive();
     unequipAction.Postition = 2;
+    if IsDefined(this.m_txexPanel) {
+      saveAction.TXEX_Controls = this.m_txexPanel.GetControls();
+      unequipAction.TXEX_Controls = this.m_txexPanel.GetControls();
+    }
     this.m_outfitListDataSource.Clear();
     this.m_outfitListDataSource.AppendItem(saveAction);
     this.m_outfitListDataSource.AppendItem(unequipAction);
@@ -4130,6 +4172,10 @@ class OutfitManagerController extends inkLogicController {
     outfitEntry.IsRemovable = true;
     outfitEntry.IsSelectable = true;
     outfitEntry.IsSelected = this.m_outfitSystem.IsEquipped(outfitEntry.Name);
+    if IsDefined(this.m_txexPanel) {
+      outfitEntry.TXEX_Controls = this.m_txexPanel.GetControls();
+      outfitEntry.IsRemovable = this.m_txexPanel.CanDelete(outfitName);
+    }
     this.m_outfitListDataSource.AppendItem(outfitEntry);
     if updateView {
       this.m_outfitListDataView.UpdateView();
@@ -4150,11 +4196,15 @@ class OutfitManagerController extends inkLogicController {
   }
 
   protected func RefreshList(opt updateState: Bool) {
+    if IsDefined(this.m_txexPanel) {
+      this.m_txexPanel.CheckSelection();
+    }
     if updateState {
       for data in this.m_outfitListDataSource.GetArray() {
         let outfitEntry = data as OutfitListEntryData;
         if outfitEntry.IsSelectable {
-          outfitEntry.IsSelected = this.m_outfitSystem.IsEquipped(outfitEntry.Name);
+          outfitEntry.IsSelected = Equals(outfitEntry.Action, OutfitListAction.Unequip)
+            ? !this.m_outfitSystem.IsActive() : this.m_outfitSystem.IsEquipped(outfitEntry.Name);
         }
       }
     }
@@ -4165,8 +4215,8 @@ class OutfitManagerController extends inkLogicController {
     if !this.m_enabled {
       return;
     }
-    if IsDefined(this.m_txexControls)
-      && this.m_txexControls.RoutePresetClick(
+    if IsDefined(this.m_txexPanel)
+      && this.m_txexPanel.GetControls().RoutePresetClick(
         Equals(evt.entry.Action, OutfitListAction.Save), evt.action.IsAction(n"click")
       ) {
       return;
@@ -4176,9 +4226,17 @@ class OutfitManagerController extends inkLogicController {
       switch evt.entry.Action {
         case OutfitListAction.Equip:
           this.m_outfitSystem.LoadOutfit(evt.entry.Name);
+          if IsDefined(this.m_txexPanel) {
+            this.m_txexPanel.Select(evt.entry.Name);
+            this.RefreshList();
+          }
           break;
         case OutfitListAction.Unequip:
           this.m_outfitSystem.Deactivate();
+          if IsDefined(this.m_txexPanel) {
+            this.m_txexPanel.Select(n"");
+            this.RefreshList();
+          }
           break;
         case OutfitListAction.Save:
           this.ShowSaveOutfitPopup();
@@ -4189,6 +4247,7 @@ class OutfitManagerController extends inkLogicController {
     }
     if evt.action.IsAction(n"drop_item")
       && Equals(evt.entry.Action, OutfitListAction.Equip)
+      && evt.entry.IsRemovable
       && this.AccessOutfitSystem() {
       this.ShowDeleteOutfitPopup(evt.entry.Name);
     }
@@ -4217,6 +4276,10 @@ class OutfitManagerController extends inkLogicController {
       return;
     }
     this.PopulateList();
+    if IsDefined(this.m_txexPanel) {
+      this.m_txexPanel.Select(outfitName);
+      this.RefreshList();
+    }
   }
 
   protected cb func ShowDeleteOutfitPopup(outfitName: CName) {
@@ -4250,6 +4313,17 @@ class OutfitManagerController extends inkLogicController {
   protected func ShowButtonHints(entry: wref<OutfitListEntryData>) {
     this.m_buttonHints.RemoveButtonHint(n"click");
     this.m_buttonHints.RemoveButtonHint(n"drop_item");
+    if IsDefined(this.m_txexPanel) {
+      if IsDefined(entry) && Equals(entry.Action, OutfitListAction.Save) {
+        let hint = this.m_txexPanel.ActionHint();
+        if NotEquals(hint, "") {
+          this.m_buttonHints.AddButtonHint(n"click", hint);
+        }
+      }
+      if this.m_txexPanel.IsEditing() {
+        return;
+      }
+    }
     if IsDefined(entry) {
       if entry.IsRemovable {
         this
@@ -4291,6 +4365,17 @@ class OutfitManagerController extends inkLogicController {
       return false;
     }
     return true;
+  }
+}
+
+class TransmogPresetPanelCallback extends DelayCallback {
+  public let manager: wref<OutfitManagerController>;
+  public let source: wref<WardrobeEditControls>;
+
+  public func Call() {
+    if IsDefined(this.manager) && IsDefined(this.source) {
+      this.manager.TXEX_UpdatePresetPanel(this.source);
+    }
   }
 }
 
@@ -4467,11 +4552,13 @@ public class OutfitSavePopup extends InMenuPopup {
 
   protected cb func OnConfirm() {
     let inputName = this.m_input.GetText();
-    if Equals(inputName, "") {
+    if Equals(inputName, "") || WardrobePresetPanel.RejectNewPresetName(inputName)
+      || this.m_outfitSystem.HasOutfit(StringToName(inputName)) {
+      this.UpdateOverwriteWarning();
       return;
     }
     this.m_outfitName = StringToName(inputName);
-    if !this.m_outfitSystem.SaveOutfit(this.m_outfitName, true) {
+    if !this.m_outfitSystem.SaveOutfit(this.m_outfitName, false) {
       return;
     }
     if IsDefined(this.m_manager) {
@@ -4481,8 +4568,14 @@ public class OutfitSavePopup extends InMenuPopup {
 
   protected func UpdateOverwriteWarning() {
     let inputName = this.m_input.GetText();
+    if WardrobePresetPanel.RejectNewPresetName(inputName) {
+      this.m_warning.SetText("Outfit names cannot contain a period.");
+      this.m_warning.SetOpacity(1.0);
+      return;
+    }
     let isOverwrite = NotEquals(inputName, "")
       && this.m_outfitSystem.HasOutfit(StringToName(inputName));
+    this.m_warning.SetText("This outfit already exists. Select it and use Edit.");
     this.m_warning.SetOpacity(isOverwrite ? 1.0 : 0.0);
   }
 
@@ -4998,6 +5091,9 @@ public class WardrobeScreenController extends inkPuppetPreviewGameController {
   }
 
   protected cb func OnUninitialize() -> Bool {
+    if IsDefined(this.m_outfitManager) {
+      this.m_outfitManager.TXEX_ClosePresetPanel();
+    }
     super.OnUninitialize();
     this.PlaySound(n"GameMenu", n"OnClose");
     this.m_delaySystem.CancelDelay(this.m_inventoryGridUpdateDelayID);
@@ -5342,25 +5438,28 @@ public class WardrobeScreenController extends inkPuppetPreviewGameController {
     let cursorContext = n"Default";
     let cursorData: ref<MenuCursorUserData>;
     if IsDefined(item) && ItemID.IsValid(item.ID) {
-      cursorData = new MenuCursorUserData();
-      cursorData.SetAnimationOverride(n"hoverOnHoldToComplete");
-      cursorData.AddAction(n"upgrade_perk");
-      cursorContext = n"HoldToComplete";
-      if !item.IsEquipped() {
+      let canAdjust = !IsDefined(this.m_outfitManager) || !this.m_outfitManager.TXEX_IsEditing();
+      if canAdjust {
+        cursorData = new MenuCursorUserData();
+        cursorData.SetAnimationOverride(n"hoverOnHoldToComplete");
+        cursorData.AddAction(n"upgrade_perk");
+        cursorContext = n"HoldToComplete";
+        if !item.IsEquipped() {
+          this
+            .m_buttonHints
+            .AddButtonHint(n"drop_item", GetLocalizedTextByKey(n"UI-UserActions-Drop"));
+        }
         this
           .m_buttonHints
-          .AddButtonHint(n"drop_item", GetLocalizedTextByKey(n"UI-UserActions-Drop"));
+          .AddButtonHint(
+            n"upgrade_perk",
+            "["
+              + GetLocalizedText("Gameplay-Devices-Interactions-Helpers-Hold")
+              + "] "
+              + GetLocalizedTextByKey(n"UI-UserActions-Equip")
+              + "..."
+          );
       }
-      this
-        .m_buttonHints
-        .AddButtonHint(
-          n"upgrade_perk",
-          "["
-            + GetLocalizedText("Gameplay-Devices-Interactions-Helpers-Hold")
-            + "] "
-            + GetLocalizedTextByKey(n"UI-UserActions-Equip")
-            + "..."
-        );
       if item.IsEquipped() {
         this
           .m_buttonHints
@@ -5395,6 +5494,9 @@ public class WardrobeScreenController extends inkPuppetPreviewGameController {
       return;
     }
     if evt.actionName.IsAction(n"drop_item") {
+      if IsDefined(this.m_outfitManager) && this.m_outfitManager.TXEX_IsEditing() {
+        return;
+      }
       if !evt.uiInventoryItem.IsEquipped() {
         this.m_inventoryHelper.DiscardItem(evt.uiInventoryItem.ID);
         this.m_inventoryGridDirty = true;
@@ -5406,7 +5508,7 @@ public class WardrobeScreenController extends inkPuppetPreviewGameController {
   }
 
   protected cb func OnInventoryItemHold(evt: ref<ItemDisplayHoldEvent>) {
-    if this.m_isEquipInProgress {
+    if this.m_isEquipInProgress || IsDefined(this.m_outfitManager) && this.m_outfitManager.TXEX_IsEditing() {
       return;
     }
     if evt.actionName.IsAction(n"upgrade_perk") {

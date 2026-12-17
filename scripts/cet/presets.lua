@@ -15,7 +15,6 @@ local installed = false
 local guardsVerified
 local guardProbeID
 local authorizedID
-local editID
 local saveSignatures
 local unpackArguments = table.unpack or unpack
 
@@ -52,7 +51,9 @@ local function reserved(id)
 end
 
 local function writable(id)
-    return (authorizedID ~= nil and authorizedID == id) or not reserved(id)
+    if (authorizedID ~= nil and authorizedID == id) or not reserved(id) then return true end
+    local bridge = M.bridge()
+    return IsDefined(bridge) and bridge:IsSavingDirectDraft(id)
 end
 
 local function write(id, callback)
@@ -229,15 +230,6 @@ function M.nudeParts()
     if M.nudeAvailable() then return M.system():GetOutfitParts(M.bridge():ResolvePresetId(CName.new("TXEX.NUDE"))) end
 end
 
-function M.setEdit(id)
-    editID = id
-end
-
-function M.saveEdit(system, id)
-    if system:IsBlocked() or editID ~= id or not system:HasOutfit(id) then return false end
-    return write(id, function() return system:SaveOutfit(id, true) end)
-end
-
 -- Resolve overloads by reflected names rather than hardcoding compiler-mangled signatures.
 function M.override(class, name, count, callback, expected)
     local reflected = Reflection.GetClass(CName.new(class))
@@ -311,7 +303,7 @@ function M.installGuards()
         id = bridge:ResolvePresetId(id)
         if not reserved(id) or id == bridge:ResolvePresetId(CName.new("TXEX.NUDE"))
             or not bridge:MatchesOwner(id, credential) then return result.Denied end
-        if editID == id then return result.Busy end
+        if bridge:IsEditingDirectDraft(id) then return result.Busy end
         if not system:HasOutfit(id) then return result.Conflict end
         local parts = materialize(bridge, system, requested)
         if not parts then return result.InvalidInput end
