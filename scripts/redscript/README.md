@@ -11,6 +11,8 @@ The package stages these directories under `red4ext/plugins/TransmogEX/Scripts/`
 
 The player and compatibility functions are read-only. Features decide when to read or cache engine state. The underwear feature owns its hooks, policy, and counters in `TransmogEX.Features.Underwear`.
 
+Wardrobe controls and session callbacks live in `TransmogEX.Features.Wardrobe`. Import the documented `TransmogEX.Wardrobe`, `TransmogEX.Presets`, and `TransmogEX.Interactions` interfaces for integrations.
+
 ## Reserved outfits
 
 Import `TransmogEX.Presets.{GetApiVersion, RegisterReservedPreset, GetPresetInfo, UpdateOwnedPreset}` and `TransmogEX.Wardrobe.{PresetInfo, PresetPart, PresetResult}`. The current API version is 1. CET consumers can call the matching methods on the `TransmogEX.Wardrobe.WardrobeSystem` scriptable system.

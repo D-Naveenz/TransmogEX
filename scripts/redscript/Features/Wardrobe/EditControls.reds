@@ -1,4 +1,6 @@
-module TransmogEX.Wardrobe
+module TransmogEX.Features.Wardrobe
+
+import TransmogEX.Wardrobe.WardrobeSystem
 
 public class WardrobePanelUpdate extends Event {
   public let source: wref<WardrobeEditControls>;
@@ -220,21 +222,6 @@ public class WardrobeEditControls extends IScriptable {
     }
     event.Consume();
     return true;
-  }
-
-  public static func ReadField(object: ref<IScriptable>, field: CName) -> Variant {
-    return WardrobeEditControls.ReadVariantField(ToVariant(object), field);
-  }
-
-  private static func ReadVariantField(owner: Variant, field: CName) -> Variant {
-    let type = Reflection.GetClassOf(owner, true);
-    if IsDefined(type) {
-      let property = type.GetProperty(field);
-      if IsDefined(property) {
-        return property.GetValue(owner);
-      }
-    }
-    return ToVariant(null);
   }
 
   public func DrawKnownRow(row: ref<inkLogicController>, isAction: Bool, id: CName) {

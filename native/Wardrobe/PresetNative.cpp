@@ -76,7 +76,7 @@ std::string NewCatalogId()
 }
 
 template<CatalogOperation requested>
-void BeginCatalogSnapshot(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* result, std::int64_t)
+void BeginCatalogSnapshot(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* result, const RED4ext::rtti::IType*)
 {
     bool active{};
     RED4ext::CName activeName, catalogId;
@@ -131,7 +131,7 @@ void BeginCatalogSnapshot(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bo
     }
 }
 
-void AddMigrationOutfit(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, std::int64_t)
+void AddMigrationOutfit(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, const RED4ext::rtti::IType*)
 {
     RED4ext::CName name, title, owner, credential;
     float timestamp{};
@@ -158,7 +158,7 @@ void AddMigrationOutfit(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void
     }
 }
 
-void AddMigrationPart(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, std::int64_t)
+void AddMigrationPart(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, const RED4ext::rtti::IType*)
 {
     bool active{};
     RED4ext::ItemID item{};
@@ -186,7 +186,7 @@ void AddMigrationPart(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*,
     }
 }
 
-void AddSnapshotAlias(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, std::int64_t)
+void AddSnapshotAlias(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, const RED4ext::rtti::IType*)
 {
     RED4ext::CName alias;
     ReadArgs(frame, alias);
@@ -207,7 +207,7 @@ void AddSnapshotAlias(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*,
 }
 
 template<CatalogOperation requested>
-void PrepareCatalogSnapshot(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* result, std::int64_t)
+void PrepareCatalogSnapshot(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* result, const RED4ext::rtti::IType*)
 {
     ++frame->code;
     if (!result)
@@ -290,7 +290,7 @@ void PrepareCatalogSnapshot(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, 
     }
 }
 
-void MigrationName(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, RED4ext::CName* result, std::int64_t)
+void MigrationName(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, RED4ext::CName* result, const RED4ext::rtti::IType*)
 {
     std::int32_t index{};
     ReadArgs(frame, index);
@@ -305,7 +305,7 @@ void MigrationName(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, RED4ext::
         *result = RED4ext::CNamePool::Add(migrationResult->outfits[index].name.c_str());
 }
 
-void PreparedCatalogId(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, RED4ext::CName* result, std::int64_t)
+void PreparedCatalogId(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, RED4ext::CName* result, const RED4ext::rtti::IType*)
 {
     ++frame->code;
     if (result)
@@ -313,7 +313,7 @@ void PreparedCatalogId(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, RED4e
                                                    : RED4ext::CName{};
 }
 
-void UninstallDeactivatesOutfit(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* result, std::int64_t)
+void UninstallDeactivatesOutfit(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* result, const RED4ext::rtti::IType*)
 {
     ++frame->code;
     if (result)
@@ -321,7 +321,7 @@ void UninstallDeactivatesOutfit(RED4ext::IScriptable*, RED4ext::CStackFrame* fra
                   migrationInput->active && !migrationResult->active;
 }
 
-void EndMigration(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, std::int64_t)
+void EndMigration(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, const RED4ext::rtti::IType*)
 {
     bool committed{};
     ReadArgs(frame, committed);
@@ -335,7 +335,7 @@ void EndMigration(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, std
     migrationResult.reset();
 }
 
-void ValidateModId(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* result, std::int64_t)
+void ValidateModId(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* result, const RED4ext::rtti::IType*)
 {
     RED4ext::CString id;
     RED4ext::GetParameter(frame, &id);
@@ -345,7 +345,7 @@ void ValidateModId(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* res
 }
 
 void DeriveReservedPresetName(RED4ext::IScriptable*, RED4ext::CStackFrame* frame,
-                              RED4ext::CName* result, std::int64_t)
+                              RED4ext::CName* result, const RED4ext::rtti::IType*)
 {
     RED4ext::CName owner, title;
     ReadArgs(frame, owner, title);
@@ -367,7 +367,7 @@ void DeriveReservedPresetName(RED4ext::IScriptable*, RED4ext::CStackFrame* frame
     }
 }
 
-void CheckPart(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* result, std::int64_t)
+void CheckPart(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* result, const RED4ext::rtti::IType*)
 {
     RED4ext::ItemID item{};
     RED4ext::TweakDBID slot{};
@@ -378,7 +378,7 @@ void CheckPart(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* result,
         *result = item.IsValid() && slot.IsValid();
 }
 
-void ReportHandoff(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, std::int64_t)
+void ReportHandoff(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, const RED4ext::rtti::IType*)
 {
     std::int32_t count = 0;
     std::int32_t checked = 0;
@@ -391,7 +391,7 @@ void ReportHandoff(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, st
                   count, checked, invalid);
 }
 
-void ReportSavedCatalog(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, std::int64_t)
+void ReportSavedCatalog(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, const RED4ext::rtti::IType*)
 {
     std::int32_t count{};
     bool migrated{}, initialized{};
@@ -403,7 +403,7 @@ void ReportSavedCatalog(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void
                   nextSession.load(), count, YesNo(migrated), YesNo(initialized), id ? id : "none", schema);
 }
 
-void ReportCatalogSession(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, std::int64_t)
+void ReportCatalogSession(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, const RED4ext::rtti::IType*)
 {
     bool restored{};
     std::int32_t saveVersion{}, gameVersion{};
@@ -416,7 +416,7 @@ void ReportCatalogSession(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, vo
         Log::Write(LogLevel::Info, "session=%u event=session_ready source=unreported", session);
 }
 
-void LogCatalogStep(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, std::int64_t)
+void LogCatalogStep(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, const RED4ext::rtti::IType*)
 {
     RED4ext::CName event;
     std::int32_t severity{}, input{}, output{};

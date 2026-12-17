@@ -36,21 +36,19 @@ See the [changelog](CHANGELOG.md) for project changes.
 
 ## Build
 
-Use Visual Studio 2026 with the Desktop development with C++ workload, MSVC 14.52 or later for C++23, and CMake 4.2 or later. Run these commands from the repository root in a Developer PowerShell for Visual Studio.
+Use Visual Studio 2026 or newer with the Desktop development with C++ workload, MSVC 14.52 or newer, CMake 4.2 or newer, and PowerShell 7. Run these commands from the repository root in Developer PowerShell for Visual Studio.
 
 ```powershell
 git submodule update --init --recursive
-cmake --preset windows-x64
-cmake --build --preset x64-release
-ctest --preset x64-release
-cmake --install out/build/windows-x64 --config Release
+./scripts/Build.ps1 -Task Check
+$stage = ./scripts/Build.ps1 -Task Stage
 ```
 
-The resulting DLL, REDscript modules, CET adapter, and license notices are staged under `out/stage/`. See the [development guide](docs/development.md) for Debug builds, script compilation, and runtime tests.
+The stage command prints the path to a fresh game-layout directory. See the [development guide](docs/development.md) and the [deployment and release guide](docs/deployment.md).
 
 ## Contributing
 
-Read the [development guide](docs/development.md) and the [compatibility notes](docs/compatibility.md) before making changes to the plugin or script integrations.
+Start at the [documentation index](docs/README.md) for architecture, compatibility, testing, and release procedures.
 
 Other mods can register reserved outfits and apply temporary interaction clothing through the [TransmogEX APIs](scripts/redscript/README.md).
 

@@ -2,6 +2,7 @@
 #include <RED4ext/Api/ApiVersion.hpp>
 #include <RED4ext/Api/v1/EMainReason.hpp>
 #include <RED4ext/Api/v1/PluginInfo.hpp>
+#include <RED4ext/Api/v1/Runtime.hpp>
 #include <RED4ext/Api/v1/Sdk.hpp>
 #include <RED4ext/Api/v1/Version.hpp>
 
@@ -21,10 +22,15 @@ RED4EXT_C_EXPORT void RED4EXT_CALL Query(RED4ext::v1::PluginInfo* info)
     info->sdk = RED4EXT_V1_SDK_VERSION_CURRENT;
     info->name = L"TransmogEX";
     info->author = L"Naveen Dharmathunga and TransmogEX contributors";
+#if TRANSMOGEX_ALPHA_NUMBER > 0
     info->version = RED4EXT_V1_SEMVER_EX(
         TRANSMOGEX_VERSION_MAJOR, TRANSMOGEX_VERSION_MINOR, TRANSMOGEX_VERSION_PATCH,
         RED4EXT_V1_SEMVER_PRERELEASE_TYPE_ALPHA, TRANSMOGEX_ALPHA_NUMBER);
-    info->runtime = RED4EXT_V1_FILEVER(3, 0, 88, 65183); // Cyberpunk 2077 2.51
+#else
+    info->version = RED4EXT_V1_SEMVER(
+        TRANSMOGEX_VERSION_MAJOR, TRANSMOGEX_VERSION_MINOR, TRANSMOGEX_VERSION_PATCH);
+#endif
+    info->runtime = RED4EXT_V1_RUNTIME_VERSION_2_51;
 }
 
 RED4EXT_C_EXPORT bool RED4EXT_CALL Main(

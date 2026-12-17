@@ -1,5 +1,7 @@
 module TransmogEX.Wardrobe
 
+import TransmogEX.Features.Wardrobe.WardrobeEditControls
+import TransmogEX.Utilities.ReadScriptableField
 import TransmogEX.Player.{NudityPermission, ReadNudityPermission}
 import Codeware.UI.{CustomPopupManager, HubTextInput}
 import EquipmentEx.{OutfitPart, OutfitSystem}
@@ -149,14 +151,14 @@ public class WardrobeSystem extends ScriptableSystem {
 
   public func HasWardrobePopup(manager: ref<inkLogicController>) -> Bool {
     if IsDefined(
-      FromVariant<ref<inkGameNotificationToken>>(WardrobeEditControls.ReadField(manager, n"m_popupToken"))
+      FromVariant<ref<inkGameNotificationToken>>(ReadScriptableField(manager, n"m_popupToken"))
     ) {
       return true;
     }
     let popups = CustomPopupManager.GetInstance();
     return IsDefined(popups)
       && ArrayContains(
-        FromVariant<array<CName>>(WardrobeEditControls.ReadField(popups, n"m_notificationQueues")),
+        FromVariant<array<CName>>(ReadScriptableField(popups, n"m_notificationQueues")),
         n"menu_popup"
       );
   }
@@ -218,7 +220,7 @@ public class WardrobeSystem extends ScriptableSystem {
   }
 
   public func IsWardrobeSearchFocused(controller: ref<IScriptable>) -> Bool {
-    let input = FromVariant<ref<HubTextInput>>(WardrobeEditControls.ReadField(controller, n"m_searchInput"));
+    let input = FromVariant<ref<HubTextInput>>(ReadScriptableField(controller, n"m_searchInput"));
     return IsDefined(input) && input.IsFocused();
   }
 
@@ -580,30 +582,3 @@ public func DrawEquipmentPresetRow(label: ref<inkText>, id: CName) {
     wardrobe.DrawReservedPresetLabel(label, id);
   }
 }
-
-private class WardrobeLifecycle extends ScriptableService {
-  private cb func OnLoad() {
-    let callbacks = GameInstance.GetCallbackSystem();
-    callbacks.RegisterCallback(n"Session/Ready", this, n"OnReady");
-    callbacks.RegisterCallback(n"Session/BeforeEnd", this, n"OnEnding");
-  }
-
-  private cb func OnReady(event: ref<GameSessionEvent>) {
-    if !event.IsPreGame() {
-      let service = WardrobeSystem.Get(GetGameInstance());
-      if IsDefined(service) {
-        service.SessionReady();
-      }
-    }
-  }
-
-  private cb func OnEnding(event: ref<GameSessionEvent>) {
-    if !event.IsPreGame() {
-      let service = WardrobeSystem.Get(GetGameInstance());
-      if IsDefined(service) {
-        service.SessionEnding();
-      }
-    }
-  }
-}
-

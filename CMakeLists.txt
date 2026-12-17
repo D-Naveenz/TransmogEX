@@ -1,14 +1,19 @@
 cmake_minimum_required(VERSION 4.2)
 
+# Apply embedded debug information to the compiler probe as well as the targets.
+set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<$<CONFIG:Debug,RelWithDebInfo>:Embedded>")
 project(TransmogEX VERSION 0.2.0 LANGUAGES CXX)
 
 set(TRANSMOGEX_ALPHA_NUMBER 1)
-set(TRANSMOGEX_RELEASE_VERSION "${PROJECT_VERSION}-alpha.${TRANSMOGEX_ALPHA_NUMBER}")
+set(TRANSMOGEX_RELEASE_VERSION "${PROJECT_VERSION}")
+if(TRANSMOGEX_ALPHA_NUMBER GREATER 0)
+  string(APPEND TRANSMOGEX_RELEASE_VERSION "-alpha.${TRANSMOGEX_ALPHA_NUMBER}")
+endif()
 file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/TransmogEX-version.txt"
   CONTENT "${TRANSMOGEX_RELEASE_VERSION}\n")
 
-if(NOT WIN32 OR NOT CMAKE_CXX_COMPILER_ID STREQUAL "MSVC" OR NOT CMAKE_VS_PLATFORM_NAME STREQUAL "x64")
-  message(FATAL_ERROR "TransmogEX requires Windows x64 and MSVC. Use the windows-x64 preset.")
+if(NOT WIN32 OR NOT CMAKE_CXX_COMPILER_ID STREQUAL "MSVC" OR NOT CMAKE_CXX_COMPILER_ARCHITECTURE_ID STREQUAL "x64")
+  message(FATAL_ERROR "TransmogEX requires Windows x64 and MSVC. Use a Windows x64 preset.")
 endif()
 
 if(CMAKE_CXX_COMPILER_VERSION VERSION_LESS 19.52)
@@ -23,7 +28,6 @@ if(CMAKE_CXX23_STANDARD_COMPILE_OPTION STREQUAL "-std:c++latest")
   set(CMAKE_CXX23_STANDARD_COMPILE_OPTION "-std:c++23")
 endif()
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
-set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<$<CONFIG:Debug,RelWithDebInfo>:Embedded>")
 
 set(sdk_dir "${CMAKE_CURRENT_SOURCE_DIR}/vendor/RED4ext.SDK")
 if(NOT EXISTS "${sdk_dir}/CMakeLists.txt")

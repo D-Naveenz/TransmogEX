@@ -36,7 +36,7 @@ if(BUILD_TESTING)
     COMMAND "${CMAKE_COMMAND}"
       "-DDUMPBIN=${TRANSMOGEX_DUMPBIN}"
       "-DPLUGIN=$<TARGET_FILE:TransmogEX>"
-      "-DNATIVE_SCRIPT=${PROJECT_SOURCE_DIR}/scripts/redscript/Wardrobe/NativePresetService.reds"
+      "-DNATIVE_SCRIPT=${PROJECT_SOURCE_DIR}/scripts/redscript/NativePresetService.reds"
       -P "${PROJECT_SOURCE_DIR}/cmake/VerifyPlugin.cmake"
   )
 endif()

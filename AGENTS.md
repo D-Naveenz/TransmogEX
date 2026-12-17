@@ -20,6 +20,7 @@ Keep development and staging inside this repository. Use the CMake presets and C
 - Update [CHANGELOG.md](CHANGELOG.md) in the same change as user-visible features, fixes, or changes to compatibility, build requirements, or installation. Add entries under `Unreleased`. Move those entries to a dated version heading when that release is published.
 - Update [the development guide](docs/development.md) when build commands, architecture, staged output, or the smoke-test procedure change.
 - Update [compatibility notes](docs/compatibility.md) when you verify an installed version, upstream interface, lifecycle behavior, or runtime result. Record the source, version or commit where available, and verification status. Keep useful paths and small interface references, and avoid copying installed mod source or whole logs into the repository.
+- Use the [documentation index](docs/README.md) to place architecture, deployment, tests, troubleshooting, and dated evidence. Preserve qualified names for save data and documented scripting APIs during source moves.
 
 ## Graphify
 

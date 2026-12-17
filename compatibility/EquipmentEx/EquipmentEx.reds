@@ -2,7 +2,8 @@ module EquipmentEx
 
 // EquipmentEx 1.3.3
 // TransmogEX compatibility replacement. See LICENSE for upstream attribution.
-import TransmogEX.Wardrobe.{DrawEquipmentPresetRow, PresetCatalogSink, SavedPreset, SavedPresetPart, WardrobeEditControls, WardrobePanelUpdate, WardrobePresetPanel}
+import TransmogEX.Wardrobe.{DrawEquipmentPresetRow, PresetCatalogSink, SavedPreset, SavedPresetPart}
+import TransmogEX.Features.Wardrobe.{WardrobeEditControls, WardrobePanelUpdate, WardrobePresetPanel}
 import Codeware.UI.*
 
 public abstract class CompatibilityManager {

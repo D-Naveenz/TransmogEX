@@ -4,6 +4,10 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ## Unreleased
 
+- Build against the RED4ext SDK update for Cyberpunk 2077 2.51 and adapt the Wardrobe native callbacks to its revised signature.
+- Organize redscript features and public modules by namespace. The Equipment-EX installer backs up and removes retired alpha.1 script copies during an upgrade.
+- Add a PowerShell build and packaging command, Windows CI, and draft GitHub releases for matching version tags.
+
 ## 0.2.0-alpha.1 (2026-12-17)
 
 First public prerelease for Cyberpunk 2077 2.51 and Equipment-EX 1.3.3.

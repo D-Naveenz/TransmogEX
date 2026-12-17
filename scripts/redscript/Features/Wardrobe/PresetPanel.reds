@@ -1,4 +1,6 @@
-module TransmogEX.Wardrobe
+module TransmogEX.Features.Wardrobe
+
+import TransmogEX.Wardrobe.{GetTransmogWardrobeSystem, PresetInfo, WardrobeOutfitSnapshot, WardrobeSystem}
 
 import EquipmentEx.OutfitSystem
 
