@@ -58,11 +58,6 @@ public class WardrobePresetPanel {
 
   public func CanDelete(id: CName) -> Bool = !this.service.GetPresetInfo(id).isReserved;
 
-  public func ShowsInPhysicalWardrobe(id: CName) -> Bool {
-    let info = this.service.GetPresetInfo(id);
-    return !info.isManaged || info.showInPhysicalWardrobes;
-  }
-
   private func CanEditSelected() -> Bool =
     NotEquals(this.selected, n"") && !this.service.GetPresetInfo(this.selected).isLocked;
 

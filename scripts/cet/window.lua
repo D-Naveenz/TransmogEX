@@ -177,7 +177,12 @@ local function drawPresets(ctx, entries)
     end
     ImGui.EndChild()
     if state.form == "add" or state.form and selected then drawPresetForm(ctx, selected) end
-    if state.message then ImGui.TextWrapped(state.message) end
+    if ctx.pendingEdit then
+        ImGui.TextWrapped("Queued for the next physical wardrobe: " .. ctx.pendingEdit.displayName)
+        if ImGui.Button("Cancel queued edit") then ctx.queue("cancelEdit") end
+    elseif state.message then
+        ImGui.TextWrapped(state.message)
+    end
     ImGui.Separator()
     ImGui.Text("Options")
     if not mutable then ImGui.BeginDisabled() end

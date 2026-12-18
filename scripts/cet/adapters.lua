@@ -2,6 +2,7 @@ local clothing = require("clothing")
 local presets = require("presets")
 local locations = require("locations")
 local M = {}
+local optionalProviders = false
 
 local bridgeClass = "TransmogEX.Wardrobe.WardrobeSystem"
 local showerIcon, cloneRecord
@@ -31,6 +32,7 @@ local function isClone(actor)
 end
 
 local function immersiveRunning()
+    if not optionalProviders then return false end
     local mod = GetMod("ELM_ImmersiveWay")
     return type(mod) == "table" and type(mod.IsRunning) == "function" and mod.IsRunning()
 end
@@ -132,7 +134,7 @@ end
 local function playerInteraction(player, bridge, workspots)
     if immersiveRunning() or showcaseActor == actorKey(player) then return end
     local quests = Game.GetQuestsSystem()
-    local nif = quests:GetFactStr("nif_scene_active")
+    local nif = optionalProviders and quests:GetFactStr("nif_scene_active") or 0
     local inSpot = workspots:IsActorInWorkspot(player)
     local info = inSpot and workspots:GetExtendedInfo(player)
     if info and IsDefined(info) and info.exiting then return end
@@ -257,35 +259,37 @@ function M.install()
             choiceExpiry = 0
         end
     end)
-    local playerClass = Reflection.GetClass(CName.new("PlayerPuppet"))
-    if IsDefined(playerClass) and IsDefined(playerClass:GetFunction(CName.new("ELM_IW_EEX_Start"))) then
-        Override("PlayerPuppet", "ELM_IW_EEX_Start", function(_, name, wrapped)
-            local id = presets.name(name):upper()
-            local kind = id == "SHOWER" and clothing.Shower or id == "TOILET" and clothing.Toilet or nil
-            if not kind or not clothing.enabled(kind) or not clothing.allowed() then return wrapped(name) end
-        end)
-    end
-    if IsDefined(playerClass) and IsDefined(playerClass:GetFunction(CName.new("ELM_IW_EEX_Stop"))) then
-        ObserveBefore("PlayerPuppet", "ELM_IW_EEX_Stop", function(player)
-            if not immersiveSession then return end
-            local clone = Game.FindEntityByID(immersiveSession.actor)
-            clothing.finish(immersiveSession.handle, IsDefined(clone) and IsDefined(player) and not player:IsDead())
-            immersiveSession = nil
-        end)
-    end
-    local showcaseClass = "Showerpunk2077.ShowcaseOutfitBridge"
-    local showcase = Reflection.GetClass(CName.new(showcaseClass))
-    if IsDefined(showcase) then
-        local function claim(actor, session)
-            if not IsDefined(actor) then return end
-            showcaseActor, showcaseSeen = actorKey(actor), clock
-            if session then clothing.finish(session.handle) end
+    if optionalProviders then
+        local playerClass = Reflection.GetClass(CName.new("PlayerPuppet"))
+        if IsDefined(playerClass) and IsDefined(playerClass:GetFunction(CName.new("ELM_IW_EEX_Start"))) then
+            Override("PlayerPuppet", "ELM_IW_EEX_Start", function(_, name, wrapped)
+                local id = presets.name(name):upper()
+                local kind = id == "SHOWER" and clothing.Shower or id == "TOILET" and clothing.Toilet or nil
+                if not kind or not clothing.enabled(kind) or not clothing.allowed() then return wrapped(name) end
+            end)
         end
-        if IsDefined(showcase:GetFunction(CName.new("CapturePlayerOutfit"))) then
-            ObserveBefore(showcaseClass, "CapturePlayerOutfit", function() claim(Game.GetPlayer(), playerSession) end)
+        if IsDefined(playerClass) and IsDefined(playerClass:GetFunction(CName.new("ELM_IW_EEX_Stop"))) then
+            ObserveBefore("PlayerPuppet", "ELM_IW_EEX_Stop", function(player)
+                if not immersiveSession then return end
+                local clone = Game.FindEntityByID(immersiveSession.actor)
+                clothing.finish(immersiveSession.handle, IsDefined(clone) and IsDefined(player) and not player:IsDead())
+                immersiveSession = nil
+            end)
         end
-        if IsDefined(showcase:GetFunction(CName.new("DressClone"))) then
-            ObserveBefore(showcaseClass, "DressClone", function(_, _, actor) claim(actor, immersiveSession) end)
+        local showcaseClass = "Showerpunk2077.ShowcaseOutfitBridge"
+        local showcase = Reflection.GetClass(CName.new(showcaseClass))
+        if IsDefined(showcase) then
+            local function claim(actor, session)
+                if not IsDefined(actor) then return end
+                showcaseActor, showcaseSeen = actorKey(actor), clock
+                if session then clothing.finish(session.handle) end
+            end
+            if IsDefined(showcase:GetFunction(CName.new("CapturePlayerOutfit"))) then
+                ObserveBefore(showcaseClass, "CapturePlayerOutfit", function() claim(Game.GetPlayer(), playerSession) end)
+            end
+            if IsDefined(showcase:GetFunction(CName.new("DressClone"))) then
+                ObserveBefore(showcaseClass, "DressClone", function(_, _, actor) claim(actor, immersiveSession) end)
+            end
         end
     end
     presets.override(bridgeClass, "BeginInteraction", 3, function(_, actor, kind, source)

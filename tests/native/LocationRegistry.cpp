@@ -8,14 +8,14 @@ int main()
 	using namespace TransmogEX::Locations;
 	Registry registry;
 	const auto glen = registry.List("TXEX", "Glen");
-	if (glen.empty() || !registry.List("TXEX", "Missing").empty())
+	if (glen.empty() || registry.Find("TXEX", "Glen", glen.front().key) != glen.front() || registry.Find("TXEX", "Glen", "Missing") || !registry.List("TXEX", "Missing").empty())
 	{
 		std::cerr << "Built-in fixtures must be available independently of custom registration.\n";
 		return 1;
 	}
 
 	Location entry{"Example", "Loft", "Toilet", Kind::Toilet, {1, 2, 3}};
-	if (registry.Register(entry, 10) != Registration::Added || registry.Register(entry, 10) != Registration::AlreadyRegistered || registry.Register(entry, 11) != Registration::Denied || registry.List("Example", "Loft") != std::vector{entry})
+	if (registry.Register(entry, 10) != Registration::Added || registry.Register(entry, 10) != Registration::AlreadyRegistered || registry.Register(entry, 11) != Registration::Denied || registry.Find("Example", "Loft", "Toilet") != entry || registry.List("Example", "Loft") != std::vector{entry})
 	{
 		std::cerr << "Expected idempotent registration and namespace ownership.\n";
 		return 1;

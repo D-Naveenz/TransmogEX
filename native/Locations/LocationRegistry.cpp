@@ -29,11 +29,11 @@ const Location builtIn[]{
     {"TXEX", "Glen", "Shower", Kind::Shower, {-1529.0867f, -969.4290f, 91.2159f}, Facing(-2.688f), "#dlc6_apart_hey_gle_shower"},
     {"TXEX", "Japantown", "Shower", Kind::Shower, {-778.5853f, 972.7643f, 29.0843f}, {0, 0, -.758055f, -.652191f}, "#dlc6_apart_wbr_jpn_shower"},
     {"TXEX", "CorpoPlaza", "Shower", Kind::Shower, {-1623.9797f, 352.9671f, 51.3442f}, {0, 0, .701374f, -.712794f}, "#dlc6_apart_cct_dtn_dvc_shower"},
-    {"TXEX", "H10", "Toilet", Kind::Toilet, {-1379.219f, 1277.8975f, 123.1874f}, Facing(-95.09764f)},
-    {"TXEX", "Northside", "Toilet", Kind::Toilet, {-1507.1392f, 2225.3669f, 22.205f}, Facing(-146.54706f)},
-    {"TXEX", "Japantown", "Toilet", Kind::Toilet, {-781.7201f, 970.8059f, 28.2095f}, Facing(-172.1047f)},
-    {"TXEX", "Glen", "Toilet", Kind::Toilet, {-1528.5679f, -974.2051f, 91.1763f}, Facing(179.867f)},
-    {"TXEX", "CorpoPlaza", "Toilet", Kind::Toilet, {-1619.1439f, 352.3461f, 49.2127f}, Facing(180.31f)},
+    {"TXEX", "H10", "Toilet", Kind::Toilet, {-1378.9633f, 1277.7616f, 123.1249f}, {0, 0, -.675590f, -.737278f}},
+    {"TXEX", "Northside", "Toilet", Kind::Toilet, {-1506.8584f, 2224.8855f, 22.2000f}, {0, 0, -.300706f, -.953717f}},
+    {"TXEX", "Japantown", "Toilet", Kind::Toilet, {-781.6398f, 970.2739f, 28.1689f}, {0, 0, -.074858f, -.997194f}},
+    {"TXEX", "Glen", "Toilet", Kind::Toilet, {-1528.5735f, -974.6248f, 91.1500f}, {0, 0, 0, -1}},
+    {"TXEX", "CorpoPlaza", "Toilet", Kind::Toilet, {-1619.1460f, 351.9691f, 49.2103f}, {0, 0, 0, 1}},
     {"TXEX", "H10", "TowelRack", Kind::TowelRack, {-1380.7721f, 1275.6711f, 124.3206f}, {0, 0, .675590f, .737278f}},
     {"TXEX", "Northside", "TowelRack", Kind::TowelRack, {-1508.1652f, 2225.1353f, 23.4444f}, {0, 0, -.461750f, .887010f}},
     {"TXEX", "Japantown", "TowelRack", Kind::TowelRack, {-780.5494f, 973.0651f, 29.7295f}, {0, 0, -.997194f, .074857f}},
@@ -47,6 +47,22 @@ bool ValidKey(const std::string &text)
 	                                                                 { return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_'; });
 }
 } // namespace
+
+std::optional<Location> Registry::Find(const std::string &owner, const std::string &group, const std::string &key) const
+{
+	const auto matches = [&](const Location &entry)
+	{
+		return entry.owner == owner && entry.group == group && entry.key == key;
+	};
+	if (owner == "TXEX")
+	{
+		const auto found = std::ranges::find_if(builtIn, matches);
+		return found != std::end(builtIn) ? std::optional{*found} : std::nullopt;
+	}
+	const std::scoped_lock lock(mutex_);
+	const auto found = std::ranges::find_if(custom_, matches);
+	return found != custom_.end() ? std::optional{*found} : std::nullopt;
+}
 
 std::vector<Location> Registry::List(const std::string &owner, const std::string &group) const
 {

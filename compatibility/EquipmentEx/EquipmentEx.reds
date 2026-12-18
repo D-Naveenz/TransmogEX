@@ -2,7 +2,7 @@ module EquipmentEx
 
 // EquipmentEx 1.3.3
 // TransmogEX compatibility replacement. See LICENSE for upstream attribution.
-import TransmogEX.Wardrobe.{DrawEquipmentPresetRow, IsOpeningPhysicalWardrobe, PresetCatalogSink, SavedPreset, SavedPresetPart, TakeManagedEditRequest}
+import TransmogEX.Wardrobe.{CanMutatePreset, DrawEquipmentPresetRow, IsOpeningPhysicalWardrobe, IsReservedPreset, PresetCatalogSink, SavedPreset, SavedPresetPart, TakeManagedEditRequest}
 import TransmogEX.Features.Wardrobe.{WardrobeEditControls, WardrobePanelUpdate, WardrobePresetPanel}
 import Codeware.UI.*
 
@@ -641,14 +641,29 @@ class OutfitSet {
   }
 
   public func SetName(name: CName) {
-    this.m_name = name;
+    if !IsReservedPreset(this.m_name) && !IsReservedPreset(name) {
+      this.m_name = name;
+    }
   }
 
   public func GetParts() -> array<ref<OutfitPart>> {
-    return this.m_parts;
+    if !IsReservedPreset(this.m_name) {
+      return this.m_parts;
+    }
+    let copies: array<ref<OutfitPart>>;
+    for part in this.m_parts {
+      ArrayPush(copies, OutfitPart.Clone(part));
+    }
+    return copies;
   }
 
   public func SetParts(parts: array<ref<OutfitPart>>) {
+    if CanMutatePreset(this.m_name, true) {
+      this.AssignParts(parts);
+    }
+  }
+
+  private func AssignParts(parts: array<ref<OutfitPart>>) {
     ArrayResize(this.m_parts, ArraySize(parts));
     let i = 0;
     for part in parts {
@@ -670,7 +685,7 @@ class OutfitSet {
     let instance = new OutfitSet();
     instance.m_name = name;
     instance.m_timestamp = timestamp;
-    instance.SetParts(parts);
+    instance.AssignParts(parts);
     return instance;
   }
 
@@ -888,6 +903,9 @@ class OutfitState {
   }
 
   public func SaveOutfit(name: CName, parts: array<ref<OutfitPart>>, overwrite: Bool, timestamp: Float) -> Bool {
+    if !CanMutatePreset(name, true) {
+      return false;
+    }
     let outfit = this.GetOutfit(name);
     if IsDefined(outfit) {
       if !overwrite {
@@ -903,6 +921,9 @@ class OutfitState {
   }
 
   public func CopyOutfit(name: CName, from: CName, timestamp: Float) -> Bool {
+    if IsReservedPreset(name) {
+      return false;
+    }
     let outfit = this.GetOutfit(from);
     if !IsDefined(outfit) {
       return false;
@@ -913,6 +934,9 @@ class OutfitState {
   }
 
   public func DeleteOutfit(name: CName) -> Bool {
+    if !CanMutatePreset(name, false) {
+      return false;
+    }
     let outfit = this.GetOutfit(name);
     if !IsDefined(outfit) {
       return false;
@@ -923,12 +947,19 @@ class OutfitState {
   }
 
   public func DeleteAllOutfits() -> Bool {
-    if ArraySize(this.m_outfits) > 0 {
-      ArrayClear(this.m_outfits);
-      this.TXEX_PersistCatalog();
-      return true;
+    let removed = false;
+    let index = ArraySize(this.m_outfits) - 1;
+    while index >= 0 {
+      if !IsReservedPreset(this.m_outfits[index].GetName()) {
+        ArrayErase(this.m_outfits, index);
+        removed = true;
+      }
+      index -= 1;
     }
-    return false;
+    if removed {
+      this.TXEX_PersistCatalog();
+    }
+    return removed;
   }
 
   public func IsOutfit(name: CName) -> Bool {
@@ -1474,7 +1505,7 @@ public class OutfitSystem extends ScriptableSystem {
     GameInstance.GetUISystem(this.GetGameInstance()).QueueEvent(event);
   }
 
-  private func TriggerOutfitListEvent() {
+  public func TriggerOutfitListEvent() {
     GameInstance
       .GetUISystem(this.GetGameInstance())
       .QueueEvent(new OutfitListUpdated());
@@ -1883,6 +1914,9 @@ public class OutfitSystem extends ScriptableSystem {
   }
 
   public func SaveOutfit(name: CName, opt overwrite: Bool) -> Bool {
+    if !CanMutatePreset(name, true) {
+      return false;
+    }
     this.Activate();
     return this.m_state.SaveOutfit(name, overwrite, this.GetTimestamp());
   }
@@ -4229,10 +4263,6 @@ class OutfitManagerController extends inkLogicController {
     IsDefined(this.m_txexPanel) && this.m_txexPanel.BeginManagedEdit(id);
 
   protected func AppendToList(outfitName: CName, opt updateView: Bool) {
-    if this.m_wardrobeScreen.TXEX_IsPhysical() && IsDefined(this.m_txexPanel)
-      && !this.m_txexPanel.ShowsInPhysicalWardrobe(outfitName) {
-      return;
-    }
     let outfitEntry = new OutfitListEntryData();
     outfitEntry.Name = outfitName;
     outfitEntry.Title = NameToString(outfitName);
@@ -5008,9 +5038,6 @@ public class WardrobeHubLinkController extends MenuItemController {
 }
 
 public class WardrobeScreenController extends inkPuppetPreviewGameController {
-  private let txexPhysical: Bool;
-
-  public func TXEX_IsPhysical() -> Bool = this.txexPhysical;
   protected let m_player: wref<PlayerPuppet>;
   protected let m_outfitSystem: wref<OutfitSystem>;
   protected let m_viewManager: wref<ViewManager>;
@@ -5092,9 +5119,9 @@ public class WardrobeScreenController extends inkPuppetPreviewGameController {
         n"OutfitManager:EquipmentEx.OutfitManagerController"
       )
       .GetController() as OutfitManagerController;
-    this.txexPhysical = IsOpeningPhysicalWardrobe();
+    let physical = IsOpeningPhysicalWardrobe();
     this.m_outfitManager.Setup(this.m_outfitSystem, this, this.m_buttonHints);
-    if !this.txexPhysical {
+    if physical {
       let preset = TakeManagedEditRequest();
       if NotEquals(preset, n"") {
         this.m_outfitManager.TXEX_BeginPresetEdit(preset);

@@ -15,7 +15,7 @@ local adaptersReady = false
 local confirmUninstall = false
 local pendingUninstall = false
 local uninstallFailed = false
-local command, censorFailed, editTimeout
+local command, censorFailed
 
 local function readSettings()
     local file = io.open("settings.json", "r")
@@ -46,8 +46,9 @@ local function reset()
     confirmUninstall, pendingUninstall, uninstallFailed = false, false, false
     nextSeed = 0
     equipmentStatus = "Waiting for a game session"
-    command, editTimeout = nil, nil
+    command = nil
     window.reset()
+    presets.reset()
     adapters.reset()
 end
 
@@ -63,10 +64,6 @@ registerForEvent("onInit", function()
     readSettings()
     clothing.configure(settings)
     adaptersReady = report(pcall(adapters.install))
-    local ok, installed = pcall(presets.installGuards)
-    if report(ok, installed) and installed then
-        presets.enable()
-    end
     ObserveBefore("TransmogEX.Wardrobe.WardrobeSystem", "SessionEnding", function()
         report(pcall(reset))
     end)
@@ -90,6 +87,11 @@ local function runCommand(bridge)
         censorFailed = not report(ok, result) or not result
         return
     end
+    if request.action == "cancelEdit" then
+        if sessionReady and IsDefined(bridge) then bridge:TakePendingPresetEdit() end
+        window.commandResult("edit", true)
+        return
+    end
     if request.action == "shower" then
         if sessionReady and IsDefined(bridge) then bridge:SetShowerPreset(request.id) end
         return
@@ -99,7 +101,6 @@ local function runCommand(bridge)
         return
     end
     local ok, message, id = presets.manage(request.action, request.id, request.value)
-    if ok and request.action == "edit" then editTimeout = 8 end
     window.commandResult(request.action, ok, message, id)
 end
 
@@ -111,16 +112,6 @@ local function update(elapsed)
         return
     end
     sessionReady = true
-    if editTimeout then
-        editTimeout = editTimeout - elapsed
-        if not bridge:HasPendingPresetEdit() then
-            editTimeout = nil
-        elseif editTimeout <= 0 then
-            bridge:TakePendingPresetEdit()
-            window.commandResult("edit", false, "The wardrobe editor did not open. Close open menus and try again.")
-            editTimeout = nil
-        end
-    end
     if pendingUninstall then
         pendingUninstall = false
         local ok, prepared = pcall(function()
@@ -217,6 +208,7 @@ registerForEvent("onDraw", function()
         ready = sessionReady, settings = settings, save = saveSettings, adapters = adaptersReady,
         equipmentStatus = equipmentStatus, canManage = not command and canManage(bridge),
         snapshot = IsDefined(bridge) and bridge:UnderwearSnapshot() or 0,
+        pendingEdit = sessionReady and bridge:HasPendingPresetEdit() and presets.info(bridge:GetPendingPresetEdit()),
         censorFailed = censorFailed, uninstall = drawUninstall,
         queue = function(action, id, value)
             if not command then command = { action = action, id = id, value = value } end

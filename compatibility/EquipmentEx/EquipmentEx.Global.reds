@@ -1,7 +1,7 @@
 
 // EquipmentEx 1.3.3
 // TransmogEX compatibility replacement. See LICENSE for upstream attribution.
-import TransmogEX.Wardrobe.{HasManagedEditRequest, ManagedPresetEditRequested, ObserveInventoryController, RouteWardrobeBack, SetOpeningPhysicalWardrobe, TakeManagedEditRequest}
+import TransmogEX.Wardrobe.{RouteWardrobeBack, SetOpeningPhysicalWardrobe}
 import EquipmentEx.{CompatibilityManager, OutfitSystem, WardrobeCache, ArchivePopup, RequirementsPopup}
 import EquipmentEx.{CompatibilityManager, ConflictsPopup, RequirementsPopup}
 import EquipmentEx.OutfitSystem
@@ -396,9 +396,6 @@ private let m_outfitSystem: wref<OutfitSystem>;
 private let m_wardrobeCache: wref<WardrobeCache>;
 
 @addField(gameuiInventoryGameController)
-private let m_wardrobeButton: wref<inkWidget>;
-
-@addField(gameuiInventoryGameController)
 private let m_wardrobePopup: ref<inkGameNotificationToken>;
 
 @addField(gameuiInventoryGameController)
@@ -409,56 +406,23 @@ protected cb func OnInitialize() -> Bool {
     wrappedMethod();
     this.m_outfitSystem = OutfitSystem.GetInstance(this.GetPlayerControlledObject().GetGame());
     this.m_wardrobeCache = WardrobeCache.GetInstance(this.GetPlayerControlledObject().GetGame());
-    ObserveInventoryController(this, true);
-    if HasManagedEditRequest() {
-        this.QueueEvent(new ManagedPresetEditRequested());
-    }
-}
-
-@addMethod(gameuiInventoryGameController)
-protected cb func OnManagedPresetEditRequested(evt: ref<ManagedPresetEditRequested>) -> Bool {
-    if !HasManagedEditRequest() {
-        return false;
-    }
-    let opened = this.ShowWardrobeScreen();
-    TakeManagedEditRequest();
-    return opened;
 }
 
 @wrapMethod(gameuiInventoryGameController)
 protected cb func OnUninitialize() -> Bool {
-    ObserveInventoryController(this, false);
     wrappedMethod();
-    this
-        .m_wardrobeButton
-        .UnregisterFromCallback(n"OnClick", this, n"OnWardrobeBtnClick");
     this.m_wardrobeCache.Invalidate();
 }
 
 @replaceMethod(gameuiInventoryGameController)
 private final func SetupSetButton() -> Void {
-    let btnWrapper = this.GetChildWidgetByPath(n"default_wrapper/menuLinks") as inkCompoundWidget;
-    let btnList = this.GetChildWidgetByPath(n"default_wrapper/menuLinks/btnsContainer") as inkCompoundWidget;
-    btnList.GetWidgetByIndex(3).SetVisible(false);
-    btnList.GetWidgetByIndex(4).SetVisible(false);
-    this.m_wardrobeButton = this
-        .SpawnFromLocal(btnList, n"HyperlinkButton:EquipmentEx.WardrobeHubLinkController");
-    this
-        .m_wardrobeButton
-        .RegisterToCallback(n"OnClick", this, n"OnWardrobeBtnClick");
-    let btnSpacing = btnList.GetChildMargin();
-    btnWrapper
-        .SetHeight(btnWrapper.GetHeight() + this.m_wardrobeButton.GetHeight() + btnSpacing.top);
-    let fluff = btnWrapper.GetWidget(n"buttonFluff2");
-    fluff.SetAnchor(inkEAnchor.BottomLeft);
-    fluff.SetMargin(inkMargin(0, 0, 0, 4.0));
     inkWidgetRef.SetVisible(this.m_btnSets, false);
 }
 
 @addMethod(gameuiInventoryGameController)
 protected cb func OnWardrobeBtnClick(evt: ref<inkPointerEvent>) -> Bool {
     if evt.IsAction(n"click") {
-        this.ShowWardrobeScreen();
+        return false;
     }
 }
 
@@ -481,50 +445,7 @@ protected cb func OnBack(userData: ref<IScriptable>) -> Bool {
 
 @addMethod(gameuiInventoryGameController)
 protected func ShowWardrobeScreen() -> Bool {
-    if !CompatibilityManager.CheckRequirements() {
-        this.m_wardrobePopup = RequirementsPopup.Show(this);
-        this.m_wardrobePopup.RegisterListener(this, n"OnWardrobePopupClose");
-        return false;
-    }
-    if IsDefined(this.GetChildWidgetByPath(n"wardrobe")) {
-        return false;
-    }
-    this.m_wardrobeCache.StartBuild();
-    let wardrobe = this
-        .SpawnFromExternal(
-            this.GetRootCompoundWidget(),
-            r"equipment_ex\\gui\\wardrobe.inkwidget",
-            n"Root:EquipmentEx.WardrobeScreenController"
-        ) as inkCompoundWidget;
-    if !IsDefined(wardrobe) {
-        this.m_wardrobePopup = ArchivePopup.Show(this);
-        this.m_wardrobePopup.RegisterListener(this, n"OnWardrobePopupClose");
-        return false;
-    }
-    wardrobe.SetName(n"wardrobe");
-    let alphaAnim = new inkAnimTransparency();
-    alphaAnim.SetStartTransparency(0.0);
-    alphaAnim.SetEndTransparency(1.0);
-    alphaAnim.SetType(inkanimInterpolationType.Linear);
-    alphaAnim.SetMode(inkanimInterpolationMode.EasyOut);
-    alphaAnim.SetDuration(0.8);
-    let animDef = new inkAnimDef();
-    animDef.AddInterpolator(alphaAnim);
-    wardrobe.GetWidgetByPathName(n"wrapper/wrapper").PlayAnimation(animDef);
-    this.m_wardrobeReady = true;
-    if Equals(this.m_mode, InventoryModes.Item) {
-        this.PlayShowHideItemChooserAnimation(false);
-    } else {
-        this.PlayLibraryAnimation(n"default_wrapper_outro");
-    }
-    this.GetChildWidgetByPath(n"wardrobe/wrapper/preview").SetVisible(false);
-    this.PlaySlidePaperdollAnimationToOutfit();
-    this.m_buttonHintsController.Hide();
-    let evt = new DropQueueUpdatedEvent();
-    evt.m_dropQueue = this.m_itemModeLogicController.m_itemDropQueue;
-    wardrobe.GetController().QueueEvent(evt);
-    this.m_itemModeLogicController.m_isWardrobeScreen = true;
-    return true;
+    return false;
 }
 
 @addMethod(gameuiInventoryGameController)
@@ -860,19 +781,13 @@ private final func UpdateOutfitWardrobe(active: Bool, activeSetOverride: Int32) 
         wardrobeInfo.BindProperty(n"fontSize", n"MainColors.ReadableXSmall");
         wardrobeInfo.SetWrapping(true, 660.0);
         wardrobeInfo.Reparent(wardrobeContainer);
-        let wardrobeBtn = this
-            .SpawnFromLocal(
-                wardrobeContainer,
-                n"wardrobeOutfitSlot:EquipmentEx.WardrobeHubBtnController"
-            );
-        wardrobeBtn.SetMargin(inkMargin(16.0, 0.0, 0.0, 0.0));
         this.m_outfitWardrobeSpawned = true;
     }
 }
 
 @replaceMethod(InventoryItemModeLogicController)
 protected cb func OnWardrobeOutfitSlotClicked(e: ref<WardrobeOutfitSlotClickedEvent>) -> Bool {
-    this.m_inventoryController.ShowWardrobeScreen();
+    return false;
 }
 
 @replaceMethod(InventoryItemModeLogicController)

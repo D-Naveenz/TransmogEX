@@ -4,6 +4,10 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ## Unreleased
 
+- Keep the Equipment-EX wardrobe editor at physical wardrobes and queue CET edits until V opens one. Add direct outfit choices, including **Get naked**, to supported wardrobe and towel-rack prompts.
+- Center the standalone toilet interaction on vanilla fixtures and use a seated bench workspot. The vanilla smoke-test build leaves optional bathroom providers inactive.
+- Enforce preset ownership in the shipped Equipment-EX scripts, cache the CET preset list by catalog revision, and return each native location snapshot in one call.
+
 - Add a tabbed CET window for feature status, bathroom outfit settings, preset management, and uninstall preparation.
 - Create and manage save-owned presets from CET. Keep the built-in **Nude** preset empty and allow player-created presets to appear in apartment wardrobes and towel racks.
 - Add the apartment location API for wardrobes, showers, toilets, and towel racks. Add standalone seated toilet and towel-rack interactions and use the registry to match supported bathroom scenes.

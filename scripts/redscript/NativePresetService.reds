@@ -78,16 +78,8 @@ public native func TXEX_EndMigration(committed: Bool) -> Void;
 public native func TXEX_DeriveReservedPresetName(owner: CName, title: CName) -> CName;
 
 @addMethod(ScriptableSystem)
-public native func TXEX_LocationKind(owner: CName, group: CName, key: CName) -> Int32;
-
-@addMethod(ScriptableSystem)
-public native func TXEX_LocationPosition(owner: CName, group: CName, key: CName) -> Vector4;
-
-@addMethod(ScriptableSystem)
-public native func TXEX_LocationOrientation(owner: CName, group: CName, key: CName) -> Quaternion;
-
-@addMethod(ScriptableSystem)
-public native func TXEX_LocationNode(owner: CName, group: CName, key: CName) -> CName;
+public native func TXEX_ReadLocation(owner: CName, group: CName, key: CName,
+    out kind: Int32, out position: Vector4, out orientation: Quaternion, out node: CName) -> Bool;
 
 @addMethod(ScriptableSystem)
 public native func TXEX_LocationKeys(owner: CName, group: CName) -> array<CName>;

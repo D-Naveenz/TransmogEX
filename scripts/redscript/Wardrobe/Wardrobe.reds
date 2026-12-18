@@ -83,8 +83,6 @@ public class PresetCatalogSink {
   }
 }
 
-public class ManagedPresetEditRequested extends Event {}
-
 public class WardrobeSystem extends ScriptableSystem {
   private persistent let reservations: array<ref<PresetReservation>>;
   private persistent let presetCatalogMigrated: Bool;
@@ -105,8 +103,9 @@ public class WardrobeSystem extends ScriptableSystem {
   private let restoredSaveVersion: Int32;
   private let restoredGameVersion: Int32;
   private let pendingPresetEdit: CName;
+  private let authorizedPresetWrite: CName;
+  private let presetRevision: Int32;
   private let openingPhysicalWardrobe: Bool;
-  private let inventoryController: wref<inkGameController>;
 
   public func UnderwearSnapshot() -> Int32 = ReadGameplaySnapshot();
 
@@ -123,7 +122,7 @@ public class WardrobeSystem extends ScriptableSystem {
     return true;
   }
 
-  public func NextManagedPresetId() -> CName {
+  private func NextManagedPresetId() -> CName {
     if !this.CanWriteReservedPresets() {
       return n"";
     }
@@ -142,7 +141,7 @@ public class WardrobeSystem extends ScriptableSystem {
     return n"";
   }
 
-  public func RecordManagedPreset(id: CName, title: String) {
+  private func RecordManagedPreset(id: CName, title: String) {
     this.RecordPreset(id, title, "TXEX", "TransmogEX");
     let entry = this.Find(id);
     if IsDefined(entry) {
@@ -150,7 +149,7 @@ public class WardrobeSystem extends ScriptableSystem {
     }
   }
 
-  public func LockBuiltInPreset(id: CName) {
+  private func LockBuiltInPreset(id: CName) {
     let entry = this.Find(id);
     if IsDefined(entry) && Equals(entry.owner, n"TXEX") && Equals(entry.credential, n"TransmogEX")
       && Equals(this.ResolvePresetId(n"TXEX.NUDE"), entry.id) {
@@ -163,7 +162,11 @@ public class WardrobeSystem extends ScriptableSystem {
     if !this.CanWriteReservedPresets() || !IsDefined(entry) || !entry.isManaged || entry.isLocked {
       return false;
     }
+    if !this.CanManageTitle(id, title) || this.IsDirectWardrobeBusy() {
+      return false;
+    }
     entry.title = StringToName(title);
+    this.presetRevision += 1;
     return true;
   }
 
@@ -172,17 +175,22 @@ public class WardrobeSystem extends ScriptableSystem {
     if !this.CanWriteReservedPresets() || !IsDefined(entry) || !entry.isManaged || entry.isLocked {
       return false;
     }
+    if this.IsDirectWardrobeBusy() {
+      return false;
+    }
     entry.showInPhysicalWardrobes = visible;
+    this.presetRevision += 1;
     return true;
   }
 
-  public func ForgetManagedPreset(id: CName) {
+  private func ForgetManagedPreset(id: CName) {
     let entry = this.Find(id);
     if IsDefined(entry) && entry.isManaged && !entry.isLocked {
       if Equals(this.GetShowerPreset(), entry.id) {
         this.showerPreset = n"";
       }
       ArrayRemove(this.reservations, entry);
+      this.presetRevision += 1;
     }
   }
 
@@ -192,15 +200,10 @@ public class WardrobeSystem extends ScriptableSystem {
       return false;
     }
     this.pendingPresetEdit = info.id;
-    if IsDefined(this.inventoryController) {
-      this.inventoryController.QueueEvent(new ManagedPresetEditRequested());
-      return true;
-    }
-    let event = new StartHubMenuEvent();
-    event.SetStartMenu(n"inventory_screen", n"", null);
-    GameInstance.GetUISystem(this.GetGameInstance()).QueueEvent(event);
     return true;
   }
+
+  public func GetPendingPresetEdit() -> CName = this.pendingPresetEdit;
 
   public func HasPendingPresetEdit() -> Bool = NotEquals(this.pendingPresetEdit, n"");
 
@@ -208,16 +211,6 @@ public class WardrobeSystem extends ScriptableSystem {
 
   public func SetOpeningPhysicalWardrobe(value: Bool) {
     this.openingPhysicalWardrobe = value;
-  }
-
-  public func ObserveInventoryController(controller: ref<inkGameController>, opened: Bool) {
-    if opened {
-      this.inventoryController = controller;
-    } else {
-      if this.inventoryController == controller {
-        this.inventoryController = null;
-      }
-    }
   }
 
   public func TakePendingPresetEdit() -> CName {
@@ -621,22 +614,198 @@ public class WardrobeSystem extends ScriptableSystem {
       entry.owner = StringToName(owner);
       entry.credential = StringToName(credential);
       ArrayPush(this.reservations, entry);
+      this.presetRevision += 1;
     }
   }
 
-  // The CET adapter implements these operations once its Equipment-EX hooks are installed.
-  public func Register(
-    ownerNamespace: String,
-    presetKey: String,
-    displayName: String,
-    credential: String,
-    initialParts: array<ref<PresetPart>>
-  ) -> PresetResult {
-    return PresetResult.Unavailable;
+  public func IsReservedPreset(id: CName) -> Bool = IsDefined(this.Find(id));
+
+  public func CanMutatePreset(id: CName, allowDirectDraft: Bool) -> Bool {
+    if !this.IsReservedPreset(id) || NotEquals(id, n"") && Equals(id, this.authorizedPresetWrite) {
+      return true;
+    }
+    return allowDirectDraft && this.IsSavingDirectDraft(id) && !this.GetPresetInfo(id).isLocked;
+  }
+
+  public func GetPresetRevision() -> Int32 = this.presetRevision;
+
+  private func CanManageTitle(id: CName, title: String) -> Bool {
+    if StrLen(title) < 1 || StrLen(title) > 80 || StrContains(title, "##") {
+      return false;
+    }
+    let folded = UTF8StrLower(title);
+    for entry in this.reservations {
+      if entry.isManaged && NotEquals(entry.id, id) && Equals(UTF8StrLower(NameToString(entry.title)), folded) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  public func CreateManagedPreset(title: String) -> CName {
+    let system = OutfitSystem.GetInstance(this.GetGameInstance());
+    if !this.CanWriteReservedPresets() || this.IsDirectWardrobeBusy() || !IsDefined(system)
+      || system.IsBlocked() || !this.CanManageTitle(n"", title) {
+      return n"";
+    }
+    let id = this.NextManagedPresetId();
+    if Equals(id, n"") || !system.AddOutfit(id, system.TXEX_CurrentAppearance(), false) {
+      return n"";
+    }
+    this.RecordManagedPreset(id, title);
+    system.TriggerOutfitListEvent();
+    return id;
+  }
+
+  public func DeleteManagedPreset(id: CName) -> Bool {
+    let info = this.GetPresetInfo(id);
+    let system = OutfitSystem.GetInstance(this.GetGameInstance());
+    if !this.CanWriteReservedPresets() || this.IsDirectWardrobeBusy() || !info.isManaged || info.isLocked
+      || !IsDefined(system) || system.IsBlocked() {
+      return false;
+    }
+    let prior = this.authorizedPresetWrite;
+    this.authorizedPresetWrite = info.id;
+    let deleted = system.DeleteOutfit(info.id);
+    this.authorizedPresetWrite = prior;
+    if deleted {
+      this.ForgetManagedPreset(info.id);
+      system.TriggerOutfitListEvent();
+    }
+    return deleted;
+  }
+
+  private func ValidReservationKey(value: String) -> Bool {
+    let length = StrLen(value);
+    if length == 0 || length > 31 {
+      return false;
+    }
+    let index = 0;
+    while index < length {
+      if !StrContains("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_", StrMid(value, index, 1)) {
+        return false;
+      }
+      index += 1;
+    }
+    return true;
+  }
+
+  private func WriteParts(system: ref<OutfitSystem>, id: CName, requested: array<ref<PresetPart>>, overwrite: Bool) -> PresetResult {
+    let converted: array<ref<OutfitPart>>;
+    let occupied: array<TweakDBID>;
+    let items: array<ItemID>;
+    for part in requested {
+      if !IsDefined(part) || !this.IsValidPresetItem(part.item) {
+        return PresetResult.InvalidInput;
+      }
+      let slot = this.IsValidSlot(part.slot) ? part.slot : system.GetItemSlot(part.item);
+      if !this.IsValidSlot(slot) || !system.IsEquippable(part.item, slot)
+        || ArrayContains(occupied, slot) || ArrayContains(items, part.item) {
+        return PresetResult.InvalidInput;
+      }
+      ArrayPush(occupied, slot);
+      ArrayPush(items, part.item);
+      ArrayPush(converted, OutfitPart.Create(part.item, slot));
+    }
+    let prior = this.authorizedPresetWrite;
+    this.authorizedPresetWrite = id;
+    let saved = system.AddOutfit(id, converted, overwrite);
+    this.authorizedPresetWrite = prior;
+    return saved ? (overwrite ? PresetResult.Updated : PresetResult.Created) : PresetResult.Conflict;
+  }
+
+  public func Register(ownerNamespace: String, presetKey: String, displayName: String, credential: String,
+    initialParts: array<ref<PresetPart>>) -> PresetResult {
+    return this.RegisterInternal(ownerNamespace, presetKey, displayName, credential, initialParts, false);
+  }
+
+  private func RegisterInternal(ownerNamespace: String, presetKey: String, title: String, credential: String,
+    parts: array<ref<PresetPart>>, builtIn: Bool) -> PresetResult {
+    let system = OutfitSystem.GetInstance(this.GetGameInstance());
+    if !this.CanWriteReservedPresets() || !IsDefined(system) {
+      return PresetResult.Unavailable;
+    }
+    if !this.ValidReservationKey(ownerNamespace) || !this.ValidReservationKey(presetKey)
+      || StrLen(ownerNamespace) + StrLen(presetKey) + 1 > 32 || Equals(credential, "") || Equals(title, "") {
+      return PresetResult.InvalidInput;
+    }
+    let owner = UTF8StrUpper(ownerNamespace);
+    if Equals(owner, "TXEX") && !builtIn {
+      return PresetResult.Denied;
+    }
+    let legacy = StringToName(owner + "." + UTF8StrUpper(presetKey));
+    let id = this.ResolvePresetId(legacy);
+    if !this.IsReservedPreset(id) {
+      let name = this.DeriveReservedPresetName(owner, title);
+      if Equals(name, "") {
+        return PresetResult.InvalidInput;
+      }
+      if !this.CanRegisterPresetOwner(owner, credential) {
+        return PresetResult.Denied;
+      }
+      if system.HasOutfit(legacy) {
+        return PresetResult.Conflict;
+      }
+      if this.HasMigratedPresetCatalog() {
+        id = StringToName(name);
+        if this.IsReservedPreset(id) || system.HasOutfit(id) {
+          return PresetResult.Conflict;
+        }
+      }
+    }
+    if this.IsReservedPreset(id) && !this.MatchesOwner(id, credential) {
+      return PresetResult.Denied;
+    }
+    if system.HasOutfit(id) {
+      return this.IsReservedPreset(id) ? PresetResult.AlreadyRegistered : PresetResult.Conflict;
+    }
+    let result = this.WriteParts(system, id, parts, false);
+    if Equals(result, PresetResult.Created) {
+      this.RecordPreset(id, title, owner, credential);
+      if this.HasMigratedPresetCatalog() {
+        this.RecordPresetAlias(id, legacy);
+      }
+      system.TriggerOutfitListEvent();
+    }
+    return result;
+  }
+
+  public func SeedNudePreset() -> PresetResult {
+    let result = this.RegisterInternal("TXEX", "NUDE", "Nude", "TransmogEX", [], true);
+    if Equals(result, PresetResult.Created) || Equals(result, PresetResult.AlreadyRegistered) {
+      let id = this.ResolvePresetId(n"TXEX.NUDE");
+      let system = OutfitSystem.GetInstance(this.GetGameInstance());
+      if ArraySize(system.GetOutfitParts(id)) > 0 {
+        if NotEquals(this.WriteParts(system, id, [], true), PresetResult.Updated) {
+          return PresetResult.Unavailable;
+        }
+        system.TriggerOutfitListEvent();
+      }
+      this.LockBuiltInPreset(id);
+    }
+    return result;
   }
 
   public func UpdateOwned(id: CName, credential: String, parts: array<ref<PresetPart>>) -> PresetResult {
-    return PresetResult.Unavailable;
+    let system = OutfitSystem.GetInstance(this.GetGameInstance());
+    if !this.CanWriteReservedPresets() || !IsDefined(system) {
+      return PresetResult.Unavailable;
+    }
+    id = this.ResolvePresetId(id);
+    if this.GetPresetInfo(id).isLocked || !this.MatchesOwner(id, credential) {
+      return PresetResult.Denied;
+    }
+    if this.IsEditingDirectDraft(id) {
+      return PresetResult.Busy;
+    }
+    if !system.HasOutfit(id) {
+      return PresetResult.Conflict;
+    }
+    let result = this.WriteParts(system, id, parts, true);
+    if Equals(result, PresetResult.Updated) {
+      system.TriggerOutfitListEvent();
+    }
+    return result;
   }
 
   public func BeginInteraction(actor: ref<GameObject>, kind: InteractionKind, source: CName) -> Int32 {
@@ -703,7 +872,6 @@ public class WardrobeSystem extends ScriptableSystem {
 
   public func SessionEnding() {
     this.pendingPresetEdit = n"";
-    this.inventoryController = null;
     this.openingPhysicalWardrobe = false;
     this.TXEX_LogCatalogStep(n"session_ending", 0, this.GetSavedPresetCount(), 0);
     this.ready = false;
@@ -732,11 +900,6 @@ private class WardrobeRestoreCallback extends DelayCallback {
 
 public func GetTransmogWardrobeSystem() -> ref<WardrobeSystem> = WardrobeSystem.Get(GetGameInstance());
 
-public func HasManagedEditRequest() -> Bool {
-  let service = GetTransmogWardrobeSystem();
-  return IsDefined(service) && service.HasPendingPresetEdit();
-}
-
 public func TakeManagedEditRequest() -> CName {
   let service = GetTransmogWardrobeSystem();
   return IsDefined(service) ? service.TakePendingPresetEdit() : n"";
@@ -754,12 +917,6 @@ public func SetOpeningPhysicalWardrobe(value: Bool) {
   }
 }
 
-public func ObserveInventoryController(controller: ref<inkGameController>, opened: Bool) {
-  let service = GetTransmogWardrobeSystem();
-  if IsDefined(service) {
-    service.ObserveInventoryController(controller, opened);
-  }
-}
 
 public func RouteWardrobeBack(host: ref<inkIGameController>) -> Bool {
   let service = GetTransmogWardrobeSystem();
@@ -771,4 +928,14 @@ public func DrawEquipmentPresetRow(label: ref<inkText>, id: CName) {
   if IsDefined(wardrobe) && IsDefined(label) {
     wardrobe.DrawReservedPresetLabel(label, id);
   }
+}
+
+public func IsReservedPreset(id: CName) -> Bool {
+  let service = GetTransmogWardrobeSystem();
+  return IsDefined(service) && service.IsReservedPreset(id);
+}
+
+public func CanMutatePreset(id: CName, allowDirectDraft: Bool) -> Bool {
+  let service = GetTransmogWardrobeSystem();
+  return !IsDefined(service) || service.CanMutatePreset(id, allowDirectDraft);
 }

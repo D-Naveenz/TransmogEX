@@ -29,24 +29,31 @@ void Read(CStackFrame *frame, Args &...args)
 	++frame->code;
 }
 
-template <typename T, auto Project>
-void Lookup(IScriptable *, CStackFrame *frame, T *result, const rtti::IType *)
+void Lookup(IScriptable *, CStackFrame *frame, bool *result, const rtti::IType *)
 {
 	CName owner, group, key;
-	Read(frame, owner, group, key);
+	std::int32_t *kind{};
+	Vector4 *position{};
+	Quaternion *orientation{};
+	CName *node{};
+	Read(frame, owner, group, key, kind, position, orientation, node);
 	if (!result)
 		return;
-	*result = T{};
+	*result = false;
+	if (!kind || !position || !orientation || !node)
+		return;
 	try
 	{
-		for (const auto &location : registry.List(ReadName(owner), ReadName(group)))
-		{
-			if (CName(location.key.c_str()) == key)
-			{
-				*result = Project(location);
-				return;
-			}
-		}
+		const auto location = registry.Find(ReadName(owner), ReadName(group), ReadName(key));
+		if (!location)
+			return;
+		*node = location->node.empty() ? CName{} : CNamePool::Add(location->node.c_str());
+		*kind = static_cast<std::int32_t>(location->kind);
+		const auto &p = location->position;
+		const auto &q = location->orientation;
+		*position = Vector4{p[0], p[1], p[2], 1};
+		*orientation = Quaternion{q[0], q[1], q[2], q[3]};
+		*result = true;
 	}
 	catch (...)
 	{
@@ -113,25 +120,17 @@ void RegisterMembers()
 		function->SetReturnType(result);
 		type->RegisterFunction(function);
 	};
-	const std::initializer_list<Param> key{{"CName", "owner"}, {"CName", "group"}, {"CName", "key"}};
-	add("TXEX_LocationKind", Lookup<std::int32_t, [](const Location &item)
-	                                { return static_cast<std::int32_t>(item.kind); }>,
-	    "Int32", key);
-	add("TXEX_LocationPosition", Lookup<Vector4, [](const Location &item)
-	                                    {
-		                                    return Vector4{item.position[0], item.position[1], item.position[2], 1};
-	                                    }>,
-	    "Vector4", key);
-	add("TXEX_LocationOrientation", Lookup<Quaternion, [](const Location &item)
-	                                       {
-		                                       return Quaternion{item.orientation[0], item.orientation[1], item.orientation[2], item.orientation[3]};
-	                                       }>,
-	    "Quaternion", key);
-	add("TXEX_LocationNode", Lookup<CName, [](const Location &item)
-	                                {
-		                                return item.node.empty() ? CName{} : CNamePool::Add(item.node.c_str());
-	                                }>,
-	    "CName", key);
+	auto *lookup = CClassFunction::Create(type, "TXEX_ReadLocation", "TXEX_ReadLocation", Lookup);
+	lookup->flags = {.isNative = true};
+	lookup->AddParam("CName", "owner");
+	lookup->AddParam("CName", "group");
+	lookup->AddParam("CName", "key");
+	lookup->AddParam("Int32", "kind", true);
+	lookup->AddParam("Vector4", "position", true);
+	lookup->AddParam("Quaternion", "orientation", true);
+	lookup->AddParam("CName", "node", true);
+	lookup->SetReturnType("Bool");
+	type->RegisterFunction(lookup);
 	add("TXEX_LocationKeys", Keys, "array:CName", {{"CName", "owner"}, {"CName", "group"}});
 	add("TXEX_RegisterLocation", Add, "Int32", {{"CName", "owner"}, {"CName", "group"}, {"CName", "key"}, {"Int32", "kind"}, {"Vector4", "position"}, {"Quaternion", "orientation"}, {"CName", "node"}, {"CName", "credential"}});
 }

@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <map>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -39,6 +40,7 @@ struct Location
 class Registry
 {
   public:
+	std::optional<Location> Find(const std::string &owner, const std::string &group, const std::string &key) const;
 	std::vector<Location> List(const std::string &owner, const std::string &group) const;
 	Registration Register(Location location, std::uint64_t credential);
 

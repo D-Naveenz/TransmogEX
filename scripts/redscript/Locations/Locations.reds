@@ -20,8 +20,11 @@ public class LocationSystem extends ScriptableSystem {
     this.GetLocation(n"TXEX", apartment, key);
 
   public func GetLocation(owner: CName, group: CName, key: CName) -> ref<LocationInfo> {
-    let kind = this.TXEX_LocationKind(owner, group, key);
-    if kind == 0 {
+    let kind: Int32;
+    let position: Vector4;
+    let orientation: Quaternion;
+    let node: CName;
+    if !this.TXEX_ReadLocation(owner, group, key, kind, position, orientation, node) {
       return null;
     }
     let location = new LocationInfo();
@@ -29,9 +32,9 @@ public class LocationSystem extends ScriptableSystem {
     location.group = group;
     location.key = key;
     location.kind = kind;
-    location.position = this.TXEX_LocationPosition(owner, group, key);
-    location.orientation = this.TXEX_LocationOrientation(owner, group, key);
-    location.node = this.TXEX_LocationNode(owner, group, key);
+    location.position = position;
+    location.orientation = orientation;
+    location.node = node;
     return location;
   }
 

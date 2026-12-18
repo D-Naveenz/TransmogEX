@@ -1,16 +1,18 @@
 module TransmogEX.Locations
 
-import Codeware.UI.{CustomPopup, CustomPopupManager, InGamePopup, InGamePopupHeader, SimpleButton}
 import EquipmentEx.OutfitSystem
 import TransmogEX.Wardrobe.{PresetInfo, WardrobeSystem}
 
 public class TXEX_ApartmentAction extends ActionBool {
   public let kind: Int32;
+  public let preset: CName;
+  public let page: Int32;
 
-  public func SetupChoice(kind: Int32) {
+  public func SetupChoice(kind: Int32, label: String, preset: CName, page: Int32) {
     this.kind = kind;
-    this.actionName = n"TXEX_Apartment";
-    let label = kind == 3 ? "Use toilet" : "Change outfit";
+    this.preset = preset;
+    this.page = page;
+    this.actionName = StringToName("TXEX_Apartment_" + ToString(kind) + "_" + NameToString(preset) + "_" + ToString(page));
     let text = StringToName(label);
     this.prop = DeviceActionPropertyFunctions.SetUpProperty_Bool(this.actionName, true, text, text);
     this.CreateInteraction();
@@ -48,7 +50,7 @@ public class ApartmentDevices extends ScriptableSystem {
     GameInstance.GetScriptableSystemsContainer(game).Get(n"TransmogEX.Locations.ApartmentDevices") as ApartmentDevices;
 
   public static func SeatResource() -> ResRef =
-    r"base\\workspots\\player\\chair\\player__sit_chair__sit_around__01.workspot";
+    r"base\\workspots\\quest\\main_quests\\part1\\q103\\q103_03_rogue\\q103__player__sit_bench_lean_back__sit_around__01.workspot";
 
   public static func InstallSeat(entity: ref<Entity>) {
     if !IsDefined(entity.FindComponentByName(n"TXEX_Seat")) {
@@ -72,7 +74,7 @@ public class ApartmentDevices extends ScriptableSystem {
     return 0;
   }
 
-  public func RackPresets() -> array<CName> {
+  public func QuickPresets() -> array<CName> {
     let names: array<CName>;
     let game = this.GetGameInstance();
     let wardrobe = WardrobeSystem.Get(game);
@@ -81,8 +83,12 @@ public class ApartmentDevices extends ScriptableSystem {
       || !IsDefined(system) || system.IsBlocked() {
       return names;
     }
+    let nude = wardrobe.ResolvePresetId(n"TXEX.NUDE");
+    if system.HasOutfit(nude) && wardrobe.GetPresetInfo(nude).isLocked {
+      ArrayPush(names, nude);
+    }
     for id in system.GetOutfits() {
-      if wardrobe.GetPresetInfo(id).showInPhysicalWardrobes {
+      if NotEquals(id, nude) && wardrobe.GetPresetInfo(id).showInPhysicalWardrobes {
         ArrayPush(names, id);
       }
     }
@@ -97,12 +103,17 @@ public class ApartmentDevices extends ScriptableSystem {
     }
     let seat = GameInstance.GetResourceDepot().ResourceExists(ApartmentDevices.SeatResource());
     this.toiletsEnabled = seat;
-    let rack = ArraySize(this.RackPresets()) > 0;
+    let presets = this.QuickPresets();
+    let rack = ArraySize(presets) > 0;
+    let choices = ApartmentWardrobeChoices.Get();
+    if IsDefined(choices) {
+      choices.Refresh(this.GetGameInstance(), presets);
+    }
     if ArraySize(this.fixtures) == 0 {
       let apartments = [n"H10", n"Northside", n"Japantown", n"Glen", n"CorpoPlaza"];
       for apartment in apartments {
         for fixture in locations.ListLocations(n"TXEX", apartment) {
-          if fixture.kind == 3 || fixture.kind == 4 {
+          if fixture.kind == 1 || fixture.kind == 3 || fixture.kind == 4 {
             ArrayPush(this.fixtures, fixture);
           }
         }
@@ -142,7 +153,9 @@ public class ApartmentDevices extends ScriptableSystem {
     if fixture.kind == 4 && Equals(fixture.group, n"Glen") {
       spec.position.X -= 0.40;
     }
-    spec.orientation = fixture.orientation;
+    let facing = fixture.orientation;
+    // The bowl frame faces the wall. The seated actor faces away from it.
+    spec.orientation = fixture.kind == 3 ? new Quaternion(0.0, 0.0, facing.r, -facing.k) : facing;
     spec.tags = [tag, fixture.kind == 3 ? n"TXEX_Toilet" : n"TXEX_Rack"];
     spec.spawnInView = true;
     spec.active = true;
@@ -151,16 +164,23 @@ public class ApartmentDevices extends ScriptableSystem {
     }
   }
 
-  public func OpenRack() {
-    let names = this.RackPresets();
-    if ArraySize(names) > 0 {
-      let manager = GameInstance.GetScriptableServiceContainer().GetService(n"Codeware.UI.CustomPopupManager") as CustomPopupManager;
-      if IsDefined(manager) {
-        let popup = new TowelRackPopup();
-        popup.SetPresets(names);
-        manager.ShowPopup(popup);
+  public func IsApartmentWardrobe(id: EntityID) -> Bool {
+    let entity = GameInstance.FindEntityByID(this.GetGameInstance(), id) as Wardrobe;
+    if !IsDefined(entity) || ApartmentDevices.Kind(id) != 0 {
+      return false;
+    }
+    for fixture in this.fixtures {
+      if fixture.kind == 1 && Vector4.Distance(entity.GetWorldPosition(), fixture.position) < 0.75 {
+        return true;
       }
     }
+    return false;
+  }
+
+  public func EquipQuickPreset(id: CName) -> Bool {
+    let wardrobe = WardrobeSystem.Get(this.GetGameInstance());
+    return IsDefined(wardrobe) && !wardrobe.IsDirectWardrobeBusy() && ArrayContains(this.QuickPresets(), id)
+      && OutfitSystem.GetInstance(this.GetGameInstance()).LoadOutfit(id);
   }
 
   public func StartToilet(player: ref<PlayerPuppet>, id: EntityID) {
@@ -230,94 +250,9 @@ public class ApartmentDevices extends ScriptableSystem {
     ArrayClear(this.spawned);
     ArrayClear(this.fixtures);
     this.toiletsEnabled = false;
-  }
-}
-
-private class TowelRackPopup extends InGamePopup {
-  private let names: array<CName>;
-  private let page: Int32;
-  private let rows: array<ref<SimpleButton>>;
-  private let previous: ref<SimpleButton>;
-  private let next: ref<SimpleButton>;
-
-  public func SetPresets(names: array<CName>) {
-    this.names = names;
-  }
-
-  public func UseCursor() -> Bool = true;
-
-  protected cb func OnCreate() {
-    super.OnCreate();
-    let title = InGamePopupHeader.Create();
-    title.GetRootWidget().Reparent(this.m_container);
-    title.SetTitle("Change outfit");
-    let index = 0;
-    while index < 6 {
-      let row = this.MakeButton(450.0, Cast<Float>(index) * 90.0 + 125.0, 650.0);
-      row.RegisterToCallback(n"OnBtnClick", this, n"OnPick");
-      ArrayPush(this.rows, row);
-      index += 1;
-    }
-    this.previous = this.MakeButton(450.0, 690.0, 260.0);
-    this.previous.SetText("Previous");
-    this.previous.RegisterToCallback(n"OnBtnClick", this, n"OnPrevious");
-    this.next = this.MakeButton(840.0, 690.0, 260.0);
-    this.next.SetText("Next");
-    this.next.RegisterToCallback(n"OnBtnClick", this, n"OnNext");
-    this.Refresh();
-  }
-
-  private func MakeButton(x: Float, y: Float, width: Float) -> ref<SimpleButton> {
-    let button = SimpleButton.Create();
-    button.SetWidth(width);
-    button.SetPosition(x, y);
-    button.GetRootWidget().Reparent(this.m_container);
-    return button;
-  }
-
-  private func Refresh() {
-    let wardrobe = WardrobeSystem.Get(this.GetGame());
-    let index = 0;
-    while index < ArraySize(this.rows) {
-      let item = this.page * 6 + index;
-      let visible = item < ArraySize(this.names);
-      this.rows[index].GetRootWidget().SetVisible(visible);
-      if visible && IsDefined(wardrobe) {
-        this.rows[index].SetText(wardrobe.GetPresetInfo(this.names[item]).displayName);
-      }
-      index += 1;
-    }
-    this.previous.SetDisabled(this.page == 0);
-    this.next.SetDisabled((this.page + 1) * 6 >= ArraySize(this.names));
-  }
-
-  protected cb func OnPick(widget: wref<inkWidget>) {
-    let index = 0;
-    while index < ArraySize(this.rows) && this.rows[index].GetRootWidget() != widget {
-      index += 1;
-    }
-    let item = this.page * 6 + index;
-    let devices = ApartmentDevices.Get(this.GetGame());
-    if index >= ArraySize(this.rows) || item >= ArraySize(this.names) || !IsDefined(devices) {
-      return;
-    }
-    let id = this.names[item];
-    if ArrayContains(devices.RackPresets(), id) && OutfitSystem.GetInstance(this.GetGame()).LoadOutfit(id) {
-      this.Close();
-    }
-  }
-
-  protected cb func OnPrevious(widget: wref<inkWidget>) {
-    if this.page > 0 {
-      this.page -= 1;
-      this.Refresh();
-    }
-  }
-
-  protected cb func OnNext(widget: wref<inkWidget>) {
-    if (this.page + 1) * 6 < ArraySize(this.names) {
-      this.page += 1;
-      this.Refresh();
+    let choices = ApartmentWardrobeChoices.Get();
+    if IsDefined(choices) {
+      choices.Clear(this.GetGameInstance());
     }
   }
 }
@@ -339,26 +274,76 @@ public func TXEX_EnableApartmentInteraction() {
   this.m_hasInteraction = true;
 }
 
+@addField(WardrobeControllerPS)
+private let txexQuickPage: Int32;
+
+@addMethod(WardrobeControllerPS)
+private func TXEX_AppendChoice(out actions: array<ref<DeviceAction>>, player: ref<PlayerPuppet>,
+    kind: Int32, label: String, id: CName, page: Int32) {
+  let action = new TXEX_ApartmentAction();
+  action.clearanceLevel = 2;
+  action.SetUp(this);
+  action.SetExecutor(player);
+  action.SetupChoice(kind, label, id, page);
+  ArrayPush(actions, action);
+}
+
 @wrapMethod(WardrobeControllerPS)
 public func GetActions(out actions: array<ref<DeviceAction>>, context: GetActionsContext) -> Bool {
   let id = PersistentID.ExtractEntityID(this.GetID());
   let kind = ApartmentDevices.Kind(id);
+  let baseResult = true;
   if kind == 0 {
-    return wrappedMethod(actions, context);
+    baseResult = wrappedMethod(actions, context);
+  } else {
+    ArrayClear(actions);
   }
   let game = this.GetGameInstance();
   let player = GetPlayer(game);
   let devices = ApartmentDevices.Get(game);
-  ArrayClear(actions);
-  if IsDefined(player) && IsDefined(devices) && context.processInitiatorObject == player
-    && Equals(context.requestType, gamedeviceRequestType.Direct) && !player.IsDead() && !player.IsInCombat()
-    && (kind == 3 && devices.CanOfferSeat() || kind == 4 && ArraySize(devices.RackPresets()) > 0) {
-    let action = new TXEX_ApartmentAction();
-    action.clearanceLevel = 2;
-    action.SetUp(this);
-    action.SetExecutor(player);
-    action.SetupChoice(kind);
-    ArrayPush(actions, action);
+  if !IsDefined(player) || !IsDefined(devices) || context.processInitiatorObject != player
+    || NotEquals(context.requestType, gamedeviceRequestType.Direct) || player.IsDead() || player.IsInCombat() {
+    return baseResult;
+  }
+  if kind == 3 {
+    if devices.CanOfferSeat() {
+      this.TXEX_AppendChoice(actions, player, 3, "Use toilet", n"", 0);
+    }
+    return true;
+  }
+  let nativeWardrobe = false;
+  for action in actions {
+    if IsDefined(action as OpenWardrobeUI) {
+      nativeWardrobe = true;
+    }
+  }
+  if kind != 4 && (!nativeWardrobe || !devices.IsApartmentWardrobe(id)) {
+    return baseResult;
+  }
+  let wardrobe = WardrobeSystem.Get(game);
+  let names = devices.QuickPresets();
+  if !IsDefined(wardrobe) || ArraySize(names) == 0 {
+    return baseResult;
+  }
+  let nude = wardrobe.ResolvePresetId(n"TXEX.NUDE");
+  if ArrayRemove(names, nude) {
+    this.TXEX_AppendChoice(actions, player, 4, "Get naked", nude, 0);
+  }
+  if this.txexQuickPage * 6 >= ArraySize(names) {
+    this.txexQuickPage = 0;
+  }
+  let index = this.txexQuickPage * 6;
+  let stop = index + 6;
+  while index < stop && index < ArraySize(names) {
+    let preset = names[index];
+    this.TXEX_AppendChoice(actions, player, 4, wardrobe.GetPresetInfo(preset).displayName, preset, 0);
+    index += 1;
+  }
+  if this.txexQuickPage > 0 {
+    this.TXEX_AppendChoice(actions, player, 5, "Previous outfits", n"", this.txexQuickPage - 1);
+  }
+  if index < ArraySize(names) {
+    this.TXEX_AppendChoice(actions, player, 5, "More outfits", n"", this.txexQuickPage + 1);
   }
   return true;
 }
@@ -369,14 +354,23 @@ public func OnTXEX_ApartmentAction(event: ref<TXEX_ApartmentAction>) -> EntityNo
   let player = GetPlayer(game);
   let id = PersistentID.ExtractEntityID(this.GetID());
   let devices = ApartmentDevices.Get(game);
-  if IsDefined(player) && IsDefined(devices) && event.GetExecutor() == player && ApartmentDevices.Kind(id) == event.kind
-    && !player.IsDead() && !player.IsInCombat() {
-    if event.kind == 3 {
-      devices.StartToilet(player, id);
-    } else {
-      devices.OpenRack();
-    }
-    this.UseNotifier(event);
+  if !IsDefined(player) || !IsDefined(devices) || event.GetExecutor() != player || player.IsDead() || player.IsInCombat() {
+    return EntityNotificationType.DoNotNotifyEntity;
   }
+  let kind = ApartmentDevices.Kind(id);
+  if kind == 3 && event.kind == 3 {
+    devices.StartToilet(player, id);
+  } else {
+    if kind == 4 || devices.IsApartmentWardrobe(id) {
+      if event.kind == 4 {
+        devices.EquipQuickPreset(event.preset);
+      } else {
+        if event.kind == 5 {
+          this.txexQuickPage = event.page;
+        }
+      }
+    }
+  }
+  this.UseNotifier(event);
   return EntityNotificationType.DoNotNotifyEntity;
 }
