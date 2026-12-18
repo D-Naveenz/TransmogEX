@@ -88,6 +88,10 @@ public class ApartmentDevices extends ScriptableSystem {
   private let seatAlignmentReady: Bool;
   private let seatApproachIssued: Bool;
   private let seatTurnIssued: Bool;
+  private let seatAlignmentUntil: Float;
+  private let seatPoseRequested: Bool;
+  private let seatRoot: Vector4;
+  private let seatReturnedToStanding: Bool;
   private let nativePromptVisible: Bool;
   private let promptRendered: Bool;
   private let cachedQuickPresets: array<CName>;
@@ -111,7 +115,9 @@ public class ApartmentDevices extends ScriptableSystem {
     GameInstance.GetScriptableSystemsContainer(game).Get(n"TransmogEX.Locations.ApartmentDevices") as ApartmentDevices;
 
   public static func SeatResource() -> ResRef {
-    return r"base\\workspots\\common\\bench\\generic__sit_bench_lean_back__sit_around__01.workspot";
+    let playerBench = r"base\\workspots\\quest\\main_quests\\part1\\q103\\q103_03_rogue\\q103__player__sit_bench_lean_back__sit_around__01.workspot";
+    return GameInstance.GetResourceDepot().ResourceExists(playerBench) ? playerBench
+      : r"base\\workspots\\common\\bench\\generic__sit_bench_lean_back__sit_around__01.workspot";
   }
 
   public static func InstallSeat(entity: ref<Entity>) {
@@ -570,7 +576,7 @@ public class ApartmentDevices extends ScriptableSystem {
     let spots = GameInstance.GetWorkspotSystem(game);
     let fixture = LocationSystem.Get(game).GetApartmentLocation(apartment, n"Toilet");
     if !IsDefined(player) || !IsDefined(fixture) || !this.CanOfferSeat() || spots.IsActorInWorkspot(player)
-      || player.IsDead() || player.IsInCombat() || Vector4.Distance(player.GetWorldPosition(), fixture.position) > 2.5 {
+      || player.IsDead() || player.IsInCombat() || Vector4.Distance(player.GetWorldPosition(), fixture.prompt.position) > 2.25 {
       Info("Toilet", NameToString(apartment) + " seat selection declined because V is unavailable or out of range");
       return;
     }
@@ -589,6 +595,9 @@ public class ApartmentDevices extends ScriptableSystem {
     this.seatAlignmentReady = false;
     this.seatApproachIssued = false;
     this.seatTurnIssued = false;
+    this.seatAlignmentUntil = 0.0;
+    this.seatPoseRequested = false;
+    this.seatReturnedToStanding = false;
     this.sitConfirmed = false;
     this.exitRequested = false;
     this.focused = null;
@@ -626,66 +635,89 @@ public class ApartmentDevices extends ScriptableSystem {
       this.ClearSeat();
       return;
     }
-    if Vector4.Distance(this.seatedPlayer.GetWorldPosition(), this.seatApproach) > 0.18
-      || Vector4.Dot(this.seatedPlayer.GetWorldForward(), Quaternion.GetForward(this.seatFacing)) < 0.93 {
+    if this.SeatAlignmentMoving() || !this.IsAtSeatApproach(this.seatedPlayer.GetWorldPosition())
+      || !this.IsFacingAwayFromBowl(this.seatedPlayer) {
       return;
     }
     this.selectedDevice = id;
     this.seatStarted = true;
+    this.seatRoot = root;
     this.seatFloor = root.Z;
     this.seatTraceNext = 0.0;
     this.seatTraceSamples = 8;
     let fixture = LocationSystem.Get(game).GetApartmentLocation(this.seatGroup, n"Toilet");
     let calibratedZ = fixture.animation.position.Z;
     Info("Toilet", NameToString(this.seatGroup) + s" bench playback requested at (\(root.X), \(root.Y), \(root.Z)), calibrated Z \(calibratedZ)");
+    GameInstance.GetTeleportationFacility(game).Teleport(this.seatedPlayer, root, Quaternion.ToEulerAngles(this.seatFacing));
     spots.PlayInDeviceSimple(device, this.seatedPlayer, true, n"TXEX_Seat", n"TXEX_Seat", n"", 0.0,
-      WorkspotSlidingBehaviour.PlayAtResourcePosition);
+      WorkspotSlidingBehaviour.DontPlayAtResourcePosition);
   }
 
   private func PrepareSeatApproach(device: ref<GameObject>) -> Bool {
     let root = device.GetWorldPosition();
     let facing = device.GetWorldOrientation();
-    let approach = root + Quaternion.GetForward(facing) * 0.60;
-    approach.W = 1.0;
-    let floor: Vector4;
-    if !this.FindSeatFloor(approach, 0.55, floor) || AbsF(floor.Z - this.seatReturnPosition.Z) > 0.35 {
-      return false;
-    }
     let up = new Vector4(0.0, 0.0, 0.40, 0.0);
-    let trace: TraceResult;
     let spatial = GameInstance.GetSpatialQueriesSystem(this.GetGameInstance());
-    if Vector4.Distance(this.seatReturnPosition, floor) > 0.25
-      && spatial.SyncRaycastByCollisionGroup(this.seatReturnPosition + up, floor + up, n"Static", trace, true, false) {
-      return false;
+    let forward = Quaternion.GetForward(facing);
+    for offset in [0.72, 0.90, 1.05] {
+      let approach = root + forward * offset;
+      approach.W = 1.0;
+      let floor: Vector4;
+      let trace: TraceResult;
+      if this.FindSeatFloor(approach, 0.55, floor) && AbsF(floor.Z - (this.seatReturnPosition.Z - 0.08)) <= 0.16 {
+        if Vector4.Distance(this.seatReturnPosition, floor) <= 0.25
+          || !spatial.SyncRaycastByCollisionGroup(this.seatReturnPosition + up, floor + up, n"Static", trace, true, false) {
+          this.seatApproach = floor;
+          this.seatFacing = facing;
+          this.seatAlignmentReady = true;
+          return true;
+        }
+      }
     }
-    this.seatApproach = floor;
-    this.seatFacing = facing;
-    this.seatAlignmentReady = true;
-    return true;
+    return false;
+  }
+
+  private func SeatAlignmentMoving() -> Bool =
+    EngineTime.ToFloat(GameInstance.GetSimTime(this.GetGameInstance())) < this.seatAlignmentUntil;
+
+  private func IsAtSeatApproach(position: Vector4) -> Bool {
+    let offset = position - this.seatApproach;
+    // Capsule collision can stop V short of the exact point. Check the floor and approach separately.
+    return offset.X * offset.X + offset.Y * offset.Y <= 0.35 * 0.35 && AbsF(offset.Z) <= 0.40;
+  }
+
+  private func IsFacingAwayFromBowl(player: ref<GameObject>) -> Bool {
+    let forward = Quaternion.GetForward(player.GetWorldOrientation());
+    let facing = Quaternion.GetForward(this.seatFacing);
+    return forward.X * facing.X + forward.Y * facing.Y >= 0.90;
   }
 
   public func ApplySeatAlignment(player: ref<GameObject>, context: ref<StateContext>) {
     if !this.seatAlignmentReady || this.seatStarted || this.exitRequested || !IsDefined(this.seatedPlayer)
-      || player != this.seatedPlayer || IsDefined(context.GetTemporaryScriptableParameter(n"adjustTransform")) {
+      || player != this.seatedPlayer || this.SeatAlignmentMoving()
+      || IsDefined(context.GetTemporaryScriptableParameter(n"adjustTransform")) {
       return;
     }
-    let distance = Vector4.Distance(player.GetWorldPosition(), this.seatApproach);
+    let position = player.GetWorldPosition();
+    let now = EngineTime.ToFloat(GameInstance.GetSimTime(this.GetGameInstance()));
     let request = new AdjustTransformWithDurations();
-    if distance > 0.18 {
+    if !this.IsAtSeatApproach(position) {
       if this.seatApproachIssued {
         return;
       }
-      let direction = this.seatApproach - player.GetWorldPosition();
+      let direction = this.seatApproach - position;
       direction.Z = 0.0;
       direction.W = 0.0;
+      let duration = MaxF(Vector4.Length(direction) / 1.15, 0.25);
       request.SetPosition(this.seatApproach);
-      request.SetSlideDuration(MaxF(distance / 1.15, 0.20));
+      request.SetSlideDuration(duration);
       let heading = Vector4.Length(direction) > 0.05
         ? Quaternion.BuildFromDirectionVector(Vector4.Normalize(direction), Vector4.UP())
         : player.GetWorldOrientation();
       request.SetRotation(heading);
       request.SetRotationDuration(0.25);
       this.seatApproachIssued = true;
+      this.seatAlignmentUntil = now + duration;
       Info("Toilet", "approaching the standing point");
     } else {
       if this.seatTurnIssued {
@@ -696,6 +728,7 @@ public class ApartmentDevices extends ScriptableSystem {
       request.SetRotation(this.seatFacing);
       request.SetRotationDuration(0.40);
       this.seatTurnIssued = true;
+      this.seatAlignmentUntil = now + 0.40;
       Info("Toilet", "turning to face away from the bowl");
     }
     context.SetTemporaryScriptableParameter(n"adjustTransform", request, true);
@@ -710,12 +743,19 @@ public class ApartmentDevices extends ScriptableSystem {
       || !IsDefined(GameInstance.GetDynamicEntitySystem().GetEntity(this.selectedDevice)) {
       return false;
     }
-    if GameInstance.GetWorkspotSystem(this.GetGameInstance()).IsActorInWorkspot(this.seatedPlayer) {
-      if !this.exitRequested && !this.sitConfirmed {
-        this.sitConfirmed = true;
-        Info("Toilet", NameToString(this.seatGroup) + " workspot active");
+    let spots = GameInstance.GetWorkspotSystem(this.GetGameInstance());
+    if spots.IsActorInWorkspot(this.seatedPlayer) && !this.exitRequested {
+      if !this.seatPoseRequested {
+        spots.SendJumpToAnimEnt(this.seatedPlayer, n"sit_bench_lean180__2h_on_lap__01", false);
+        this.seatPoseRequested = true;
+        return false;
       }
-      return this.sitConfirmed && !this.exitRequested;
+      let offset = this.seatedPlayer.GetWorldPosition() - this.seatRoot;
+      if !this.sitConfirmed && offset.X * offset.X + offset.Y * offset.Y <= 0.30 * 0.30 {
+        this.sitConfirmed = true;
+        Info("Toilet", NameToString(this.seatGroup) + " seated within the calibrated anchor");
+      }
+      return this.sitConfirmed;
     }
     return false;
   }
@@ -728,6 +768,10 @@ public class ApartmentDevices extends ScriptableSystem {
     let position = this.seatedPlayer.GetWorldPosition();
     let game = this.GetGameInstance();
     let spots = GameInstance.GetWorkspotSystem(game);
+    if this.seatStarted && this.sitConfirmed && !this.seatReturnedToStanding && !spots.IsActorInWorkspot(this.seatedPlayer) {
+      this.ReturnToSeatStandingPoint();
+      return;
+    }
     let now = EngineTime.ToFloat(GameInstance.GetSimTime(game));
     if this.seatTraceSamples > 0 && now >= this.seatTraceNext {
       let active = spots.IsActorInWorkspot(this.seatedPlayer);
@@ -746,7 +790,14 @@ public class ApartmentDevices extends ScriptableSystem {
       spots.StopInDevice(this.seatedPlayer);
     }
     GameInstance.GetTeleportationFacility(game).Teleport(this.seatedPlayer, this.seatReturnPosition, this.seatReturnRotation);
-    Info("Toilet", "workspot left the bathroom floor bounds; returned V to the approach point");
+    Info("Toilet", s"workspot left the bathroom bounds at (\(position.X), \(position.Y), \(position.Z)); returned V to the approach point");
+  }
+
+  private func ReturnToSeatStandingPoint() {
+    let standing = this.seatApproach;
+    standing.Z += 0.08;
+    GameInstance.GetTeleportationFacility(this.GetGameInstance()).Teleport(this.seatedPlayer, standing, Quaternion.ToEulerAngles(this.seatFacing));
+    this.seatReturnedToStanding = true;
   }
 
   public func SeatWorkspotActive() -> Bool =
@@ -822,17 +873,23 @@ public class ApartmentDevices extends ScriptableSystem {
     return true;
   }
 
-  public func ClearSeat() {
+  public func ClearSeat(opt leavePlayerInPlace: Bool) {
     if this.HasPendingSeat() && !this.sitConfirmed && !this.exitRequested {
       let reason = this.seatStarted ? "workspot did not start" : "bench marker unavailable";
-      if this.seatAlignmentReady && !this.seatStarted {
-        reason = "approach or turn did not finish";
+      if this.seatAlignmentReady && !this.seatStarted && IsDefined(this.seatedPlayer) {
+        let position = this.seatedPlayer.GetWorldPosition();
+        let remaining = this.seatApproach - position;
+        reason = this.IsAtSeatApproach(position) ? "turn did not finish"
+          : s"approach stopped with offset (\(remaining.X), \(remaining.Y), \(remaining.Z))";
       }
       Info("Toilet", NameToString(this.seatGroup) + " " + reason);
     }
     if IsDefined(this.seatedPlayer) {
       if this.seatStarted && !this.seatRecovered && (!this.sitConfirmed || this.SeatWorkspotActive()) {
         GameInstance.GetWorkspotSystem(this.GetGameInstance()).StopInDevice(this.seatedPlayer);
+      }
+      if !leavePlayerInPlace && this.seatStarted && !this.seatRecovered && !this.seatReturnedToStanding && !this.seatedPlayer.IsDead() {
+        this.ReturnToSeatStandingPoint();
       }
       this.seatedPlayer.UnregisterInputListener(this);
       if this.seatedPlayer == this.promptPlayer {
@@ -851,7 +908,7 @@ public class ApartmentDevices extends ScriptableSystem {
   }
 
   public func Reset() {
-    this.ClearSeat();
+    this.ClearSeat(true);
     if IsDefined(this.promptPlayer) {
       this.promptPlayer.UnregisterInputListener(this);
     }

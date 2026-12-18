@@ -4,6 +4,10 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ## Unreleased
 
+- Place V at the calibrated bowl anchor before binding the seated pose. Use a separate floor-checked standing point for toilet exits.
+
+- Advance from approach to turn when V reaches the toilet’s standing area, allowing for the player collision capsule.
+
 - Recover focus in the toilet and towel-rack menus when the HUD drops it. Move V to a checked standing point and turn V away from the bowl before starting the toilet sit.
 
 - Show the interaction button hint only on the selected toilet or towel-rack menu row.

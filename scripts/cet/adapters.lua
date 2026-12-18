@@ -208,12 +208,14 @@ local function updateApartmentDevices(player)
             seatHandle = clothing.begin(player, clothing.Toilet, identity, 40)
         end
     end
-    if devices:SeatWorkspotActive() then
+    if not seatHandle and clock >= seatDeadline then
+        devices:ClearSeat()
+        seatDeadline, seatWatch, seatEndedAt = nil, nil, nil
+    elseif devices:SeatWorkspotActive() then
         seatEndedAt = nil
     else
         seatEndedAt = seatEndedAt or clock
-        if devices:SeatAttemptRecovered() or (seatHandle and clock - seatEndedAt >= 0.65)
-            or (not seatHandle and clock >= seatDeadline) then
+        if devices:SeatAttemptRecovered() or (seatHandle and clock - seatEndedAt >= 0.65) then
             if seatHandle and seatHandle > 0 then clothing.finish(seatHandle, devices:CompletedSeat()) end
             devices:ClearSeat()
             seatHandle, seatDeadline, seatWatch, seatEndedAt = nil, nil, nil, nil
