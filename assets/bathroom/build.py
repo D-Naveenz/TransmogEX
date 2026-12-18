@@ -40,13 +40,19 @@ def animsets():
     clip = resource(
         "base\\animations\\quest\\main_quests\\part1\\q103\\q103_03_rogue\\body\\q103_03_rogue__player_male.anims"
     )
+    # This set supplies the same stand-up clip name with centered root motion.
+    centered_exit = resource(
+        "base\\animations\\npc\\generic_characters\\female_average\\interactive_scene\\generic_average_female_transitions.anims"
+    )
     return [
         record(
             "workWorkspotAnimsetEntry",
             rig=resource(f"base\\characters\\entities\\player\\player_{body}_skeleton.rig", "Soft"),
-            loadingHandles=[clip],
-            animations=record("animAnimSetup", cinematics=[record("animAnimSetupEntry", animSet=clip, priority=128)],
-                              hash="7856272300405188161"),
+            loadingHandles=[clip, centered_exit],
+            animations=record("animAnimSetup", cinematics=[
+                record("animAnimSetupEntry", animSet=centered_exit, priority=140),
+                record("animAnimSetupEntry", animSet=clip, priority=128),
+            ]),
         )
         for body in ("man", "woman")
     ]
@@ -58,8 +64,9 @@ def workspot(animated_entry):
     stand = entry(5, "workExitAnim", animName=name(EXIT), flags=8, movementType="Stand")
     sequence = [seated, stand]
     if animated_entry:
-        sequence.insert(0, entry(2, "workEntryAnim", animName=name(ENTRY), flags=65552,
-                                 movementType="Stand", orientationType="Forward", blendOutTime=0.35))
+        # Explicitly play the transition before the idle. EntryAnim is an optional
+        # engine-selected entry and was skipped when starting the workspot.
+        sequence.insert(0, entry(2, "workAnimClip", animName=name(ENTRY), flags=0, blendOutTime=0.25))
     tree = record("workWorkspotTree", animGraphSlotName=name("WORKSPOT"),
                   finalAnimsets=animsets(), rootEntry=entry(1, "workSequence", list=sequence),
                   idCounter=6, initialCanUseExits=1,
@@ -77,13 +84,16 @@ def workspot(animated_entry):
     )
 
 
-def marker():
-    entity = record("gameObject")
-    transform = record(
+def identity_transform():
+    return record(
         "WorldTransform",
         Orientation=record("Quaternion", i=0, j=0, k=0, r=1),
         Position=record("WorldPosition", **{axis: record("FixedPoint", Bits=0) for axis in "xyz"}),
     )
+
+
+def marker():
+    transform = identity_transform()
     components = [
         record("workWorkspotResourceComponent", id=str(index), name=name(component),
                localTransform=transform,
@@ -92,12 +102,25 @@ def marker():
             (("TXEX_Seat", "seat"), ("TXEX_SeatIdle", "seat_idle")), 1
         )
     ]
+    return entity_template(components)
+
+
+def camera():
+    component = record("gameCameraComponent", id="1", name=name("TXEX_BathroomShot"),
+                       localTransform=identity_transform())
+    return entity_template([component])
+
+
+def entity_template(components):
+    entity = record("gameObject")
     compiled = {
         "BufferId": "0",
         "Flags": 7471104,
         "Type": "WolvenKit.RED4.Archive.Buffer.RedPackage, WolvenKit.RED4, Version=9.1.1.0, Culture=neutral, PublicKeyToken=null",
         "Data": {"Version": 4, "Sections": 6, "CruidIndex": 0,
-                 "CruidDict": {"0": "0", "1": "1", "2": "2"}, "Chunks": [entity, *components]},
+                 "CruidDict": {"0": "0", **{str(index): component["id"]
+                                           for index, component in enumerate(components, 1)}},
+                 "Chunks": [entity, *components]},
     }
     return record("entEntityTemplate", cookingPlatform="PLATFORM_PC", defaultAppearance=name("default"),
                   compiledData=compiled, entity=handle(0, entity), components=components)
@@ -125,7 +148,10 @@ def main():
     source.mkdir(parents=True, exist_ok=True)
     args.destination.mkdir(parents=True, exist_ok=True)
     for filename, data in (
-        ("seat.workspot", workspot(True)), ("seat_idle.workspot", workspot(False)), ("seat.ent", marker())
+        ("seat.workspot", workspot(True)),
+        ("seat_idle.workspot", workspot(False)),
+        ("seat.ent", marker()),
+        ("camera.ent", camera()),
     ):
         path = source / (filename + ".json")
         write_source(path, data)

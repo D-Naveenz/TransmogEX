@@ -4,6 +4,16 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ## Unreleased
 
+- Play the turn-and-sit clip from the standing approach and use a centered stand-up clip. Blend the final step when V still needs clearance from the bowl.
+
+- Frame V from the front during supported bathroom interactions when Immersive Third Person grants its lease and the room has a clear angle.
+
+- Wait briefly for Immersive Third Person to confirm the toilet workspot exemption. Show when its API Access setting is off.
+
+- Allow a wider first-person view while seated and release the camera limits before standing up. Request Immersive Third Person's perspective lease before the toilet workspot starts.
+
+- Route the seated **Stand Up** choice to the toilet workspot even after fixture focus clears. Keep Back available and retry an exit that stalls.
+
 - Start toilet seating from a grounded approach point. Use a collision-free marker, a bench turn-and-sit entry, a direct seated fallback, and a **Stand Up** choice while seated.
 
 - Preserve and reframe an active Immersive Third Person view during supported showers and toilets when the optional API grants access.

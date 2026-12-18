@@ -213,6 +213,11 @@ local function drawSettings(ctx, censor)
         underwearStatus(censor, ctx.snapshot)
     end
     if ctx.censorFailed then ImGui.TextWrapped("The game did not accept the setting. Try from the main menu.") end
+    local cameraStatus = ctx.bathroomCameraStatus and ctx.bathroomCameraStatus()
+    if cameraStatus then
+        ImGui.Separator()
+        ImGui.TextWrapped(cameraStatus)
+    end
     ImGui.Separator()
     ImGui.Text("Uninstall")
     ImGui.TextWrapped("Back up the preset catalog, then make a new manual save before removing TransmogEX.")

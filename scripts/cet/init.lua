@@ -1,6 +1,7 @@
 local presets = require("presets")
 local clothing = require("clothing")
 local adapters = require("adapters")
+local bathroomCamera = require("bathroom_camera")
 local window = require("window")
 
 local configuration = require("settings")
@@ -139,7 +140,10 @@ local function update(elapsed)
 end
 
 registerForEvent("onUpdate", function(dt)
-    if sessionReady then adapters.watchToilet() end
+    if sessionReady then
+        adapters.watchToilet()
+        adapters.frameCamera()
+    end
     tick = tick + dt
     if tick < 0.10 then return end
     local elapsed = tick
@@ -206,6 +210,7 @@ registerForEvent("onDraw", function()
         snapshot = IsDefined(bridge) and bridge:UnderwearSnapshot() or 0,
         pendingEdit = sessionReady and bridge:HasPendingPresetEdit() and presets.info(bridge:GetPendingPresetEdit()),
         censorFailed = censorFailed, uninstall = drawUninstall,
+        bathroomCameraStatus = bathroomCamera.permissionStatus,
         queue = function(action, id, value)
             if not command then command = { action = action, id = id, value = value } end
         end

@@ -8,6 +8,7 @@ end
 
 local calls = {}
 local mode, grant, renewed = "third", 2, 2
+local access, inForce = true, false
 local function record(action, result)
     return function(owner, ...)
         assert(owner == "TransmogEX.Toilet" or owner == "TransmogEX.Shower")
@@ -23,8 +24,9 @@ assert(#calls == 0)
 currentApi = {
     apiLevel = 3,
     isReady = function() return true end,
+    settings = { get = function(key) assert(key == "apiAccess"); return access end },
     perspective = {
-        get = function() return { mode = mode } end,
+        get = function() return { mode = mode, keepInForce = inForce } end,
         keepThirdPerson = record("keep", function() return grant end),
         renew = record("renew perspective", function() return renewed end),
         release = record("release perspective", function() return 0 end),
@@ -37,7 +39,12 @@ currentApi = {
     },
 }
 
-camera.update("TransmogEX.Toilet", 0)
+assert(camera.update("TransmogEX.Toilet", 0) == true)
+assert(not camera.shotAllowed())
+assert(camera.update("TransmogEX.Toilet", 0.15) == true)
+inForce = true
+assert(camera.update("TransmogEX.Toilet", 0.2) ~= true)
+assert(camera.shotAllowed())
 camera.update("TransmogEX.Toilet", 1)
 camera.update("TransmogEX.Toilet", 2)
 assert(calls[1][1] == "keep" and calls[1][4] == 3)
@@ -62,5 +69,24 @@ assert(#calls == 11)
 
 mode = "first"
 camera.update("TransmogEX.Shower", 11)
-camera.reset()
+camera.update("TransmogEX.Shower", 11.5)
 assert(#calls == 11)
+mode, grant, renewed = "third", 2, 2
+camera.update("TransmogEX.Shower", 12)
+assert(calls[12][1] == "keep" and calls[12][2] == "TransmogEX.Shower")
+camera.reset()
+assert(calls[13][1] == "release perspective")
+
+access = false
+assert(camera.permissionStatus())
+assert(camera.update("TransmogEX.Toilet", 13) ~= true)
+camera.reset()
+assert(#calls == 13)
+assert(not camera.shotAllowed())
+
+access, inForce = true, false
+assert(not camera.permissionStatus())
+assert(camera.update("TransmogEX.Toilet", 14) == true)
+assert(camera.update("TransmogEX.Toilet", 14.5) ~= true)
+camera.reset()
+assert(calls[14][1] == "keep" and calls[15][1] == "release perspective")

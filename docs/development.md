@@ -22,7 +22,7 @@ Use `-CMake` with the full executable path if the Developer Shell has an older C
 
 The existing `windows-x64` CMake preset and `x64-debug` and `x64-release` build and test presets remain available. The default CMake install prefix is `out/stage/`. CMake overlays files, so use the Stage command for a fresh install. The tests verify the x64 exports, native binding names, system DLL imports, and preset catalog and backup behavior. Debug uses embedded object debug information to avoid shared PDB writer errors. See [deployment](deployment.md) and [offline and runtime testing](testing.md).
 
-The bathroom archive contains TransmogEX’s workspot marker and two workspot graphs with references to stock bench animations. CMake stages the checked-in archive. Rebuild it from its source with Python and WolvenKit Console 9.1.1 after changing the graphs.
+The bathroom archive contains TransmogEX’s workspot marker, two workspot graphs with references to stock bench animations, and a camera entity. CMake stages the checked-in archive. Rebuild it from its source with Python and WolvenKit Console 9.1.1 after changing the assets.
 
 ```powershell
 python assets/bathroom/build.py tools/WolvenKit.Console-9.1.1/WolvenKit.CLI.exe out/bathroom-assets assets/bathroom

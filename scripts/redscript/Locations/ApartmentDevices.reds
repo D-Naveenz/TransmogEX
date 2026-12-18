@@ -76,6 +76,11 @@ public class ApartmentDevices extends ScriptableSystem {
   private let seatTraceSamples: Int32;
   private let seatApproach: Vector4;
   private let seatFacing: Quaternion;
+  private let seatEntryFacing: Quaternion;
+  private let seatEntryUsable: Bool;
+  private let seatExitTarget: Vector4;
+  private let seatExitSettleAt: Float;
+  private let seatExitSlideIssued: Bool;
   private let seatAlignmentReady: Bool;
   private let seatApproachIssued: Bool;
   private let seatTurnIssued: Bool;
@@ -87,6 +92,11 @@ public class ApartmentDevices extends ScriptableSystem {
   private let seatStableAt: Float;
   private let seatEntryStopping: Bool;
   private let seatOwnedWorkspot: Bool;
+  private let seatCamera: ref<ToiletCamera>;
+  private let seatCameraPending: Bool;
+  private let bathroomShot: ref<BathroomShot>;
+  private let shotPlayer: wref<PlayerPuppet>;
+  private let shotForToilet: Bool;
   private let seatRoot: Vector4;
   private let nativePromptVisible: Bool;
   private let promptRendered: Bool;
@@ -412,7 +422,7 @@ public class ApartmentDevices extends ScriptableSystem {
   }
 
   public func OwnsPromptSelection() -> Bool {
-    if !this.promptRendered || !IsDefined(this.focused) || this.NativePromptActive() {
+    if !this.promptRendered || (!this.ShowStandChoice() && !IsDefined(this.focused)) || this.NativePromptActive() {
       return false;
     }
     let board = this.Board();
@@ -591,6 +601,10 @@ public class ApartmentDevices extends ScriptableSystem {
     this.seatStableAt = 0.0;
     this.seatEntryStopping = false;
     this.seatOwnedWorkspot = false;
+    this.seatEntryUsable = false;
+    this.seatExitSettleAt = 0.0;
+    this.seatExitSlideIssued = false;
+    this.seatCameraPending = false;
     this.seatRoot = fixture.animation.position;
     this.seatApproach = standing;
     this.sitConfirmed = false;
@@ -599,10 +613,10 @@ public class ApartmentDevices extends ScriptableSystem {
     this.cursor = 0;
     this.BuildPrompt(this.QuickPresets());
     player.RegisterInputListener(this, n"TXEX_LeaveToilet");
+    player.RegisterInputListener(this, n"back");
     let fixturePosition = fixture.position;
     let prompt = fixture.prompt.position;
     this.TraceSeat(s"requested; fixture (\(fixturePosition.X), \(fixturePosition.Y), \(fixturePosition.Z)), prompt (\(prompt.X), \(prompt.Y), \(prompt.Z))");
-    this.TryStartSeat();
   }
 
   private func TryStartSeat() {
@@ -632,14 +646,14 @@ public class ApartmentDevices extends ScriptableSystem {
       return;
     }
     let ready = !this.SeatAlignmentMoving() && this.IsAtSeatApproach(this.seatedPlayer.GetWorldPosition())
-      && this.IsFacingBowl(this.seatedPlayer);
-    if !ready && this.SeatTime() - this.seatPhaseAt < 3.5 {
+      && this.IsFacingEntry(this.seatedPlayer);
+    if this.seatCameraPending || (!ready && this.SeatTime() - this.seatPhaseAt < 3.5) {
       return;
     }
     this.selectedDevice = id;
     this.seatRoot = root;
     this.seatFloor = this.seatApproach.Z;
-    this.PlaySeat(device, !ready);
+    this.PlaySeat(device, !ready || !this.seatEntryUsable);
   }
 
   private func SeatTime() -> Float = EngineTime.ToFloat(GameInstance.GetSimTime(this.GetGameInstance()));
@@ -668,8 +682,10 @@ public class ApartmentDevices extends ScriptableSystem {
     this.seatTraceNext = this.seatPhaseAt;
     this.seatTraceSamples = 5;
     this.TraceSeat(fallback ? "binding seated fallback" : "binding bench entry");
+    let placement = fallback ? WorkspotSlidingBehaviour.PlayAtResourcePosition
+      : WorkspotSlidingBehaviour.DontPlayAtResourcePosition;
     GameInstance.GetWorkspotSystem(this.GetGameInstance()).PlayInDeviceSimple(
-      device, this.seatedPlayer, true, component, component, n"", 0.0, WorkspotSlidingBehaviour.PlayAtResourcePosition);
+      device, this.seatedPlayer, true, component, component, n"", 0.0, placement);
   }
 
   private func PrepareSeatApproach(device: ref<GameObject>) -> Bool {
@@ -678,8 +694,14 @@ public class ApartmentDevices extends ScriptableSystem {
     let up = new Vector4(0.0, 0.0, 0.40, 0.0);
     let spatial = GameInstance.GetSpatialQueriesSystem(this.GetGameInstance());
     let forward = Quaternion.GetForward(facing);
-    for offset in [0.72, 0.90, 1.05] {
-      let approach = root + forward * offset;
+    // Invert the turn-and-sit clip's extracted end transform: -157.67 degrees
+    // of yaw and (-0.059, 0.542) metres in its starting frame.
+    let entryForward = forward * -0.925 - Quaternion.GetRight(facing) * 0.380;
+    let entryFacing = Quaternion.BuildFromDirectionVector(entryForward, Vector4.UP());
+    let entryStart = root - Quaternion.Transform(entryFacing, new Vector4(-0.059, 0.542, 0.0, 0.0));
+    let candidates = [entryStart + forward * 0.15, entryStart, root + forward * 0.72, root + forward * 0.90, root + forward * 1.05];
+    let index = 0;
+    for approach in candidates {
       approach.W = 1.0;
       let floor: Vector4;
       let trace: TraceResult;
@@ -688,10 +710,13 @@ public class ApartmentDevices extends ScriptableSystem {
           || !spatial.SyncRaycastByCollisionGroup(this.seatReturnPosition + up, floor + up, n"Static", trace, true, false) {
           this.seatApproach = floor;
           this.seatFacing = facing;
+          this.seatEntryFacing = entryFacing;
+          this.seatEntryUsable = index < 2 || Vector4.Distance(approach, entryStart) <= 0.29;
           this.seatAlignmentReady = true;
           return true;
         }
       }
+      index += 1;
     }
     return false;
   }
@@ -702,7 +727,8 @@ public class ApartmentDevices extends ScriptableSystem {
   private func IsAtSeatApproach(position: Vector4) -> Bool {
     let offset = position - this.seatApproach;
     // Capsule collision can stop V short of the exact point. Check the floor and approach separately.
-    return offset.X * offset.X + offset.Y * offset.Y <= 0.35 * 0.35 && AbsF(offset.Z) <= 0.40;
+    let tolerance = this.seatEntryUsable ? 0.21 : 0.35;
+    return offset.X * offset.X + offset.Y * offset.Y <= tolerance * tolerance && AbsF(offset.Z) <= 0.23;
   }
 
   private func SeatHeading(player: ref<GameObject>) -> Float {
@@ -711,12 +737,26 @@ public class ApartmentDevices extends ScriptableSystem {
     return forward.X * facing.X + forward.Y * facing.Y;
   }
 
-  private func IsFacingBowl(player: ref<GameObject>) -> Bool = this.SeatHeading(player) <= -0.90;
+  private func IsFacingEntry(player: ref<GameObject>) -> Bool =
+    Vector4.Dot(player.GetWorldForward(), Quaternion.GetForward(this.seatEntryFacing)) >= 0.97;
 
   public func ApplySeatAlignment(player: ref<GameObject>, context: ref<StateContext>) {
-    if !this.seatAlignmentReady || this.seatStarted || this.exitRequested || !IsDefined(this.seatedPlayer)
+    if !this.seatAlignmentReady || !IsDefined(this.seatedPlayer)
       || player != this.seatedPlayer || this.SeatAlignmentMoving()
       || IsDefined(context.GetTemporaryScriptableParameter(n"adjustTransform")) {
+      return;
+    }
+    if this.seatExitSettleAt > 0.0 && !this.seatExitSlideIssued {
+      let exitSlide = new AdjustTransformWithDurations();
+      exitSlide.SetPosition(this.seatExitTarget);
+      exitSlide.SetRotation(this.seatFacing);
+      exitSlide.SetSlideDuration(0.35);
+      exitSlide.SetRotationDuration(0.35);
+      this.seatExitSlideIssued = true;
+      context.SetTemporaryScriptableParameter(n"adjustTransform", exitSlide, true);
+      return;
+    }
+    if this.seatStarted || this.exitRequested {
       return;
     }
     let position = player.GetWorldPosition();
@@ -746,8 +786,7 @@ public class ApartmentDevices extends ScriptableSystem {
       }
       request.SetPosition(new Vector4(0.0, 0.0, 0.0, 0.0));
       request.SetSlideDuration(-1.0);
-      let facing = Quaternion.GetForward(this.seatFacing) * -1.0;
-      request.SetRotation(Quaternion.BuildFromDirectionVector(facing, Vector4.UP()));
+      request.SetRotation(this.seatEntryFacing);
       request.SetRotationDuration(0.40);
       this.seatTurnIssued = true;
       this.seatAlignmentUntil = now + 0.40;
@@ -757,6 +796,35 @@ public class ApartmentDevices extends ScriptableSystem {
   }
 
   public func HasPendingSeat() -> Bool = IsNameValid(this.seatGroup);
+
+  public func SetToiletCameraPending(pending: Bool) {
+    this.seatCameraPending = pending;
+  }
+
+  public func SetBathroomShot(player: ref<PlayerPuppet>, toilet: Bool) {
+    this.shotPlayer = player;
+    this.shotForToilet = toilet;
+  }
+
+  public func TickBathroomShot() -> Bool {
+    let player = this.shotPlayer;
+    if !IsDefined(player) || (this.shotForToilet && !this.HasPendingSeat()) {
+      if IsDefined(this.bathroomShot) {
+        this.bathroomShot.Update(null, false, new Vector4(0.0, 0.0, 0.0, 0.0), false);
+        return this.bathroomShot.HasEntity();
+      }
+      return false;
+    }
+    if this.shotForToilet && !this.seatAlignmentReady {
+      return true;
+    }
+    if !IsDefined(this.bathroomShot) {
+      this.bathroomShot = new BathroomShot();
+    }
+    let forward = this.shotForToilet ? Quaternion.GetForward(this.seatFacing) : player.GetWorldForward();
+    this.bathroomShot.Update(player, true, forward, this.shotForToilet && this.sitConfirmed && !this.exitRequested);
+    return true;
+  }
 
   public func CurrentSeatApartment() -> CName = this.seatGroup;
 
@@ -786,7 +854,8 @@ public class ApartmentDevices extends ScriptableSystem {
     }
     let info = spots.GetExtendedInfo(this.seatedPlayer);
     let delta = this.seatedPlayer.GetWorldPosition() - this.seatRoot;
-    if !IsDefined(info) || !info.isActive || info.entering || info.exiting || info.inMotion
+    if (!this.seatFallback && this.SeatTime() - this.seatPhaseAt < 3.65)
+      || !IsDefined(info) || !info.isActive || info.entering || info.exiting || info.inMotion
       || delta.X * delta.X + delta.Y * delta.Y > 0.30 * 0.30 || AbsF(delta.Z) > 0.30
       || this.SeatHeading(this.seatedPlayer) < 0.85 {
       this.seatStableAt = 0.0;
@@ -801,6 +870,8 @@ public class ApartmentDevices extends ScriptableSystem {
       return false;
     }
     this.sitConfirmed = true;
+    this.seatCamera = new ToiletCamera();
+    this.seatCamera.Open(this.seatedPlayer);
     this.TraceSeat("seated and stable");
     this.RefreshPrompt();
     return true;
@@ -838,19 +909,27 @@ public class ApartmentDevices extends ScriptableSystem {
       this.TraceSeat(s"workspot active \(active)");
     }
     if this.exitRequested || this.sitConfirmed {
-      if !active || (this.exitRequested && age >= 3.5) {
+      if this.exitRequested && active && age >= 4.8 && !this.seatEntryStopping {
+        this.seatEntryStopping = true;
+        this.TraceSeat("stand-up timed out; requesting fast exit");
+        spots.SendFastExitSignal(this.seatedPlayer);
+      }
+      if !active || (this.exitRequested && age >= 5.8) {
         this.seatCompleted = this.sitConfirmed && this.exitRequested;
+        if this.seatCompleted && !active && this.SettleSeatExit(position, now) {
+          return;
+        }
         this.TraceSeat(this.seatCompleted ? "stand-up ended" : "seated workspot interrupted");
         this.ClearSeat();
       }
       return;
     }
-    if age < (this.seatFallback ? 2.0 : 3.5) {
+    if age < (this.seatFallback ? 2.0 : 4.8) {
       return;
     }
     if !this.seatFallback {
       if active {
-        if age < 4.5 {
+        if age < 5.8 {
           if this.seatOwnedWorkspot && !this.seatEntryStopping {
             this.seatEntryStopping = true;
             spots.StopInDevice(this.seatedPlayer);
@@ -870,13 +949,43 @@ public class ApartmentDevices extends ScriptableSystem {
     this.ClearSeat();
   }
 
+  private func SettleSeatExit(position: Vector4, now: Float) -> Bool {
+    if this.seatExitSettleAt > 0.0 {
+      return now < this.seatExitSettleAt;
+    }
+    let forward = Quaternion.GetForward(this.seatFacing);
+    let offset = position - this.seatRoot;
+    let distance = Vector4.Dot(offset, forward);
+    let side = AbsF(Vector4.Dot(offset, Quaternion.GetRight(this.seatFacing)));
+    if distance >= 0.43 && side <= 0.12 && this.SeatHeading(this.seatedPlayer) >= 0.95 {
+      return false;
+    }
+    let goal = this.seatRoot + forward * ClampF(distance, 0.50, 0.72);
+    let floor: Vector4;
+    let trace: TraceResult;
+    let up = new Vector4(0.0, 0.0, 0.55, 0.0);
+    let spatial = GameInstance.GetSpatialQueriesSystem(this.GetGameInstance());
+    if !this.FindSeatFloor(goal, 0.40, floor) || AbsF(floor.Z - this.seatFloor) > 0.13
+      || spatial.SyncRaycastByCollisionGroup(position + up, floor + up, n"Static", trace, true, false) {
+      return false;
+    }
+    this.seatExitTarget = floor;
+    this.seatExitSettleAt = now + 0.55;
+    this.TraceSeat("settling onto centered exit point");
+    return true;
+  }
+
   private func ReturnToSeatStandingPoint() {
     let player = this.seatedPlayer;
-    let standing = this.seatApproach;
+    let standing = this.seatExitSettleAt > 0.0 ? this.seatExitTarget
+      : this.seatRoot + Quaternion.GetForward(this.seatFacing) * 0.55;
     let floor: Vector4;
-    if this.seatCompleted && this.FindSeatFloor(standing, 0.25, floor) && AbsF(floor.Z - standing.Z) <= 0.12 {
+    if this.seatCompleted && this.FindSeatFloor(standing, 0.25, floor) && AbsF(floor.Z - this.seatFloor) <= 0.13 {
       let position = player.GetWorldPosition();
-      if this.IsAtSeatApproach(position) && AbsF(position.Z - floor.Z) <= 0.17 && this.SeatHeading(player) >= 0.85 {
+      let offset = position - this.seatRoot;
+      if Vector4.Dot(offset, Quaternion.GetForward(this.seatFacing)) >= 0.40
+        && AbsF(Vector4.Dot(offset, Quaternion.GetRight(this.seatFacing))) <= 0.16
+        && AbsF(position.Z - floor.Z) <= 0.17 && this.SeatHeading(player) >= 0.90 {
         return;
       }
       standing = floor;
@@ -899,6 +1008,10 @@ public class ApartmentDevices extends ScriptableSystem {
       return;
     }
     this.exitRequested = true;
+    this.seatEntryStopping = false;
+    if IsDefined(this.seatCamera) {
+      this.seatCamera.Close();
+    }
     this.seatPhaseAt = this.SeatTime();
     this.RefreshPrompt();
     this.TraceSeat("stand-up requested");
@@ -908,7 +1021,8 @@ public class ApartmentDevices extends ScriptableSystem {
   protected cb func OnAction(action: ListenerAction, consumer: ListenerActionConsumer) -> Bool {
     let name = ListenerAction.GetName(action);
     let type = ListenerAction.GetType(action);
-    if IsDefined(this.seatedPlayer) && Equals(name, n"TXEX_LeaveToilet") && Equals(type, gameinputActionType.BUTTON_RELEASED) {
+    if IsDefined(this.seatedPlayer) && (Equals(name, n"TXEX_LeaveToilet") || Equals(name, n"back"))
+      && Equals(type, gameinputActionType.BUTTON_RELEASED) {
       this.RequestStand();
       ListenerActionConsumer.Consume(consumer);
       return true;
@@ -972,6 +1086,10 @@ public class ApartmentDevices extends ScriptableSystem {
   }
 
   public func ClearSeat(opt leavePlayerInPlace: Bool) {
+    if IsDefined(this.seatCamera) {
+      this.seatCamera.Close();
+      this.seatCamera = null;
+    }
     if IsDefined(this.seatedPlayer) {
       let game = this.GetGameInstance();
       let spots = GameInstance.GetWorkspotSystem(game);
@@ -1000,6 +1118,11 @@ public class ApartmentDevices extends ScriptableSystem {
   }
 
   public func Reset() {
+    if IsDefined(this.bathroomShot) {
+      this.bathroomShot.Close(true);
+      this.bathroomShot = null;
+    }
+    this.shotPlayer = null;
     this.ClearSeat(true);
     if IsDefined(this.promptPlayer) {
       this.promptPlayer.UnregisterInputListener(this);
