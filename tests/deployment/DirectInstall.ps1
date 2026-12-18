@@ -39,6 +39,11 @@ if (Get-ChildItem -LiteralPath $expanded -File -Recurse | Where-Object Extension
     throw 'The archive contains a deployment script or backup.'
 }
 $plugin = Join-Path $expanded 'red4ext/plugins/TransmogEX'
+$bathroomArchive = 'archive/pc/mod/TransmogEX_Bathroom.archive'
+if ((Get-FileHash -LiteralPath (Join-Path $expanded $bathroomArchive)).Hash -cne
+    (Get-FileHash -LiteralPath (Join-Path $repo 'assets/bathroom/TransmogEX_Bathroom.archive')).Hash) {
+    throw 'Packaged bathroom archive differs from its source.'
+}
 foreach ($mapping in @(
     @{ Source = 'PresetMigration.reds'; Target = 'Scripts/PresetMigration/PresetMigration.reds' }
     @{ Source = 'LICENSE'; Target = 'licenses/EquipmentEx-LICENSE.txt' }
@@ -75,7 +80,7 @@ if ((Compare-Object $backups $reused) -or
     throw 'A repeat backup changed the existing backup files.'
 }
 
-foreach ($directory in 'bin', 'r6', 'red4ext') {
+foreach ($directory in 'archive', 'bin', 'r6', 'red4ext') {
     Copy-Item -LiteralPath (Join-Path $expanded $directory) -Destination $game -Recurse -Force
 }
 $changed = foreach ($file in Get-ChildItem -LiteralPath $equipment -File) {

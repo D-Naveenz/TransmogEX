@@ -63,6 +63,7 @@ install(DIRECTORY scripts/cet/
   DESTINATION bin/x64/plugins/cyber_engine_tweaks/mods/TransmogEX
   CONFIGURATIONS Release FILES_MATCHING PATTERN "*.lua" PATTERN "TransmogEX.json")
 install(FILES input/TransmogEX.xml DESTINATION r6/input CONFIGURATIONS Release)
+install(FILES assets/bathroom/TransmogEX_Bathroom.archive DESTINATION archive/pc/mod CONFIGURATIONS Release)
 install(FILES
   compatibility/EquipmentEx/EquipmentEx.reds
   compatibility/EquipmentEx/EquipmentEx.Global.reds
@@ -79,7 +80,9 @@ if(BUILD_TESTING)
       COMMAND "${TRANSMOGEX_LUA}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/cet/window.lua")
     add_test(NAME transmogex.calibration
       COMMAND "${TRANSMOGEX_LUA}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/cet/calibration.lua")
-    set_tests_properties(transmogex.clothing transmogex.presets transmogex.window transmogex.calibration
+    add_test(NAME transmogex.bathroom_camera
+      COMMAND "${TRANSMOGEX_LUA}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/cet/bathroom_camera.lua")
+    set_tests_properties(transmogex.clothing transmogex.presets transmogex.window transmogex.calibration transmogex.bathroom_camera
       PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
   endif()
 endif()

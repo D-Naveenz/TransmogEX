@@ -1,6 +1,7 @@
 local clothing = require("clothing")
 local presets = require("presets")
 local locations = require("locations")
+local camera = require("bathroom_camera")
 local M = {}
 local optionalProviders = false
 
@@ -11,7 +12,7 @@ local choiceExpiry = 0
 local choiceBoard, choiceKey, choiceHandle, choiceProxy
 local playerSession, immersiveSession, pendingImmersive, refreshPlayer
 local storyFixture, showcaseActor, showcaseSeen
-local seatHandle, seatDeadline, seatWatch, seatEndedAt
+local seatHandle, seatWatch
 
 local showerEntries = {
     elm_shower_stand1 = { elm_shower_stand1 = true },
@@ -157,6 +158,8 @@ end
 local function updatePlayer(player, bridge, workspots)
     bindChoice()
     local kind, source, priority = playerInteraction(player, bridge, workspots)
+    local shower = source == "ApartmentShower" or source == "StoryShower" or source == "ShowerChoice"
+    camera.update(shower and "TransmogEX.Shower" or nil, clock)
     local key = actorKey(player)
     local fixture = kind and locations.nearest(kind == clothing.Shower and 2 or 3, player:GetWorldPosition(), 2, 1)
     local identity = locations.identity(fixture) or source
@@ -188,7 +191,13 @@ local function updatePlayer(player, bridge, workspots)
 end
 
 function M.watchToilet()
-    if IsDefined(seatWatch) then seatWatch:CheckSeatPosition() end
+    if not IsDefined(seatWatch) then return end
+    seatWatch:CheckSeatPosition()
+    if not seatWatch:HasPendingSeat() then
+        if seatHandle and seatHandle > 0 then clothing.finish(seatHandle, seatWatch:CompletedSeat()) end
+        seatHandle, seatWatch = nil, nil
+        camera.reset()
+    end
 end
 
 local function updateApartmentDevices(player)
@@ -196,40 +205,26 @@ local function updateApartmentDevices(player)
     if not IsDefined(devices) then return false end
     devices:EnsureNearby(player)
     if not devices:HasPendingSeat() then
-        seatDeadline, seatWatch, seatEndedAt = nil, nil, nil
+        M.watchToilet()
         return false
     end
+    camera.update("TransmogEX.Toilet", clock)
     seatWatch = devices
     M.watchToilet()
-    seatDeadline = seatDeadline or clock + 5
-    if devices:ConfirmSeat() then
-        if not seatHandle then
-            local identity = Game.NameToString(devices:CurrentSeatApartment()) .. ".Toilet"
-            seatHandle = clothing.begin(player, clothing.Toilet, identity, 40)
-        end
-    end
-    if not seatHandle and clock >= seatDeadline then
-        devices:ClearSeat()
-        seatDeadline, seatWatch, seatEndedAt = nil, nil, nil
-    elseif devices:SeatWorkspotActive() then
-        seatEndedAt = nil
-    else
-        seatEndedAt = seatEndedAt or clock
-        if devices:SeatAttemptRecovered() or (seatHandle and clock - seatEndedAt >= 0.65) then
-            if seatHandle and seatHandle > 0 then clothing.finish(seatHandle, devices:CompletedSeat()) end
-            devices:ClearSeat()
-            seatHandle, seatDeadline, seatWatch, seatEndedAt = nil, nil, nil, nil
-        end
+    if devices:ConfirmSeat() and not seatHandle then
+        local identity = Game.NameToString(devices:CurrentSeatApartment()) .. ".Toilet"
+        seatHandle = clothing.begin(player, clothing.Toilet, identity, 40)
     end
     return true
 end
 
 function M.reset()
+    camera.reset()
     local board, listener = choiceBoard, choiceHandle
     choiceBoard, choiceKey, choiceHandle, choiceProxy = nil, nil, nil, nil
     playerSession, immersiveSession, pendingImmersive, refreshPlayer = nil, nil, nil, nil
     storyFixture, showcaseActor, showcaseSeen = nil, nil, nil
-    seatHandle, seatDeadline, seatWatch, seatEndedAt = nil, nil, nil, nil
+    seatHandle, seatWatch = nil, nil
     locations.reset()
     choiceExpiry = 0
     if IsDefined(board) and listener then

@@ -11,7 +11,7 @@ The first core feature suppresses V's built-in default underwear when **Nudity C
 The ZIP includes the two mandatory Equipment-EX replacements under `r6/scripts/EquipmentEx/`. Install Equipment-EX 1.3.3 first for its remaining files, including localization. Quit Cyberpunk 2077 before installing or upgrading.
 
 - **Vortex** Install the ZIP as a mod. When Vortex detects the two file conflicts, set TransmogEX to **Load After** Equipment-EX and deploy. TransmogEX should win both conflicts. [Vortex conflict rules](https://forums.nexusmods.com/topic/8789598-question-about-file-conflicts/)
-- **Manual** Extract the ZIP and copy its `bin/`, `r6/`, and `red4ext/` folders into the Cyberpunk 2077 root. Accept replacement of `EquipmentEx.reds` and `EquipmentEx.Global.reds`. [Cyberpunk manual installation](https://wiki.redmodding.org/cyberpunk-2077-modding/for-mod-users/users-modding-cyberpunk-2077)
+- **Manual** Extract the ZIP and copy its `archive/`, `bin/`, `r6/`, and `red4ext/` folders into the Cyberpunk 2077 root. Accept replacement of `EquipmentEx.reds` and `EquipmentEx.Global.reds`. [Cyberpunk manual installation](https://wiki.redmodding.org/cyberpunk-2077-modding/for-mod-users/users-modding-cyberpunk-2077)
 
 If upgrading a build installed with the old PowerShell deployer or by hand, save a copy of your preset backups, then remove the old TransmogEX plugin directory, CET mod directory, input XML, and any legacy `r6/scripts/TransmogEX/` folder. Reinstall Equipment-EX 1.3.3 before installing the ZIP. [Upgrade instructions](https://github.com/D-Naveenz/TransmogEX/blob/master/docs/deployment.md#upgrade-from-an-older-layout)
 
@@ -25,6 +25,8 @@ Open **Features** in the TransmogEX CET window to choose a shower preset and tog
 
 **Hide wardrobe in the inventory window** is off by default. Open Inventory again after changing it to refresh the Equipment-EX shortcuts.
 
+At a toilet, choose **Use toilet**, then **Stand Up** or press **Back** to get up. With Immersive Third Person 2.0.1, TransmogEX can keep and reframe an active third-person view during the toilet interaction or a supported shower. Start in third person to use this integration and allow requests for TransmogEX under the camera mod’s API permissions.
+
 ### Optional bathroom calibration
 
 Native Interactions Framework 1.1.5 can edit bathroom anchors for all five apartments. In the CET mods directory, copy `TransmogEX/nif/transmogex_calibration.lua` to `nativeInteractions/modules/classes/interactions/`. Copy `TransmogEX/nif/TransmogEX.json` to `nativeInteractions/projects/` for the initial setup. Keep the edited JSON when updating TransmogEX.
@@ -35,7 +37,7 @@ In the NIF editor, use **Icon Position** to adjust a freestanding prompt and **W
 
 Close Wardrobe, open **Settings** in the TransmogEX CET window, and choose **Prepare for Uninstall**. Make a manual save and wait for **Ready to remove**. Prepare each save you want to keep playing that still has reserved presets.
 
-Exit the game and disable any mods that require TransmogEX. In Vortex, disable TransmogEX and redeploy with Equipment-EX enabled. For manual removal, save a copy of the preset backups, remove the TransmogEX plugin directory, its CET mod directory, and `r6/input/TransmogEX.xml`, then reinstall Equipment-EX 1.3.3 to restore its stock scripts. Continue from the prepared save.
+Exit the game and disable any mods that require TransmogEX. In Vortex, disable TransmogEX and redeploy with Equipment-EX enabled. For manual removal, save a copy of the preset backups, remove the TransmogEX plugin directory, its CET mod directory, `r6/input/TransmogEX.xml`, and `archive/pc/mod/TransmogEX_Bathroom.archive`, then reinstall Equipment-EX 1.3.3 to restore its stock scripts. Continue from the prepared save.
 
 See the [changelog](CHANGELOG.md) for project changes.
 

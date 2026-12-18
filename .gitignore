@@ -363,4 +363,7 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# TransmogEX custom locations
 /tools/WolvenKit.Console-9.1.1/
+/archive/

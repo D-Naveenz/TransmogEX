@@ -46,6 +46,7 @@ $expected = @(
     'r6/scripts/EquipmentEx/EquipmentEx.reds'
     'r6/scripts/EquipmentEx/EquipmentEx.Global.reds'
     'r6/input/TransmogEX.xml'
+    'archive/pc/mod/TransmogEX_Bathroom.archive'
     'bin/x64/plugins/cyber_engine_tweaks/mods/TransmogEX/nif/TransmogEX.json'
     'README.md'
     'CHANGELOG.md'
