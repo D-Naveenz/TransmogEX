@@ -1,5 +1,6 @@
 local clothing = require("clothing")
 local presets = require("presets")
+local locations = require("locations")
 local M = {}
 
 local bridgeClass = "TransmogEX.Wardrobe.WardrobeSystem"
@@ -8,6 +9,8 @@ local clock = 0
 local choiceExpiry = 0
 local choiceBoard, choiceKey, choiceHandle, choiceProxy
 local playerSession, immersiveSession, pendingImmersive, refreshPlayer
+local storyFixture, showcaseActor, showcaseSeen
+local seatHandle, seatDeadline, nextNearby
 
 local showerEntries = {
     elm_shower_stand1 = { elm_shower_stand1 = true },
@@ -47,8 +50,9 @@ local function onDeviceWorkspot(_, device, actor, _, component, entry)
     elseif showerEntries[componentName] and showerEntries[componentName][entryName] then
         kind = clothing.Shower
     end
+    local fixture = kind and locations.nearest(kind == clothing.Shower and 2 or 3, device:GetWorldPosition(), 2, 1)
     pendingImmersive = { actor = actor:GetEntityID(), workspot = device:GetEntityID(),
-        kind = kind, earliest = clock + 0.25, deadline = clock + 2 }
+        kind = kind, fixture = locations.identity(fixture), earliest = clock + 0.25, deadline = clock + 2 }
 end
 
 local function updateImmersive(workspots)
@@ -63,8 +67,8 @@ local function updateImmersive(workspots)
         if immersiveRunning() and isClone(actor) and IsDefined(Game.FindEntityByID(pending.workspot))
             and workspots:IsActorInWorkspot(actor) then
             pendingImmersive = nil
-            if pending.kind then
-                local handle = clothing.begin(actor, pending.kind, "ImmersiveWay", 30)
+            if pending.kind and showcaseActor ~= actorKey(actor) then
+                local handle = clothing.begin(actor, pending.kind, pending.fixture or "ImmersiveWay", 30)
                 if immersiveSession and immersiveSession.handle == handle then clothing.reapply(handle) end
                 immersiveSession = handle > 0 and { handle = handle, actor = pending.actor } or nil
             elseif immersiveSession then
@@ -78,7 +82,7 @@ local function updateImmersive(workspots)
     if immersiveSession and not pendingImmersive then
         local actor = Game.FindEntityByID(immersiveSession.actor)
         if not IsDefined(actor) or not workspots:IsActorInWorkspot(actor) then
-            clothing.finish(immersiveSession.handle)
+            clothing.finish(immersiveSession.handle, IsDefined(actor))
             immersiveSession = nil
         end
     end
@@ -108,9 +112,12 @@ local function bindChoice()
 end
 
 local function scriptedShower(player, workspots, quests)
+    if not IsDefined(storyFixture) then storyFixture = locations.get("H10", "StoryShower") end
+    if not IsDefined(storyFixture) then return false end
     local pos = player:GetWorldPosition()
-    if math.abs(pos.z - 123.18) > 1 or math.abs(pos.x + 1383.28) > 2
-        or math.abs(pos.y - 1278.58) > 2 then return false end
+    local anchor = storyFixture.position
+    if math.abs(pos.z - anchor.z) > 1 or math.abs(pos.x - anchor.x) > 2
+        or math.abs(pos.y - anchor.y) > 2 then return false end
     local ok, spot = pcall(function() return workspots:GetWorkspotInstance(player:GetEntityID()) end)
     if ok and IsDefined(spot) then
         if presets.name(spot.animName) == "q101_07c__01__shower"
@@ -118,18 +125,21 @@ local function scriptedShower(player, workspots, quests)
     end
     return quests:GetFactStr("q101_v_room_stanley_start") > 0
         and quests:GetFactStr("q101_enable_activities_flat") == 0
-        and math.abs(pos.x + 1383.28) < 0.45 and math.abs(pos.y - 1278.58) < 0.45
+        and math.abs(pos.x - anchor.x) < 0.45 and math.abs(pos.y - anchor.y) < 0.45
         and Game.GetSceneSystem():GetScriptInterface():IsEntityInScene(player:GetEntityID())
 end
 
 local function playerInteraction(player, bridge, workspots)
-    if immersiveRunning() then return end
+    if immersiveRunning() or showcaseActor == actorKey(player) then return end
     local quests = Game.GetQuestsSystem()
     local nif = quests:GetFactStr("nif_scene_active")
     local inSpot = workspots:IsActorInWorkspot(player)
     local info = inSpot and workspots:GetExtendedInfo(player)
     if info and IsDefined(info) and info.exiting then return end
     if nif == 5 then return clothing.Shower, "NativeInteractions", 25 end
+    if inSpot and nif == 15 and locations.nearest(3, player:GetWorldPosition(), 0.5, 0.5) then
+        return clothing.Toilet, "NativeInteractionsToilet", 25
+    end
     if inSpot and (nif == 15 or nif == 2) and bridge:IsAtFlushingEtiquetteToilet(player) then
         return clothing.Toilet, "FlushingEtiquette", 25
     end
@@ -146,16 +156,28 @@ local function updatePlayer(player, bridge, workspots)
     bindChoice()
     local kind, source, priority = playerInteraction(player, bridge, workspots)
     local key = actorKey(player)
-    if playerSession and (source ~= playerSession.source or key ~= playerSession.actor
-        or not clothing.isActive(playerSession.handle)) then
-        clothing.finish(playerSession.handle)
-        playerSession = nil
+    local fixture = kind and locations.nearest(kind == clothing.Shower and 2 or 3, player:GetWorldPosition(), 2, 1)
+    local identity = locations.identity(fixture) or source
+    if playerSession then
+        local current = key == playerSession.actor and clothing.isActive(playerSession.handle)
+        local ending = current and not source and not immersiveRunning() and not showcaseActor
+        local inWorkspot = workspots:IsActorInWorkspot(player)
+        if ending and inWorkspot then
+            playerSession.endingAt = playerSession.endingAt or clock + 2
+            if clock < playerSession.endingAt then return end
+        end
+        if not current or identity ~= playerSession.identity or kind ~= playerSession.kind then
+            clothing.finish(playerSession.handle, ending and not inWorkspot)
+            playerSession = nil
+        else
+            playerSession.source, playerSession.endingAt = source, nil
+        end
     end
     if source and not playerSession then
-        local handle = clothing.begin(player, kind, source, priority)
+        local handle = clothing.begin(player, kind, identity, priority)
         if handle > 0 then
             choiceExpiry = 0
-            playerSession = { handle = handle, source = source, actor = key }
+            playerSession = { handle = handle, source = source, actor = key, identity = identity, kind = kind }
         end
     elseif playerSession and refreshPlayer == key then
         clothing.reapply(playerSession.handle)
@@ -163,10 +185,35 @@ local function updatePlayer(player, bridge, workspots)
     refreshPlayer = nil
 end
 
+local function updateApartmentDevices(player)
+    local devices = locations.devices()
+    if not IsDefined(devices) then return false end
+    if clock >= (nextNearby or 0) then
+        nextNearby = clock + 1
+        devices:EnsureNearby(player)
+    end
+    if not devices:HasPendingSeat() then return false end
+    seatDeadline = seatDeadline or clock + 3
+    if devices:ConfirmSeat() then
+        if not seatHandle then
+            local fixture = locations.nearest(3, player:GetWorldPosition(), 2, 1)
+            seatHandle = clothing.begin(player, clothing.Toilet, locations.identity(fixture) or "ApartmentToilet", 40)
+        end
+    elseif seatHandle or clock >= seatDeadline then
+        if seatHandle and seatHandle > 0 then clothing.finish(seatHandle, devices:CompletedSeat()) end
+        devices:ClearSeat()
+        seatHandle, seatDeadline = nil, nil
+    end
+    return true
+end
+
 function M.reset()
     local board, listener = choiceBoard, choiceHandle
     choiceBoard, choiceKey, choiceHandle, choiceProxy = nil, nil, nil, nil
     playerSession, immersiveSession, pendingImmersive, refreshPlayer = nil, nil, nil, nil
+    storyFixture, showcaseActor, showcaseSeen = nil, nil, nil
+    seatHandle, seatDeadline, nextNearby = nil, nil, nil
+    locations.reset()
     choiceExpiry = 0
     if IsDefined(board) and listener then
         local bridge = presets.bridge()
@@ -176,12 +223,22 @@ function M.reset()
         if not ok then print("[TransmogEX] Shower listener cleanup failed: " .. tostring(failure)) end
     end
     clothing.finish()
+    local devices = locations.devices()
+    if IsDefined(devices) then devices:Reset() end
 end
 
 function M.update(elapsed, player, bridge)
     clock = clock + elapsed
     local workspots = Game.GetWorkspotSystem()
+    if showcaseActor and clock > showcaseSeen + 0.6 then
+        local quests = Game.GetQuestsSystem()
+        if not immersiveRunning() and not workspots:IsActorInWorkspot(player)
+            and quests:GetFactStr("v_using_apartment_shower") == 0 and quests:GetFactStr("nif_scene_active") ~= 5 then
+            showcaseActor = nil
+        end
+    end
     clothing.check()
+    if updateApartmentDevices(player) then return end
     updateImmersive(workspots)
     updatePlayer(player, bridge, workspots)
 end
@@ -195,7 +252,7 @@ function M.install()
     end)
     ObserveAfter("PlayerPuppet", "OnWorkspotFinishedEvent", function(actor)
         if playerSession and playerSession.source == "ShowerChoice" and actorKey(actor) == playerSession.actor then
-            clothing.finish(playerSession.handle)
+            clothing.finish(playerSession.handle, true)
             playerSession = nil
             choiceExpiry = 0
         end
@@ -208,6 +265,29 @@ function M.install()
             if not kind or not clothing.enabled(kind) or not clothing.allowed() then return wrapped(name) end
         end)
     end
+    if IsDefined(playerClass) and IsDefined(playerClass:GetFunction(CName.new("ELM_IW_EEX_Stop"))) then
+        ObserveBefore("PlayerPuppet", "ELM_IW_EEX_Stop", function(player)
+            if not immersiveSession then return end
+            local clone = Game.FindEntityByID(immersiveSession.actor)
+            clothing.finish(immersiveSession.handle, IsDefined(clone) and IsDefined(player) and not player:IsDead())
+            immersiveSession = nil
+        end)
+    end
+    local showcaseClass = "Showerpunk2077.ShowcaseOutfitBridge"
+    local showcase = Reflection.GetClass(CName.new(showcaseClass))
+    if IsDefined(showcase) then
+        local function claim(actor, session)
+            if not IsDefined(actor) then return end
+            showcaseActor, showcaseSeen = actorKey(actor), clock
+            if session then clothing.finish(session.handle) end
+        end
+        if IsDefined(showcase:GetFunction(CName.new("CapturePlayerOutfit"))) then
+            ObserveBefore(showcaseClass, "CapturePlayerOutfit", function() claim(Game.GetPlayer(), playerSession) end)
+        end
+        if IsDefined(showcase:GetFunction(CName.new("DressClone"))) then
+            ObserveBefore(showcaseClass, "DressClone", function(_, _, actor) claim(actor, immersiveSession) end)
+        end
+    end
     presets.override(bridgeClass, "BeginInteraction", 3, function(_, actor, kind, source)
         local origin = presets.name(source)
         if origin == "" or origin == "None" then return 0 end
@@ -215,6 +295,9 @@ function M.install()
     end)
     presets.override(bridgeClass, "EndInteraction", 1, function(_, handle)
         if handle > 0 then clothing.finish(handle) end
+    end)
+    presets.override(bridgeClass, "CompleteInteraction", 1, function(_, handle)
+        if handle > 0 then clothing.finish(handle, true) end
     end)
 end
 

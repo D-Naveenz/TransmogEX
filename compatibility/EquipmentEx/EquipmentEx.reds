@@ -2,7 +2,7 @@ module EquipmentEx
 
 // EquipmentEx 1.3.3
 // TransmogEX compatibility replacement. See LICENSE for upstream attribution.
-import TransmogEX.Wardrobe.{DrawEquipmentPresetRow, PresetCatalogSink, SavedPreset, SavedPresetPart}
+import TransmogEX.Wardrobe.{DrawEquipmentPresetRow, IsOpeningPhysicalWardrobe, PresetCatalogSink, SavedPreset, SavedPresetPart, TakeManagedEditRequest}
 import TransmogEX.Features.Wardrobe.{WardrobeEditControls, WardrobePanelUpdate, WardrobePresetPanel}
 import Codeware.UI.*
 
@@ -1835,6 +1835,46 @@ public class OutfitSystem extends ScriptableSystem {
     }
     this.SetLastUsedOutfit(name);
     this.TriggerActivationEvent(name);
+    return true;
+  }
+
+  public func TXEX_CurrentAppearance() -> array<ref<OutfitPart>> {
+    let result: array<ref<OutfitPart>>;
+    let parts = this.IsActive() ? this.m_state.GetParts() : this.GetEquipmentParts();
+    for part in parts {
+      ArrayPush(result, OutfitPart.Clone(part));
+    }
+    return result;
+  }
+
+  public func TXEX_ApplyAppearance(parts: array<ref<OutfitPart>>, name: CName) -> Bool {
+    if this.IsBlocked() {
+      return false;
+    }
+    let slots = this.GetOutfitSlots();
+    let wanted: array<TweakDBID>;
+    for part in parts {
+      let slot = this.GetItemSlot(part.GetItemID());
+      if !this.IsOutfitSlot(slot) || ArrayContains(wanted, slot) {
+        return false;
+      }
+      ArrayPush(wanted, slot);
+    }
+    this.ActivateWithoutClone();
+    for part in parts {
+      let slot = this.GetItemSlot(part.GetItemID());
+      if !this.IsEquipped(part.GetItemID()) && !this.EquipItem(part.GetItemID(), slot) {
+        return false;
+      }
+      ArrayRemove(slots, slot);
+    }
+    for slot in slots {
+      if this.IsOccupied(slot) && !this.UnequipSlot(slot) {
+        return false;
+      }
+    }
+    this.SetLastUsedOutfit(this.IsEquipped(name) ? name : n"");
+    this.TriggerActivationEvent(this.GetLastUsedOutfit());
     return true;
   }
 
@@ -4185,7 +4225,14 @@ class OutfitManagerController extends inkLogicController {
     this.m_outfitListDataView.UpdateView();
   }
 
+  public func TXEX_BeginPresetEdit(id: CName) -> Bool =
+    IsDefined(this.m_txexPanel) && this.m_txexPanel.BeginManagedEdit(id);
+
   protected func AppendToList(outfitName: CName, opt updateView: Bool) {
+    if this.m_wardrobeScreen.TXEX_IsPhysical() && IsDefined(this.m_txexPanel)
+      && !this.m_txexPanel.ShowsInPhysicalWardrobe(outfitName) {
+      return;
+    }
     let outfitEntry = new OutfitListEntryData();
     outfitEntry.Name = outfitName;
     outfitEntry.Title = NameToString(outfitName);
@@ -4961,6 +5008,9 @@ public class WardrobeHubLinkController extends MenuItemController {
 }
 
 public class WardrobeScreenController extends inkPuppetPreviewGameController {
+  private let txexPhysical: Bool;
+
+  public func TXEX_IsPhysical() -> Bool = this.txexPhysical;
   protected let m_player: wref<PlayerPuppet>;
   protected let m_outfitSystem: wref<OutfitSystem>;
   protected let m_viewManager: wref<ViewManager>;
@@ -5042,7 +5092,14 @@ public class WardrobeScreenController extends inkPuppetPreviewGameController {
         n"OutfitManager:EquipmentEx.OutfitManagerController"
       )
       .GetController() as OutfitManagerController;
+    this.txexPhysical = IsOpeningPhysicalWardrobe();
     this.m_outfitManager.Setup(this.m_outfitSystem, this, this.m_buttonHints);
+    if !this.txexPhysical {
+      let preset = TakeManagedEditRequest();
+      if NotEquals(preset, n"") {
+        this.m_outfitManager.TXEX_BeginPresetEdit(preset);
+      }
+    }
     this.m_inventoryScrollArea = this
       .GetChildWidgetByPath(n"wrapper/wrapper/vendorPanel/inventoryContainer") as inkCompoundWidget;
     this.m_inventoryScrollController = this.m_inventoryScrollArea.GetController() as inkScrollController;

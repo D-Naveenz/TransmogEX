@@ -39,3 +39,5 @@ graphify explain Main
 ```
 
 The repeatable offline graph indexes first-party code supported by Graphify's parsers. The Markdown guides hold source-backed compatibility findings. `.graphifyignore` excludes vendor sources, build output, and local tooling files. Keep external game sources outside the scan. JSON, the report, and the HTML view live in the ignored `graphify-out/` directory. Use `--force` with `graphify extract` for intentional graph shrinkage after removing code.
+
+To verify redscript separately, point the compiler at a repository-local copy of the vanilla 2.51 cache and a source list containing the staged scripts and dependency declarations. Compile once with the required dependencies and once with the optional bathroom providers. Keep outputs under `out/`.

@@ -21,3 +21,10 @@ public func End(game: GameInstance, handle: Int32) {
   }
 }
 
+public func Complete(game: GameInstance, handle: Int32) {
+  let service = WardrobeSystem.Get(game);
+  if IsDefined(service) && handle > 0 {
+    service.CompleteInteraction(handle);
+  }
+}
+

@@ -90,6 +90,14 @@ local system = {
     end,
     TriggerOutfitListEvent = function() end
 }
+system.IsBlocked = function() return false end
+system.TXEX_CurrentAppearance = function() return { "current" } end
+system.DeleteOutfit = function(self, name)
+    return hook(stateClass, "DeleteOutfit", 1)(self, name, function(id)
+        contents[id] = nil
+        return true
+    end)
+end
 local bridge = {
     CanWriteReservedPresets = function(self)
         return not (self.catalogDisconnected or self.unsupportedCatalog or self.uninstallPrepared)
@@ -99,6 +107,7 @@ local bridge = {
     HasMigratedPresetCatalog = function(self) return self.aliases ~= nil end,
     IsSavingDirectDraft = function(self, id) return self.directDraftId == id end,
     IsEditingDirectDraft = function(self, id) return self.editingDirectDraftId == id end,
+    IsDirectWardrobeBusy = function() return false end,
     DeriveReservedPresetName = function(_, owner, title)
         if #owner > 12 or not owner:match("^[A-Z0-9]+$") or title:find(".", 1, true) then return "" end
         return owner .. "." .. title
@@ -110,13 +119,25 @@ local bridge = {
         return true
     end,
     RecordPresetAlias = function(self, name, alias) self.aliases[alias] = name end,
+    LockBuiltInPreset = function(_, name) reservations[name].isLocked = true end,
     MatchesOwner = function(_, name, credential) return reservations[name].credential == credential end,
     RecordPreset = function(_, name, label, owner, credential)
         reservations[name] = {
-            isReserved = true, displayName = label, ownerNamespace = owner, credential = credential
+            id = name, isReserved = true, isLocked = false, displayName = label, ownerNamespace = owner, credential = credential
         }
     end,
 }
+bridge.NextManagedPresetId = function() return "TXEX.User1" end
+bridge.RecordManagedPreset = function(self, id, title)
+    self:RecordPreset(id, title, "TXEX", "TransmogEX")
+    reservations[id].isManaged = true
+end
+bridge.RenameManagedPreset = function(_, id, title) reservations[id].displayName = title; return true end
+bridge.SetPhysicalWardrobeVisibility = function(_, id, visible)
+    reservations[id].showInPhysicalWardrobes = visible
+    return true
+end
+bridge.ForgetManagedPreset = function(_, id) reservations[id] = nil end
 local systems = { [outfitClass] = system, [bridgeClass] = bridge }
 Game = {
     NameToString = function(value)
@@ -140,7 +161,7 @@ assert(contents.NUDE[1] == "legacy" and contents["NUDE(P)"][1] == "keep")
 contents["TXEX.NUDE"][1] = "saved accessory"
 contents.NUDE = { "created later" }
 assert(presets.seed() == 2 and contents.NUDE[1] == "created later")
-assert(contents["TXEX.NUDE"][1] == "saved accessory")
+assert(#contents["TXEX.NUDE"] == 0 and reservations["TXEX.NUDE"].isLocked)
 assert(pool["TXEX.NUDE"] and not pool[probe])
 assert(Game.NameToString(CName.new(probe)) == "")
 
@@ -148,7 +169,7 @@ local register = hook(bridgeClass, "Register", 5)
 local update = hook(bridgeClass, "UpdateOwned", 3)
 assert(register(bridge, "TXEX", "NUDE", "Other", "TransmogEX", {}) == 6)
 assert(register(bridge, "example", "uniform", "Nude", "owner", {}) == 1)
-assert(contents.NUDE[1] == "created later" and contents["TXEX.NUDE"][1] == "saved accessory")
+assert(contents.NUDE[1] == "created later" and #contents["TXEX.NUDE"] == 0)
 assert(register(bridge, "example", "exact", "Uniform", "owner", {}) == 1)
 assert(contents.Uniform and contents.UNIFORM)
 assert(register(bridge, "example", "new", "Uniform", "other", {}) == 6)
@@ -191,6 +212,13 @@ contents["TXEX.Nude"], contents["TXEX.NUDE"] = contents["TXEX.NUDE"], nil
 reservations["TXEX.Nude"] = reservations["TXEX.NUDE"]
 assert(presets.nudeAvailable() and presets.nudeParts() == contents["TXEX.Nude"])
 assert(presets.seed() == 2 and contents["TXEX.NUDE"] == nil)
+local created, _, managed = presets.manage("add", nil, "Towel")
+assert(created and contents[managed][1] == "current" and reservations[managed].isManaged)
+assert(not presets.manage("rename", "TXEX.Nude", "Locked"))
+assert(presets.manage("rename", managed, "After shower") and reservations[managed].displayName == "After shower")
+assert(presets.manage("visibility", managed, true) and reservations[managed].showInPhysicalWardrobes)
+assert(not system:DeleteOutfit(managed) and presets.manage("delete", managed))
+assert(not contents[managed] and not reservations[managed])
 
 contents["Rain Outfit"] = { "ordinary outfit" }
 assert(register(bridge, "WEATHER1", "RAIN", "Rain Outfit", "credential", {}) == 1)

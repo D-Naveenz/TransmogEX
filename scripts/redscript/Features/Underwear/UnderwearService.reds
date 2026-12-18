@@ -119,6 +119,9 @@ private class UnderwearService extends ScriptableService {
       && Equals(this.gameplayPermission, NudityPermission.Allowed);
   }
 
+  public func GameplaySnapshot() -> Int32 =
+    this.gameplayActive ? EnumInt(this.gameplayPermission) : 0;
+
   public func AllowsCreatorSuppression(controller: ref<inkCharacterCreationPuppetPreviewGameController>) -> Bool {
     return this.gameplayActive ? this.AllowsGameplaySuppression() : this.creatorActive
       && this.creator == controller
@@ -248,5 +251,13 @@ private func BlockGameplay(puppet: wref<gamePuppet>, hook: CName) -> Bool {
   }
   service.RecordBlocked(hook, role);
   return true;
+}
+
+public func ReadGameplaySnapshot() -> Int32 {
+  let service = UnderwearService.Get();
+  if !IsDefined(service) {
+    return 0;
+  }
+  return service.GameplaySnapshot();
 }
 

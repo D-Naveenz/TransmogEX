@@ -24,3 +24,23 @@ Resolve `OutfitSystem.GetInstance(game)` after `Session/Ready`. `GetOutfits()`, 
 ## Default underwear removal
 
 The feature reads `IsNudityAllowed()` at readiness and main-menu character creation. It suppresses V's known built-in underwear through the equipment and preview hooks. The historical checks and open camera and preview cases are recorded in the [underwear evidence](evidence/2.50.md#default-underwear-removal). Recheck the game setting and appearance on the current build using the [runtime procedure](testing.md#manual-runtime-smoke-test).
+
+## Apartment fixture evidence
+
+Inspected the installed Cyberpunk 2077 2.51 depot. All five wardrobe devices and the bath towel props below were identified in vanilla streaming nodes. Adjacent hanging towels in The Glen and Corpo Plaza use one interaction per rack. The listed rack positions come from the prop transforms. The interaction helper sits below the prop and slightly toward the bathroom interior.
+
+| Apartment | Wardrobe sector hash | Towel prop sector hash |
+| --- | --- | --- |
+| H10 | `4364295380227177562` | `4364295380227177562` |
+| Northside | `15611859563811490150` | `16039832519782679612` |
+| Japantown | `4623261021754050569` | `6449918657572513029` |
+| The Glen | `14304010987067150620` | `7012542743460425258` |
+| Corpo Plaza | `15276080032458234822` | `7835390005026704594` |
+
+The seated anchors use the installed Native Interactions `toilets_sit` project as placement evidence. Standalone seating references the vanilla `player__sit_chair__sit_around__01.workspot` found in the installed `ep1_1_nightcity.archive` and referenced by The Glen's vanilla scene. Seating availability checks the game depot. The resource's availability on a base-game-only installation and its actual seated alignment are pending runtime verification. The Glen's rack placement was also compared with the installed ThreadSwap adapter.
+
+Showerpunk 2077 1.5.0 supplies source evidence for the H10, Northside, and Glen shower approach positions. The Japantown and Corpo Plaza registry entries use the vanilla shower device nodes. Native Interactions' shared shower fact, Flushing Etiquette's seated check, Immersive Way's clone workspots, and Showerpunk's Showcase Outfit bridge are optional compatibility signals. Standalone prompts, provider handoff, and fixture alignment are pending the 2.51 smoke test.
+
+The CET censorship button uses the installed `/gameplay/misc` setting `CensorNudity`. The installed game configuration marks it pre-game and immediately applied. CET attempts the runtime write and reads the value back, then reports the effective underwear change separately using the session snapshot. Confirm the in-game write and persistence during the smoke test.
+
+On December 18, 2026, redscript compiled against a repository-local copy of the 2.51 vanilla cache with the required dependencies and with the installed bathroom providers and ThreadSwap. Debug and Release each passed the five CTest checks. These checks cover compilation and engine-independent behavior. The staged build still needs an in-game run.

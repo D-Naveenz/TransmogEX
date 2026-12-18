@@ -19,13 +19,13 @@ If upgrading a build installed with the old PowerShell deployer or by hand, save
 
 TransmogEX migrates eligible presets automatically when loading a save. It verifies a catalog backup before making changes. The next successful game save records the catalog ID and schema, and the backup stays under `red4ext/plugins/TransmogEX/cache/`.
 
-Select a saved outfit and click **Edit Outfit** above the preset list or press **Z** (**Y** on Xbox, **Triangle** on PlayStation). Make changes in the clothing grid, then press the same shortcut to save or choose **Save** or **Close** when the split controls are available. During an edit, Esc or controller Back cancels the draft and keeps Wardrobe open. Reserved outfits have a yellow label. The **Nude** preset starts empty and can include any Equipment-EX clothing or accessories you want to keep during showers. A regular **Nude** outfit and the reserved **Nude** preset can coexist.
+Select a saved outfit and click **Edit Outfit** above the preset list or press **Z** (**Y** on Xbox, **Triangle** on PlayStation). Make changes in the clothing grid, then press the same shortcut to save or choose **Save** or **Close** when the split controls are available. During an edit, Esc or controller Back cancels the draft and keeps Wardrobe open. Reserved outfits have a yellow label. The built-in **Nude** preset is locked and empty. To keep clothing or accessories during a shower, use **Add** in the CET **Presets** tab to capture a different outfit.
 
-The **TransmogEX** CET overlay shows **Preset: Nude** when the reserved outfit is available. If it reports **Preset unavailable**, TransmogEX skips the shower outfit change. The toilet controls default to legwear. These settings apply to supported apartment and scripted showers, Native Interactions Framework showers, Flushing Etiquette seated toilets, and The Immersive Way shower and toilet scenes including Lizzie's variants. Use the existing hygiene add-on for hygiene and relief. Disable Immersive Striptease's toilet clothing option and other shower outfit switching while testing these features.
+Open **Features** in the TransmogEX CET window to choose a shower preset and toggle which clothing V hides while seated. Showers default to **Nude** and keep the resulting appearance. Toilets default to hiding legwear and restoring the previous appearance. Manage presets under **Presets** and opt them into apartment wardrobes and towel racks with **Display in physical wardrobes**. Open **Settings** to change the game's nudity censorship setting. Underwear Removal follows the change on the next save load or new game.
 
 ## Uninstall
 
-Close Wardrobe, open the TransmogEX CET overlay, and choose **Prepare for Uninstall**. Make a manual save and wait for **Ready to remove**. Prepare each save you want to keep playing that still has reserved presets.
+Close Wardrobe, open **Settings** in the TransmogEX CET window, and choose **Prepare for Uninstall**. Make a manual save and wait for **Ready to remove**. Prepare each save you want to keep playing that still has reserved presets.
 
 Exit the game and disable any mods that require TransmogEX. In Vortex, disable TransmogEX and redeploy with Equipment-EX enabled. For manual removal, save a copy of the preset backups, remove the TransmogEX plugin directory, its CET mod directory, and `r6/input/TransmogEX.xml`, then reinstall Equipment-EX 1.3.3 to restore its stock scripts. Continue from the prepared save.
 
@@ -47,7 +47,7 @@ The stage command prints the path to a fresh game-layout directory. See the [dev
 
 Start at the [documentation index](https://github.com/D-Naveenz/TransmogEX/blob/master/docs/README.md) for architecture, compatibility, testing, and release procedures.
 
-Other mods can register reserved outfits and apply temporary interaction clothing through the [TransmogEX APIs](https://github.com/D-Naveenz/TransmogEX/blob/master/scripts/redscript/README.md).
+Other mods can look up apartment locations, register custom runtime locations and reserved outfits, and request interaction clothing changes. [TransmogEX APIs](https://github.com/D-Naveenz/TransmogEX/blob/master/scripts/redscript/README.md)
 
 ## Credits
 

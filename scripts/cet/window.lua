@@ -1,0 +1,245 @@
+local presets = require("presets")
+local clothing = require("clothing")
+local M = {}
+
+local state = {}
+local gameGroup, gameSetting = "/gameplay/misc", "CensorNudity"
+
+function M.reset()
+    state = {}
+end
+
+function M.close()
+    state.form = nil
+end
+
+local function icon(name, text)
+    local glyph = IconGlyphs and IconGlyphs[name]
+    return glyph and glyph .. " " .. text or text
+end
+
+local function censorVariable()
+    local system = Game.GetSettingsSystem()
+    if IsDefined(system) and system:HasVar(gameGroup, gameSetting) then
+        return system:GetVar(gameGroup, gameSetting)
+    end
+end
+
+function M.readCensorship()
+    local ok, value = pcall(function()
+        local variable = censorVariable()
+        if IsDefined(variable) then return variable:GetValue() end
+    end)
+    if ok then return value end
+end
+
+function M.changeCensorship(value)
+    local variable = censorVariable()
+    if not IsDefined(variable) then return false end
+    variable:SetValue(value)
+    if M.readCensorship() ~= value then return false end
+    Game.GetSystemRequestsHandler():RequestSaveUserSettings()
+    return true
+end
+
+local function underwearStatus(censor, snapshot)
+    if censor == nil then
+        ImGui.TextWrapped("Censorship setting unavailable.")
+    elseif snapshot == 0 then
+        ImGui.TextWrapped("Load a game to see the current status.")
+    elseif (snapshot == 2) == censor then
+        local operation = censor and "deactivate" or "activate"
+        ImGui.TextColored(1.0, 0.82, 0.31, 1.0,
+            icon("Alert", "Underwear Removal will " .. operation .. " on next game load"))
+    elseif snapshot == 2 then
+        ImGui.TextColored(0.49, 0.88, 0.64, 1.0, icon("CheckCircle", "In effect"))
+    else
+        ImGui.TextColored(0.95, 0.46, 0.46, 1.0, icon("CloseCircle", "Inactive"))
+    end
+end
+
+local function checkbox(ctx, key, label)
+    local value, edited = ImGui.Checkbox(label, ctx.settings[key])
+    if edited then
+        ctx.settings[key] = value
+        ctx.save()
+    end
+end
+
+local function button(label, enabled)
+    if not enabled then ImGui.BeginDisabled() end
+    local clicked = ImGui.Button(label)
+    if not enabled then ImGui.EndDisabled() end
+    return enabled and clicked
+end
+
+local function drawShowerSelector(ctx, entries)
+    local selected = ctx.ready and presets.showerPreset()
+    local title = selected and presets.info(selected)
+    if not title then ImGui.BeginDisabled() end
+    if ImGui.BeginCombo("Outfit", title and title.displayName or "Nude") then
+        for _, entry in ipairs(entries) do
+            local label = entry.displayName:gsub("##", "# #")
+            if ImGui.Selectable(label .. "##shower" .. presets.name(entry.id), entry.id == selected) then
+                ctx.queue("shower", entry.id)
+            end
+        end
+        ImGui.EndCombo()
+    end
+    if not title then ImGui.EndDisabled() end
+end
+
+local function drawFeatures(ctx, entries, censor)
+    if ctx.equipmentStatus ~= "Equipment-EX" then ImGui.TextWrapped(ctx.equipmentStatus) end
+    if ImGui.CollapsingHeader(icon("EyeOff", "Underwear Removal"), ImGuiTreeNodeFlags.DefaultOpen) then
+        underwearStatus(censor, ctx.snapshot)
+    end
+    if ImGui.CollapsingHeader(icon("Hanger", "Wardrobe Management Addons")) then
+        ImGui.TextWrapped("Create reserved outfits and edit them with Equipment-EX.")
+        if ImGui.Button("Open Presets") then state.selectPresets = true end
+    end
+    if not ImGui.CollapsingHeader(icon("SwapHorizontal", "Dynamic Transmogrification"), ImGuiTreeNodeFlags.DefaultOpen) then return end
+    if not ctx.adapters then ImGui.TextWrapped("Interaction hooks unavailable.") end
+    checkbox(ctx, "shower", "In shower")
+    ImGui.TextWrapped("Wear a TransmogEX preset during supported showers.")
+    drawShowerSelector(ctx, entries)
+    checkbox(ctx, "keepShower", "Do not switch back after shower")
+    ImGui.Separator()
+    checkbox(ctx, "toilet", "In toilet")
+    ImGui.TextWrapped("Choose which clothing to hide while V is seated.")
+    if ImGui.BeginChild("ToiletParts", 0, 132, true) then
+        for _, group in ipairs(clothing.groups) do
+            local hidden = ctx.settings.toiletSlots[group.key]
+            if hidden ~= nil then
+                local label = icon(hidden and "EyeOff" or "Eye", group.label)
+                ImGui.PushID(group.key)
+                if ImGui.Selectable(label, hidden) then
+                    ctx.settings.toiletSlots[group.key] = not hidden
+                    ctx.save()
+                end
+                ImGui.PopID()
+            end
+        end
+    end
+    ImGui.EndChild()
+    checkbox(ctx, "keepToilet", "Do not switch back after toilet")
+end
+
+function M.commandResult(action, ok, message, id)
+    state.message = message
+    if not ok then return end
+    if action == "add" then state.selected = id end
+    if action == "delete" then state.selected = nil end
+    state.form = nil
+end
+
+local function drawPresetForm(ctx, selected)
+    if state.form == "delete" then
+        ImGui.TextWrapped("Delete " .. selected.displayName .. "?")
+    else
+        state.title = ImGui.InputText("Preset name", state.title or "", 81)
+    end
+    if button(state.form == "delete" and "Confirm deletion" or "Save preset", ctx.canManage) then
+        ctx.queue(state.form, selected and selected.id, state.title)
+    end
+    ImGui.SameLine()
+    if ImGui.Button("Cancel") then state.form = nil end
+end
+
+local function drawPresets(ctx, entries)
+    local selected
+    for _, entry in ipairs(entries) do
+        if entry.id == state.selected then selected = entry end
+    end
+    if not ctx.ready then ImGui.TextWrapped("Load a game to manage presets.") end
+    local mutable = ctx.canManage and selected and selected.isManaged and not selected.isLocked
+    if button(icon("Plus", "Add"), ctx.canManage) then
+        state.form, state.title, state.message = "add", "", nil
+    end
+    ImGui.SameLine()
+    if button(icon("Pencil", "Edit"), mutable) then ctx.queue("edit", selected.id) end
+    ImGui.SameLine()
+    if button("Rename", mutable) then
+        state.form, state.title, state.message = "rename", selected.displayName, nil
+    end
+    ImGui.SameLine()
+    if button(icon("Delete", "Delete"), mutable) then state.form, state.message = "delete", nil end
+    if ImGui.BeginChild("PresetList", 0, 180, true) then
+        for _, entry in ipairs(entries) do
+            local key = presets.name(entry.id)
+            local text = entry.displayName:gsub("##", "# #")
+            local label = entry.isLocked and icon("Lock", text) or text
+            if entry.isLocked and label == text then label = "[Locked] " .. label end
+            if ImGui.Selectable(label .. "##preset" .. key, entry.id == state.selected) then
+                state.selected, state.form, state.message = entry.id, nil, nil
+            end
+        end
+    end
+    ImGui.EndChild()
+    if state.form == "add" or state.form and selected then drawPresetForm(ctx, selected) end
+    if state.message then ImGui.TextWrapped(state.message) end
+    ImGui.Separator()
+    ImGui.Text("Options")
+    if not mutable then ImGui.BeginDisabled() end
+    local visible, edited = ImGui.Checkbox("Display in physical wardrobes", selected and selected.showInPhysicalWardrobes or false)
+    if edited and mutable then ctx.queue("visibility", selected.id, visible) end
+    if not mutable then ImGui.EndDisabled() end
+end
+
+local function drawSettings(ctx, censor)
+    ImGui.Text("Nudity censorship")
+    if button(censor and "Turn censorship off" or "Turn censorship on", censor ~= nil) then
+        ctx.queue("censor", nil, not censor)
+    end
+    if censor == nil then
+        ImGui.TextWrapped("Game setting unavailable.")
+    else
+        ImGui.Text("Censorship is " .. (censor and "on" or "off"))
+        underwearStatus(censor, ctx.snapshot)
+    end
+    if ctx.censorFailed then ImGui.TextWrapped("The game did not accept the setting. Try from the main menu.") end
+    ImGui.Separator()
+    ImGui.Text("Uninstall")
+    ImGui.TextWrapped("Back up the preset catalog, then make a new manual save before removing TransmogEX.")
+    ctx.uninstall()
+    ImGui.Separator()
+    ImGui.Text("About")
+    ImGui.TextWrapped("TransmogEX extends Equipment-EX with wardrobe tools and scene outfit changes.")
+end
+
+local function drawTabs(ctx)
+    if not ImGui.BeginTabBar("TransmogEXTabs") then return end
+    local entries = ctx.ready and presets.list() or {}
+    local censor = M.readCensorship()
+    if ImGui.BeginTabItem(icon("ViewList", "Features")) then
+        drawFeatures(ctx, entries, censor)
+        ImGui.EndTabItem()
+    end
+    local presetTab = icon("Hanger", "Presets")
+    local force = state.selectPresets and ImGuiTabItemFlags.SetSelected
+    state.selectPresets = nil
+    if (force and ImGui.BeginTabItem(presetTab, force)) or (not force and ImGui.BeginTabItem(presetTab)) then
+        drawPresets(ctx, entries)
+        ImGui.EndTabItem()
+    end
+    if ImGui.BeginTabItem(icon("Cog", "Settings")) then
+        drawSettings(ctx, censor)
+        ImGui.EndTabItem()
+    end
+    ImGui.EndTabBar()
+end
+
+function M.draw(ctx)
+    ImGui.PushStyleColor(ImGuiCol.WindowBg, 0.065, 0.085, 0.10, 0.98)
+    ImGui.PushStyleColor(ImGuiCol.TitleBgActive, 0.08, 0.22, 0.25, 1.0)
+    ImGui.PushStyleColor(ImGuiCol.Header, 0.13, 0.29, 0.32, 1.0)
+    ImGui.PushStyleColor(ImGuiCol.HeaderHovered, 0.16, 0.40, 0.43, 1.0)
+    ImGui.PushStyleColor(ImGuiCol.Button, 0.13, 0.29, 0.32, 1.0)
+    ImGui.PushStyleColor(ImGuiCol.ButtonHovered, 0.16, 0.40, 0.43, 1.0)
+    ImGui.SetNextWindowSize(520, 530, ImGuiCond.FirstUseEver)
+    if ImGui.Begin("TransmogEX") then drawTabs(ctx) end
+    ImGui.End()
+    ImGui.PopStyleColor(6)
+end
+
+return M

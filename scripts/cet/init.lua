@@ -1,6 +1,7 @@
 local presets = require("presets")
 local clothing = require("clothing")
 local adapters = require("adapters")
+local window = require("window")
 
 local settings = clothing.defaults()
 local overlayOpen = false
@@ -14,6 +15,7 @@ local adaptersReady = false
 local confirmUninstall = false
 local pendingUninstall = false
 local uninstallFailed = false
+local command, censorFailed, editTimeout
 
 local function readSettings()
     local file = io.open("settings.json", "r")
@@ -44,6 +46,8 @@ local function reset()
     confirmUninstall, pendingUninstall, uninstallFailed = false, false, false
     nextSeed = 0
     equipmentStatus = "Waiting for a game session"
+    command, editTimeout = nil, nil
+    window.reset()
     adapters.reset()
 end
 
@@ -71,19 +75,59 @@ registerForEvent("onInit", function()
     end)
 end)
 
+local function canManage(bridge)
+    return sessionReady and not pendingUninstall and not confirmUninstall
+        and not clothing.hasActiveChange() and IsDefined(bridge)
+        and bridge:CanWriteReservedPresets() and not bridge:IsDirectWardrobeBusy()
+        and IsDefined(presets.system())
+end
+
+local function runCommand(bridge)
+    local request = command
+    command = nil
+    if request.action == "censor" then
+        local ok, result = pcall(window.changeCensorship, request.value)
+        censorFailed = not report(ok, result) or not result
+        return
+    end
+    if request.action == "shower" then
+        if sessionReady and IsDefined(bridge) then bridge:SetShowerPreset(request.id) end
+        return
+    end
+    if not canManage(bridge) then
+        window.commandResult(request.action, false, "The preset catalog is busy or unavailable.")
+        return
+    end
+    local ok, message, id = presets.manage(request.action, request.id, request.value)
+    if ok and request.action == "edit" then editTimeout = 8 end
+    window.commandResult(request.action, ok, message, id)
+end
+
 local function update(elapsed)
     local player, bridge = Game.GetPlayer(), presets.bridge()
+    if command and command.action == "censor" then runCommand(bridge) end
     if not IsDefined(player) or not IsDefined(bridge) or not bridge:IsReady() then
         if sessionReady then reset() end
         return
     end
     sessionReady = true
+    if editTimeout then
+        editTimeout = editTimeout - elapsed
+        if not bridge:HasPendingPresetEdit() then
+            editTimeout = nil
+        elseif editTimeout <= 0 then
+            bridge:TakePendingPresetEdit()
+            window.commandResult("edit", false, "The wardrobe editor did not open. Close open menus and try again.")
+            editTimeout = nil
+        end
+    end
     if pendingUninstall then
         pendingUninstall = false
         local ok, prepared = pcall(function()
             return not bridge:IsDirectWardrobeBusy() and not clothing.hasActiveChange() and bridge:PreparePresetUninstall()
         end)
         uninstallFailed = not report(ok, prepared) or not prepared
+        if prepared then report(pcall(adapters.reset)) end
     end
     if bridge:IsPresetUninstallPrepared() then
         equipmentStatus = "Equipment-EX · Uninstall preparation active"
@@ -105,6 +149,7 @@ local function update(elapsed)
     if adaptersReady and not report(pcall(adapters.update, elapsed, player, bridge)) then
         report(pcall(adapters.reset))
     end
+    if command then runCommand(bridge) end
 end
 
 registerForEvent("onUpdate", function(dt)
@@ -119,25 +164,15 @@ registerForEvent("onOverlayOpen", function() overlayOpen = true end)
 registerForEvent("onOverlayClose", function()
     overlayOpen = false
     confirmUninstall = false
+    window.close()
 end)
 registerForEvent("onShutdown", function() report(pcall(reset)) end)
 
-local function drawSlots(mode, values)
-    local changed = false
-    for _, group in ipairs(clothing.groups) do
-        if values[group.key] ~= nil then
-            local checked, edited = ImGui.Checkbox(group.label .. "##" .. mode .. group.key, values[group.key])
-            if edited then
-                values[group.key] = checked
-                changed = true
-            end
-        end
-    end
-    return changed
-end
-
 local function drawUninstall()
-    if not sessionReady then return end
+    if not sessionReady then
+        ImGui.TextWrapped("Load the save you want to prepare.")
+        return
+    end
     local bridge = presets.bridge()
     if not IsDefined(bridge) then return end
     if bridge:IsPresetUninstallPrepared() then
@@ -149,9 +184,9 @@ local function drawUninstall()
         return
     end
     if not bridge:HasMigratedPresetCatalog() then return end
-    if bridge:IsDirectWardrobeBusy() then
+    if bridge:IsDirectWardrobeBusy() or clothing.hasActiveChange() then
         confirmUninstall = false
-        ImGui.TextWrapped("Close Wardrobe before preparing for uninstall.")
+        ImGui.TextWrapped("Close Wardrobe and finish the current interaction before preparing for uninstall.")
         return
     end
     if pendingUninstall then
@@ -177,22 +212,14 @@ end
 
 registerForEvent("onDraw", function()
     if not overlayOpen then return end
-    if ImGui.Begin("TransmogEX") then
-        local mode = sessionReady and presets.nudeAvailable()
-        ImGui.Text(equipmentStatus)
-        ImGui.Separator()
-        if not adaptersReady then ImGui.Text("Interaction hooks unavailable") end
-        local shower, showerChanged = ImGui.Checkbox("Showering", settings.shower)
-        settings.shower = shower
-        ImGui.SameLine()
-        ImGui.Text(mode and "Preset: Nude" or "Preset unavailable")
-        ImGui.Separator()
-        local toilet, toiletChanged = ImGui.Checkbox("Toilet", settings.toilet)
-        settings.toilet = toilet
-        local toiletSlotsChanged = toilet and drawSlots("toilet", settings.toiletSlots)
-        if showerChanged or toiletChanged or toiletSlotsChanged then saveSettings() end
-        ImGui.Separator()
-        drawUninstall()
-    end
-    ImGui.End()
+    local bridge = presets.bridge()
+    window.draw({
+        ready = sessionReady, settings = settings, save = saveSettings, adapters = adaptersReady,
+        equipmentStatus = equipmentStatus, canManage = not command and canManage(bridge),
+        snapshot = IsDefined(bridge) and bridge:UnderwearSnapshot() or 0,
+        censorFailed = censorFailed, uninstall = drawUninstall,
+        queue = function(action, id, value)
+            if not command then command = { action = action, id = id, value = value } end
+        end
+    })
 end)

@@ -29,9 +29,9 @@ local settings
 M.groups = groups
 
 function M.defaults()
-    local defaults = { shower = true, toilet = true, toiletSlots = {} }
+    local defaults = { shower = true, toilet = true, keepShower = true, keepToilet = false, toiletSlots = {} }
     for _, group in ipairs(groups) do
-        defaults.toiletSlots[group.key] = group.toilet
+        defaults.toiletSlots[group.key] = group.toilet == true
     end
     return defaults
 end
@@ -41,7 +41,7 @@ function M.configure(configuration)
 end
 
 function M.enabled(kind)
-    return settings and ((kind == M.Shower and settings.shower and presets.nudeAvailable())
+    return settings and ((kind == M.Shower and settings.shower and presets.showerPreset() ~= nil)
         or (kind == M.Toilet and settings.toilet))
 end
 
@@ -140,18 +140,60 @@ local function restore(session)
     end
 end
 
-function M.finish(handle)
+local function appearanceMatches(system, before, wasActive)
+    if system:IsActive() ~= wasActive then return false end
+    local current = system:TXEX_CurrentAppearance()
+    if #current ~= #before then return false end
+    local slots = {}
+    for _, part in ipairs(before) do slots[tostring(part:GetSlotID())] = part:GetItemID() end
+    for _, part in ipairs(current) do
+        if not sameItem(slots[tostring(part:GetSlotID())], part:GetItemID()) then return false end
+    end
+    return true
+end
+
+local function retain(session)
+    local system, player = presets.system(), Game.GetPlayer()
+    if not IsDefined(player) or entityKey(player) ~= session.playerID
+        or not IsDefined(system) or system:IsBlocked() or not M.allowed()
+        or not appearanceMatches(system, session.before, session.wasActive) then return end
+    local parts, name = session.wanted, session.preset
+    if session.kind == M.Toilet then
+        parts = {}
+        local hidden = {}
+        for _, slot in ipairs(session.slots) do hidden[tostring(slot)] = true end
+        for _, part in ipairs(session.before) do
+            if not hidden[tostring(part:GetSlotID())]
+                and not hidden[tostring(system:GetItemSlot(part:GetItemID()))] then
+                parts[#parts + 1] = part
+            end
+        end
+        if #parts == #session.before then return end
+    end
+    if not system:TXEX_ApplyAppearance(parts, name or CName.new("")) then
+        if session.wasActive then
+            system:TXEX_ApplyAppearance(session.before, session.previousName)
+        else
+            system:Deactivate()
+        end
+        print("[TransmogEX] Could not keep the interaction outfit.")
+    end
+end
+
+function M.finish(handle, completed)
     if not active or (handle and active.handle ~= handle) then return end
     local previous = active
     active = nil
     restore(previous)
+    if completed and previous.before then retain(previous) end
 end
 
 function M.begin(actor, kind, source, priority)
     if not M.enabled(kind) or not M.allowed() or not IsDefined(actor)
         or not actor:IsA("gamePuppet") then return 0 end
-    local parts = kind == M.Shower and presets.nudeParts() or nil
-    local system = parts and presets.liveSystem()
+    local preset, parts
+    if kind == M.Shower then preset, parts = presets.showerPreset() end
+    local system = presets.system()
     if kind == M.Shower and (not parts or not IsDefined(system)) then return 0 end
     local actorID = entityKey(actor)
     if active then
@@ -165,6 +207,17 @@ function M.begin(actor, kind, source, priority)
     nextHandle = nextHandle + 1
     active = { handle = nextHandle, entity = actor:GetEntityID(), actorID = actorID,
         kind = kind, source = source, priority = priority, changes = {}, slots = slots }
+    local keep = kind == M.Shower and settings.keepShower or kind == M.Toilet and settings.keepToilet
+    if keep and IsDefined(system) and not system:IsBlocked() then
+        local player = Game.GetPlayer()
+        if IsDefined(player) then
+            active.playerID = entityKey(player)
+            active.wasActive = system:IsActive()
+            active.previousName = system:GetLastUsedOutfit()
+            active.before = system:TXEX_CurrentAppearance()
+            active.preset, active.wanted = preset, parts and presets.copyParts(parts)
+        end
+    end
     local tx = Game.GetTransactionSystem()
     for _, slot in ipairs(slots) do
         local ok, failure = pcall(change, slot, wanted[tostring(slot)], active, actor, tx)

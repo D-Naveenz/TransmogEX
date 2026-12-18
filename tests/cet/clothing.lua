@@ -1,5 +1,5 @@
 package.path = "scripts/cet/?.lua;" .. package.path
-for _, module in ipairs({ "init", "adapters", "clothing", "presets" }) do
+for _, module in ipairs({ "init", "adapters", "clothing", "presets", "locations", "window" }) do
     assert(loadfile("scripts/cet/" .. module .. ".lua"))
 end
 
@@ -35,9 +35,9 @@ Game = {
 }
 package.loaded.presets = {
     bridge = function() return { CanChangeAppearance = function() return allowed end } end,
-    liveSystem = function() return system end,
-    nudeAvailable = function() return preset ~= nil end,
-    nudeParts = function() return preset end
+    system = function() return system end,
+    showerPreset = function() if preset then return "TXEX.NUDE", preset end end,
+    copyParts = function(parts) return parts end
 }
 
 local clothing = require("clothing")
@@ -46,11 +46,18 @@ clothing.configure(configuration)
 local legs, chest, feet, glasses = "AttachmentSlots.Legs", "AttachmentSlots.Chest",
     "AttachmentSlots.Feet", "OutfitSlots.Glasses"
 system = {
+    IsBlocked = function() return false end,
     GetOutfitSlots = function() return { glasses } end,
     IsBaseSlot = function() return false end,
     GetItemSlot = function() return glasses end,
     IsManagedSlot = function() return true end
 }
+Game.GetPlayer = function() return actors[entity] end
+system.IsActive = function() return true end
+system.GetLastUsedOutfit = function() return "Previous" end
+system.TXEX_CurrentAppearance = function() return {} end
+local keptPreset
+system.TXEX_ApplyAppearance = function(_, _, name) keptPreset = name; return true end
 
 items, owned = { [legs] = "pants", [chest] = "shirt", [feet] = "shoes" },
     { pants = true, shirt = true, shoes = true }
@@ -75,6 +82,9 @@ clothing.reapply(shower)
 assert(items[chest] == nil, "the original attachment can reappear during a pose change")
 clothing.finish(shower)
 assert(items[legs] == "pants" and items[chest] == "shirt" and items[feet] == "shoes")
+shower = clothing.begin(actor, clothing.Shower, "completed", 20)
+clothing.finish(shower, true)
+assert(keptPreset == "TXEX.NUDE", "normal exit can retain a named preset")
 
 preset = { { GetItemID = function() return "glasses" end, GetSlotID = function() return glasses end } }
 shower = clothing.begin(actor, clothing.Shower, "preset", 50)

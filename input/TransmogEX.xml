@@ -7,7 +7,16 @@
 	<context name="UIMenu" append="true">
 		<action name="TXEX_EditOutfit" map="TXEX_EditOutfit_Button" priority="-1" />
 	</context>
+	<context name="Exploration" append="true">
+		<action name="TXEX_LeaveToilet" map="back" priority="-1" />
+	</context>
+	<context name="InputBlocked" append="true">
+		<action name="TXEX_LeaveToilet" map="back" priority="-1" />
+	</context>
 	<acceptedEvents action="TXEX_EditOutfit">
+		<event name="BUTTON_RELEASED" />
+	</acceptedEvents>
+	<acceptedEvents action="TXEX_LeaveToilet">
 		<event name="BUTTON_RELEASED" />
 	</acceptedEvents>
 </bindings>

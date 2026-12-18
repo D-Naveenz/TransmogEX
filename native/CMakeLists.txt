@@ -2,9 +2,13 @@ add_library(transmogex_presets STATIC Wardrobe/PresetCatalog.cpp Wardrobe/Preset
 set_target_properties(transmogex_presets PROPERTIES CXX_SCAN_FOR_MODULES OFF)
 target_include_directories(transmogex_presets PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 
-add_library(TransmogEX SHARED Plugin.cpp Wardrobe/PresetNative.cpp)
+add_library(transmogex_locations STATIC Locations/LocationRegistry.cpp)
+set_target_properties(transmogex_locations PROPERTIES CXX_SCAN_FOR_MODULES OFF)
+target_include_directories(transmogex_locations PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+
+add_library(TransmogEX SHARED Plugin.cpp Wardrobe/PresetNative.cpp Locations/LocationNative.cpp)
 set_target_properties(TransmogEX PROPERTIES CXX_SCAN_FOR_MODULES OFF)
-target_link_libraries(TransmogEX PRIVATE RED4ext::SDK transmogex_presets)
+target_link_libraries(TransmogEX PRIVATE RED4ext::SDK transmogex_presets transmogex_locations)
 target_link_options(TransmogEX PRIVATE
   "$<$<CONFIG:Release>:/DEBUG:FULL;/OPT:REF;/OPT:ICF;/INCREMENTAL:NO;/PDBALTPATH:%_PDB%>"
 )
@@ -31,6 +35,11 @@ install(FILES "${sdk_dir}/THIRD_PARTY_LICENSES.md"
   DESTINATION "${plugin_dir}/licenses" RENAME RED4ext.SDK-THIRD_PARTY_LICENSES.md CONFIGURATIONS Release)
 
 if(BUILD_TESTING)
+  add_executable(transmogex_location_tests "${PROJECT_SOURCE_DIR}/tests/native/LocationRegistry.cpp")
+  set_target_properties(transmogex_location_tests PROPERTIES CXX_SCAN_FOR_MODULES OFF)
+  target_link_libraries(transmogex_location_tests PRIVATE transmogex_locations)
+  add_test(NAME transmogex.locations COMMAND transmogex_location_tests)
+
   add_executable(transmogex_preset_catalog_tests "${PROJECT_SOURCE_DIR}/tests/native/PresetCatalog.cpp")
   set_target_properties(transmogex_preset_catalog_tests PROPERTIES CXX_SCAN_FOR_MODULES OFF)
   target_link_libraries(transmogex_preset_catalog_tests PRIVATE transmogex_presets)

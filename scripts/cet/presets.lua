@@ -177,7 +177,19 @@ end
 function M.seed()
     local bridge = M.bridge()
     if IsDefined(bridge) then
-        return register(bridge, "TXEX", "NUDE", "Nude", "TransmogEX", {}, true)
+        local status = register(bridge, "TXEX", "NUDE", "Nude", "TransmogEX", {}, true)
+        if status == result.Created or status == result.AlreadyRegistered then
+            local id = bridge:ResolvePresetId(CName.new("TXEX.NUDE"))
+            local system = M.system()
+            if IsDefined(system) and #system:GetOutfitParts(id) > 0 then
+                if not write(id, function() return system:AddOutfit(id, {}, true) end) then
+                    return result.Unavailable
+                end
+                system:TriggerOutfitListEvent()
+            end
+            bridge:LockBuiltInPreset(id)
+        end
+        return status
     end
     return result.Unavailable
 end
@@ -192,6 +204,88 @@ end
 
 function M.nudeParts()
     if M.nudeAvailable() then return M.system():GetOutfitParts(M.bridge():ResolvePresetId(CName.new("TXEX.NUDE"))) end
+end
+
+function M.showerPreset()
+    local system, bridge = M.system(), M.bridge()
+    if not IsDefined(system) or not IsDefined(bridge) then return end
+    local id = bridge:GetShowerPreset()
+    if reserved(id) and system:HasOutfit(id) then
+        return id, system:GetOutfitParts(id)
+    end
+    if M.nudeAvailable() then
+        id = bridge:ResolvePresetId(CName.new("TXEX.NUDE"))
+        return id, system:GetOutfitParts(id)
+    end
+end
+
+function M.list()
+    local entries = {}
+    local system = M.system()
+    if IsDefined(system) then
+        for _, id in ipairs(system:GetOutfits()) do
+            local info = M.info(id)
+            if info and info.isReserved then entries[#entries + 1] = info end
+        end
+    end
+    table.sort(entries, function(a, b)
+        if a.isLocked ~= b.isLocked then return a.isLocked end
+        local left, right = a.displayName:lower(), b.displayName:lower()
+        if left == right then return M.name(a.id) < M.name(b.id) end
+        return left < right
+    end)
+    return entries
+end
+
+local function cleanTitle(title)
+    local cleaned = title:match("^%s*(.-)%s*$")
+    if cleaned == "" or #cleaned > 80 or cleaned:find("%c") or cleaned:find("##", 1, true) then return nil end
+    return cleaned
+end
+
+function M.manage(action, id, value)
+    local system, bridge = M.system(), M.bridge()
+    if not IsDefined(system) or not IsDefined(bridge) or not bridge:CanWriteReservedPresets()
+        or bridge:IsDirectWardrobeBusy() or system:IsBlocked() then
+        return false, "The preset catalog is busy or unavailable."
+    end
+    if action == "add" or action == "rename" then
+        value = cleanTitle(value)
+        if not value then return false, "Enter a short name without control characters or ##." end
+        for _, entry in ipairs(M.list()) do
+            if entry.isManaged and entry.id ~= id and entry.displayName:lower() == value:lower() then
+                return false, "A preset with that name already exists."
+            end
+        end
+    end
+    if action == "add" then
+        id = bridge:NextManagedPresetId()
+        if M.name(id) == "" or not write(id, function()
+            return system:AddOutfit(id, system:TXEX_CurrentAppearance(), false)
+        end) then
+            return false, "Could not capture V's appearance."
+        end
+        bridge:RecordManagedPreset(id, value)
+    else
+        local info = id and M.info(id)
+        if not info or not info.isManaged or info.isLocked or not system:HasOutfit(id) then
+            return false, "This preset is unavailable or locked."
+        end
+        local success
+        if action == "rename" then
+            success = bridge:RenameManagedPreset(id, value)
+        elseif action == "delete" then
+            success = write(id, function() return system:DeleteOutfit(id) end)
+            if success then bridge:ForgetManagedPreset(id) end
+        elseif action == "visibility" then
+            success = bridge:SetPhysicalWardrobeVisibility(id, value)
+        elseif action == "edit" then
+            if bridge:RequestPresetEdit(id) then return true, "Close CET to use the wardrobe editor." end
+        end
+        if not success then return false, "Could not update the preset." end
+    end
+    system:TriggerOutfitListEvent()
+    return true, nil, id
 end
 
 -- Resolve overloads by reflected names rather than hardcoding compiler-mangled signatures.
@@ -232,7 +326,7 @@ function M.installGuards()
         return false
     end)
     M.override(stateClass, "DeleteOutfit", 1, function(self, id, wrapped)
-        return not reserved(id) and wrapped(id) or false
+        return (id == authorizedID or not reserved(id)) and wrapped(id) or false
     end)
     M.override(stateClass, "DeleteAllOutfits", 0, function(self, wrapped)
         local names, protected = {}, false

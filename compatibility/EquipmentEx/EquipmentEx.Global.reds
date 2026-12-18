@@ -1,7 +1,7 @@
 
 // EquipmentEx 1.3.3
 // TransmogEX compatibility replacement. See LICENSE for upstream attribution.
-import TransmogEX.Wardrobe.RouteWardrobeBack
+import TransmogEX.Wardrobe.{HasManagedEditRequest, ManagedPresetEditRequested, ObserveInventoryController, RouteWardrobeBack, SetOpeningPhysicalWardrobe, TakeManagedEditRequest}
 import EquipmentEx.{CompatibilityManager, OutfitSystem, WardrobeCache, ArchivePopup, RequirementsPopup}
 import EquipmentEx.{CompatibilityManager, ConflictsPopup, RequirementsPopup}
 import EquipmentEx.OutfitSystem
@@ -409,10 +409,25 @@ protected cb func OnInitialize() -> Bool {
     wrappedMethod();
     this.m_outfitSystem = OutfitSystem.GetInstance(this.GetPlayerControlledObject().GetGame());
     this.m_wardrobeCache = WardrobeCache.GetInstance(this.GetPlayerControlledObject().GetGame());
+    ObserveInventoryController(this, true);
+    if HasManagedEditRequest() {
+        this.QueueEvent(new ManagedPresetEditRequested());
+    }
+}
+
+@addMethod(gameuiInventoryGameController)
+protected cb func OnManagedPresetEditRequested(evt: ref<ManagedPresetEditRequested>) -> Bool {
+    if !HasManagedEditRequest() {
+        return false;
+    }
+    let opened = this.ShowWardrobeScreen();
+    TakeManagedEditRequest();
+    return opened;
 }
 
 @wrapMethod(gameuiInventoryGameController)
 protected cb func OnUninitialize() -> Bool {
+    ObserveInventoryController(this, false);
     wrappedMethod();
     this
         .m_wardrobeButton
@@ -1083,12 +1098,14 @@ protected cb func OnInitialize() -> Bool {
         this.m_wardrobePopup.RegisterListener(this, n"OnWardrobePopupClose");
     } else {
         this.m_wardrobeCache.StartBuild();
+        SetOpeningPhysicalWardrobe(true);
         let wardrobe = this
             .SpawnFromExternal(
                 this.GetRootCompoundWidget(),
                 r"equipment_ex\\gui\\wardrobe.inkwidget",
                 n"Root:EquipmentEx.WardrobeScreenController"
             );
+        SetOpeningPhysicalWardrobe(false);
         if !IsDefined(wardrobe) {
             this.m_wardrobePopup = ArchivePopup.Show(this);
             this

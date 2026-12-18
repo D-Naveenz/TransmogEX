@@ -4,6 +4,10 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ## Unreleased
 
+- Add a tabbed CET window for feature status, bathroom outfit settings, preset management, and uninstall preparation.
+- Create and manage save-owned presets from CET. Keep the built-in **Nude** preset empty and allow player-created presets to appear in apartment wardrobes and towel racks.
+- Add the apartment location API for wardrobes, showers, toilets, and towel racks. Add standalone seated toilet and towel-rack interactions and use the registry to match supported bathroom scenes.
+
 - Ship the mandatory Equipment-EX replacements and preset migration adapter in a direct-install ZIP for Vortex and manual copying, with the runtime folders, README, changelog, and license.
 
 - Validate pull requests before merge. On a merge into master, commit the next alpha version, build that commit, and draft its GitHub prerelease.

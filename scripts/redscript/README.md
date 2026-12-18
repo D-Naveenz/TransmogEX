@@ -26,6 +26,15 @@ Import `TransmogEX.Presets.{GetApiVersion, RegisterReservedPreset, GetPresetInfo
 
 ## Temporary interaction clothing
 
-Import `TransmogEX.Interactions.{GetApiVersion, Begin, End}` and `TransmogEX.Wardrobe.InteractionKind`. The current API version is 1. The CET equivalents on the scriptable system are `BeginInteraction` and `EndInteraction`.
+Import `TransmogEX.Interactions.{GetApiVersion, Begin, End, Complete}` and `TransmogEX.Wardrobe.InteractionKind`. The current API version is 1. The CET equivalents are `BeginInteraction`, `EndInteraction`, and `CompleteInteraction`.
 
-Call `Begin(actor, kind, source)` with the live gameplay actor, `Shower` or `Toilet`, and your mod's stable source name after the interaction actor is ready. The positive handle represents the active clothing change. Zero means TransmogEX declined the request or the adapter is unavailable. Keep the same handle through pose changes and call `End(game, handle)` on exit or cancellation. Repeating an end call or passing a stale handle leaves the current interaction alone. TransmogEX releases its active change on session exit and actor disappearance.
+Call `Begin(actor, kind, source)` with the live actor, `Shower` or `Toilet`, and a stable source name. A positive handle identifies the clothing change. Zero means TransmogEX declined the request or the adapter is unavailable. Keep the same handle through pose changes. Use `Complete(game, handle)` after a normal exit to honor the player's restore preference, and `End(game, handle)` to restore the original appearance. Repeating an end call or passing a stale handle leaves the current interaction alone. Session exit and actor disappearance release the active change.
+
+## Apartment locations
+
+Import `TransmogEX.Locations.{LocationInfo, LocationSystem}`. From redscript, call `LocationSystem.Get(game)`. From CET, resolve `TransmogEX.Locations.LocationSystem` through `Game.GetScriptableSystemsContainer()`. Check that the system is available and that `GetApiVersion()` returns 1.
+
+- `GetApartmentLocation(n"Glen", n"Wardrobe")` returns a snapshot of a built-in fixture. Apartment keys are `H10`, `Northside`, `Japantown`, `Glen`, and `CorpoPlaza`. Standard fixture keys are `Wardrobe`, `Shower`, `Toilet`, and `TowelRack`. `H10.StoryShower` is the separate story workspot. Unknown keys return null.
+- `GetLocation(owner, group, key)` and `ListLocations(owner, group)` use case-sensitive CNames. Use `TXEX` for built-in entries. Each result has a position, a quaternion orientation, and an optional local vanilla node reference.
+- `RegisterLocation(info, credential)` accepts a caller-owned namespace, group, key, kind, finite position, and unit quaternion. Kind values are 1 for wardrobes, 2 for showers, 3 for toilets, and 4 for towel racks. Registration returns 0 for invalid input, 1 for added, 2 for already registered, 3 for a conflicting record, and 4 for a denied namespace or credential. Use the same nonempty credential for later entries under that namespace.
+- Custom entries are process-local. Registration makes the location available for lookup. An integration starts or ends its own interaction separately. The location API does not persist custom entries in saves or enable fixture prompts for them.
