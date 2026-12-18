@@ -4,6 +4,8 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ## Unreleased
 
+- Recover focus in the toilet and towel-rack menus when the HUD drops it. Move V to a checked standing point and turn V away from the bowl before starting the toilet sit.
+
 - Show the interaction button hint only on the selected toilet or towel-rack menu row.
 
 - Ground apartment toilet workspots against the bathroom floor, allow free look during the sit, and recover to V's approach point if the animation moves V out of bounds.
