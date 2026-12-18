@@ -1,5 +1,25 @@
 module TransmogEX.Locations
 
+public enum AnchorSource {
+  Unspecified = 0,
+  Engine = 1,
+  Registry = 2
+}
+
+public class LocationAnchor {
+  public let source: AnchorSource;
+  public let position: Vector4;
+  public let orientation: Quaternion;
+
+  public static func Make(source: Int32, position: Vector4, orientation: Quaternion) -> ref<LocationAnchor> {
+    let anchor = new LocationAnchor();
+    anchor.source = IntEnum<AnchorSource>(source);
+    anchor.position = position;
+    anchor.orientation = orientation;
+    return anchor;
+  }
+}
+
 public class LocationInfo {
   public let owner: CName;
   public let group: CName;
@@ -8,6 +28,8 @@ public class LocationInfo {
   public let position: Vector4;
   public let orientation: Quaternion;
   public let node: CName;
+  public let prompt: ref<LocationAnchor>;
+  public let animation: ref<LocationAnchor>;
 }
 
 public class LocationSystem extends ScriptableSystem {
@@ -24,7 +46,14 @@ public class LocationSystem extends ScriptableSystem {
     let position: Vector4;
     let orientation: Quaternion;
     let node: CName;
-    if !this.TXEX_ReadLocation(owner, group, key, kind, position, orientation, node) {
+    let promptSource: Int32;
+    let promptPosition: Vector4;
+    let promptOrientation: Quaternion;
+    let animationSource: Int32;
+    let animationPosition: Vector4;
+    let animationOrientation: Quaternion;
+    if !this.TXEX_ReadLocation(owner, group, key, kind, position, orientation, node,
+      promptSource, promptPosition, promptOrientation, animationSource, animationPosition, animationOrientation) {
       return null;
     }
     let location = new LocationInfo();
@@ -35,6 +64,8 @@ public class LocationSystem extends ScriptableSystem {
     location.position = position;
     location.orientation = orientation;
     location.node = node;
+    location.prompt = LocationAnchor.Make(promptSource, promptPosition, promptOrientation);
+    location.animation = LocationAnchor.Make(animationSource, animationPosition, animationOrientation);
     return location;
   }
 
@@ -45,6 +76,18 @@ public class LocationSystem extends ScriptableSystem {
       if IsDefined(location) {
         ArrayPush(result, location);
       }
+    }
+    return result;
+  }
+
+  public func ApplyBathroomCalibration(apartment: CName, key: CName, hasPrompt: Bool,
+      promptPosition: Vector4, promptOrientation: Quaternion, hasAnimation: Bool,
+      animationPosition: Vector4, animationOrientation: Quaternion) -> Bool {
+    let result = this.TXEX_CalibrateLocation(apartment, key, hasPrompt, promptPosition,
+      promptOrientation, hasAnimation, animationPosition, animationOrientation);
+    let devices = ApartmentDevices.Get(this.GetGameInstance());
+    if IsDefined(devices) {
+      devices.InvalidateBathroomFixtures();
     }
     return result;
   }

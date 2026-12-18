@@ -83,7 +83,20 @@ public class PresetCatalogSink {
   }
 }
 
+public func HideInventoryWardrobe(game: GameInstance) -> Bool {
+  let wardrobe = WardrobeSystem.Get(game);
+  return IsDefined(wardrobe) && wardrobe.IsInventoryWardrobeHidden();
+}
+
 public class WardrobeSystem extends ScriptableSystem {
+  private let hideInventoryWardrobe: Bool;
+
+  public func SetHideInventoryWardrobe(hidden: Bool) {
+    this.hideInventoryWardrobe = hidden;
+  }
+
+  public func IsInventoryWardrobeHidden() -> Bool = this.hideInventoryWardrobe;
+
   private persistent let reservations: array<ref<PresetReservation>>;
   private persistent let presetCatalogMigrated: Bool;
   private persistent let presetCatalogSchema: Int32;

@@ -18,7 +18,7 @@ $stage = ./scripts/Build.ps1 -Task Stage
 | Format | Apply the same formatting locally. Use `-ClangFormat` to select the executable. |
 | Clean | Run CMake's clean target for Debug and Release in the selected build tree. Packages, stages, backups, and the game installation remain available. |
 
-Use `-CMake` with the full executable path if the Developer Shell has an older CMake on PATH. Supply `-Lua` with a Lua executable to require both Lua tests. Pass `-Ninja` to use the Ninja Multi-Config presets from the x64 MSVC environment. GitHub Actions builds Lua 5.4.8 from its checksum-verified source tarball. Use `-ReleaseDirectory` under `out/` for another package with the same version.
+Use `-CMake` with the full executable path if the Developer Shell has an older CMake on PATH. Supply `-Lua` with a Lua executable to require the Lua tests. Pass `-Ninja` to use the Ninja Multi-Config presets from the x64 MSVC environment. GitHub Actions builds Lua 5.4.8 from its checksum-verified source tarball. Use `-ReleaseDirectory` under `out/` for another package with the same version. The staged CET mod contains the optional NIF calibration files under `nif/`. Install the example JSON once and keep the editor-owned project during upgrades.
 
 The existing `windows-x64` CMake preset and `x64-debug` and `x64-release` build and test presets remain available. The default CMake install prefix is `out/stage/`. CMake overlays files, so use the Stage command for a fresh install. The tests verify the x64 exports, native binding names, system DLL imports, and preset catalog and backup behavior. Debug uses embedded object debug information to avoid shared PDB writer errors. See [deployment](deployment.md) and [offline and runtime testing](testing.md).
 

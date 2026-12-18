@@ -79,7 +79,9 @@ public native func TXEX_DeriveReservedPresetName(owner: CName, title: CName) -> 
 
 @addMethod(ScriptableSystem)
 public native func TXEX_ReadLocation(owner: CName, group: CName, key: CName,
-    out kind: Int32, out position: Vector4, out orientation: Quaternion, out node: CName) -> Bool;
+    out kind: Int32, out position: Vector4, out orientation: Quaternion, out node: CName, out promptSource: Int32, out promptPosition: Vector4,
+    out promptOrientation: Quaternion, out animationSource: Int32, out animationPosition: Vector4,
+    out animationOrientation: Quaternion) -> Bool;
 
 @addMethod(ScriptableSystem)
 public native func TXEX_LocationKeys(owner: CName, group: CName) -> array<CName>;
@@ -87,3 +89,9 @@ public native func TXEX_LocationKeys(owner: CName, group: CName) -> array<CName>
 @addMethod(ScriptableSystem)
 public native func TXEX_RegisterLocation(owner: CName, group: CName, key: CName, kind: Int32,
     position: Vector4, orientation: Quaternion, node: CName, credential: CName) -> Int32;
+
+
+@addMethod(ScriptableSystem)
+public native func TXEX_CalibrateLocation(group: CName, key: CName, hasPrompt: Bool,
+    promptPosition: Vector4, promptOrientation: Quaternion, hasAnimation: Bool,
+    animationPosition: Vector4, animationOrientation: Quaternion) -> Bool;

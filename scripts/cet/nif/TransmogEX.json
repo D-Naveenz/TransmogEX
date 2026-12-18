@@ -1,0 +1,256 @@
+{
+  "name": "TransmogEX",
+  "interactions": [
+    {
+      "name": "H10 · Toilet",
+      "modulePath": "interactions/transmogex_calibration",
+      "choiceUniqueID": 520701,
+      "worldIconPosition": {
+        "x": -1379.51121,
+        "y": 1277.80954,
+        "z": 123.8749,
+        "w": 1
+      },
+      "workspotPosition": {
+        "x": -1378.9633,
+        "y": 1277.7616,
+        "z": 123.1249,
+        "w": 1
+      },
+      "workspotRotation": {
+        "roll": 0,
+        "pitch": 0,
+        "yaw": -95.00007
+      },
+      "worldIconRange": 5,
+      "interactionRange": 1.8,
+      "interactionAngle": 80
+    },
+    {
+      "name": "H10 · Towel rack",
+      "modulePath": "interactions/transmogex_calibration",
+      "choiceUniqueID": 520702,
+      "worldIconPosition": {
+        "x": -1381.05,
+        "y": 1275.73,
+        "z": 124.05,
+        "w": 1
+      },
+      "workspotPosition": {
+        "x": -1380.7721,
+        "y": 1275.6711,
+        "z": 124.3206,
+        "w": 1
+      },
+      "workspotRotation": {
+        "roll": 0,
+        "pitch": 0,
+        "yaw": 84.99993
+      },
+      "worldIconRange": 5,
+      "interactionRange": 1.8,
+      "interactionAngle": 80
+    },
+    {
+      "name": "Northside · Toilet",
+      "modulePath": "interactions/transmogex_calibration",
+      "choiceUniqueID": 520703,
+      "worldIconPosition": {
+        "x": -1507.17387,
+        "y": 2225.33603,
+        "z": 22.95,
+        "w": 1
+      },
+      "workspotPosition": {
+        "x": -1506.8584,
+        "y": 2224.8855,
+        "z": 22.2,
+        "w": 1
+      },
+      "workspotRotation": {
+        "roll": 0,
+        "pitch": 0,
+        "yaw": -144.99998
+      },
+      "worldIconRange": 5,
+      "interactionRange": 1.8,
+      "interactionAngle": 80
+    },
+    {
+      "name": "Northside · Towel rack",
+      "modulePath": "interactions/transmogex_calibration",
+      "choiceUniqueID": 520704,
+      "worldIconPosition": {
+        "x": -1508.02,
+        "y": 2225.39,
+        "z": 23.35,
+        "w": 1
+      },
+      "workspotPosition": {
+        "x": -1508.1652,
+        "y": 2225.1353,
+        "z": 23.4444,
+        "w": 1
+      },
+      "workspotRotation": {
+        "roll": 0,
+        "pitch": 0,
+        "yaw": -55.00019
+      },
+      "worldIconRange": 5,
+      "interactionRange": 1.8,
+      "interactionAngle": 80
+    },
+    {
+      "name": "Japantown · Toilet",
+      "modulePath": "interactions/transmogex_calibration",
+      "choiceUniqueID": 520705,
+      "worldIconPosition": {
+        "x": -781.72191,
+        "y": 970.81774,
+        "z": 28.9189,
+        "w": 1
+      },
+      "workspotPosition": {
+        "x": -781.6398,
+        "y": 970.2739,
+        "z": 28.1689,
+        "w": 1
+      },
+      "workspotRotation": {
+        "roll": 0,
+        "pitch": 0,
+        "yaw": -171.41387
+      },
+      "worldIconRange": 5,
+      "interactionRange": 1.8,
+      "interactionAngle": 80
+    },
+    {
+      "name": "Japantown · Towel rack",
+      "modulePath": "interactions/transmogex_calibration",
+      "choiceUniqueID": 520706,
+      "worldIconPosition": {
+        "x": -780.49,
+        "y": 973.28,
+        "z": 29.55,
+        "w": 1
+      },
+      "workspotPosition": {
+        "x": -780.5494,
+        "y": 973.0651,
+        "z": 29.7295,
+        "w": 1
+      },
+      "workspotRotation": {
+        "roll": 0,
+        "pitch": 0,
+        "yaw": -171.41399
+      },
+      "worldIconRange": 5,
+      "interactionRange": 1.8,
+      "interactionAngle": 80
+    },
+    {
+      "name": "The Glen · Toilet",
+      "modulePath": "interactions/transmogex_calibration",
+      "choiceUniqueID": 520707,
+      "worldIconPosition": {
+        "x": -1528.5735,
+        "y": -974.0748,
+        "z": 91.9,
+        "w": 1
+      },
+      "workspotPosition": {
+        "x": -1528.5735,
+        "y": -974.6248,
+        "z": 91.15,
+        "w": 1
+      },
+      "workspotRotation": {
+        "roll": 0,
+        "pitch": 0,
+        "yaw": -180.0
+      },
+      "worldIconRange": 5,
+      "interactionRange": 1.8,
+      "interactionAngle": 80
+    },
+    {
+      "name": "The Glen · Towel rack",
+      "modulePath": "interactions/transmogex_calibration",
+      "choiceUniqueID": 520708,
+      "worldIconPosition": {
+        "x": -1528.09,
+        "y": -971.08,
+        "z": 92.28,
+        "w": 1
+      },
+      "workspotPosition": {
+        "x": -1527.8914,
+        "y": -971.0381,
+        "z": 92.532,
+        "w": 1
+      },
+      "workspotRotation": {
+        "roll": 0,
+        "pitch": 0,
+        "yaw": 90.0
+      },
+      "worldIconRange": 5,
+      "interactionRange": 1.8,
+      "interactionAngle": 80
+    },
+    {
+      "name": "Corpo Plaza · Toilet",
+      "modulePath": "interactions/transmogex_calibration",
+      "choiceUniqueID": 520709,
+      "worldIconPosition": {
+        "x": -1619.146,
+        "y": 352.5191,
+        "z": 49.9603,
+        "w": 1
+      },
+      "workspotPosition": {
+        "x": -1619.146,
+        "y": 351.9691,
+        "z": 49.2103,
+        "w": 1
+      },
+      "workspotRotation": {
+        "roll": 0,
+        "pitch": 0,
+        "yaw": -180.0
+      },
+      "worldIconRange": 5,
+      "interactionRange": 1.8,
+      "interactionAngle": 80
+    },
+    {
+      "name": "Corpo Plaza · Towel rack",
+      "modulePath": "interactions/transmogex_calibration",
+      "choiceUniqueID": 520710,
+      "worldIconPosition": {
+        "x": -1620.21,
+        "y": 352.16,
+        "z": 50.65,
+        "w": 1
+      },
+      "workspotPosition": {
+        "x": -1620.0029,
+        "y": 352.1024,
+        "z": 50.9169,
+        "w": 1
+      },
+      "workspotRotation": {
+        "roll": 0,
+        "pitch": 0,
+        "yaw": 0.0
+      },
+      "worldIconRange": 5,
+      "interactionRange": 1.8,
+      "interactionAngle": 80
+    }
+  ],
+  "removals": []
+}

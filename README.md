@@ -23,6 +23,14 @@ Select a saved outfit and click **Edit Outfit** above the preset list or press *
 
 Open **Features** in the TransmogEX CET window to choose a shower preset and toggle which clothing V hides while seated. Showers default to **Nude** and keep the resulting appearance. Toilets default to hiding legwear and restoring the previous appearance. Manage presets under **Presets**. **Edit** opens the draft the next time V uses a physical wardrobe. **Display in physical wardrobes** adds a direct outfit choice at apartment wardrobes and towel racks. Open **Settings** to change the game's nudity censorship setting. Underwear Removal follows the change on the next save load or new game.
 
+**Hide wardrobe in the inventory window** is off by default. Open Inventory again after changing it to refresh the Equipment-EX shortcuts.
+
+### Optional bathroom calibration
+
+Native Interactions Framework 1.1.5 can edit bathroom anchors for all five apartments. In the CET mods directory, copy `TransmogEX/nif/transmogex_calibration.lua` to `nativeInteractions/modules/classes/interactions/`. Copy `TransmogEX/nif/TransmogEX.json` to `nativeInteractions/projects/` for the initial setup. Keep the edited JSON when updating TransmogEX.
+
+In the NIF editor, use **Icon Position** to adjust a freestanding prompt and **Workspot Position** and **Workspot Orientation** to adjust the animation. H10 and Japantown use the native **Flush** trigger. For these two fixtures, adjust the workspot fields. TransmogEX supplies the gameplay choices and ships default placement for games without NIF.
+
 ## Uninstall
 
 Close Wardrobe, open **Settings** in the TransmogEX CET window, and choose **Prepare for Uninstall**. Make a manual save and wait for **Ready to remove**. Prepare each save you want to keep playing that still has reserved presets.

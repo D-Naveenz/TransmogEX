@@ -97,13 +97,11 @@ private class ApartmentWardrobeChoices extends ScriptableService {
             while slot < 9 {
               let tag = ApartmentWardrobeChoices.Tag(slot);
               if !IsDefined(TweakDBInterface.GetChoiceCaptionIconPartRecord(tag)) {
-                TweakDBManager.CloneRecord(tag, t"ChoiceCaptionParts.OpenWardrobeIcon");
+                TweakDBManager.CloneRecord(tag, ApartmentDevices.OutfitIcon());
               }
               let option = template;
               option.screenplayOptionId.id = nextId;
               option.iconTagIds = [tag];
-              option.blueline = true;
-              ChoiceTypeWrapper.SetType(option.type, gameinteractionsChoiceType.Blueline);
               option.questCondition = ApartmentWardrobeChoices.Condition(slot, template.questCondition);
               let line = speech;
               line.itemId.id = nextId;
@@ -263,9 +261,22 @@ private class ApartmentWardrobeChoices extends ScriptableService {
 @wrapMethod(InteractionUIBase)
 protected cb func OnDialogsData(value: Variant) -> Bool {
   let player = this.GetPlayerControlledObject();
-  let service = ApartmentWardrobeChoices.Get();
-  if IsDefined(player) && IsDefined(service) {
-    return wrappedMethod(ToVariant(service.Render(FromVariant<DialogChoiceHubs>(value), player.GetGame())));
+  if !IsDefined(player) {
+    return wrappedMethod(value);
   }
-  return wrappedMethod(value);
+  let data = FromVariant<DialogChoiceHubs>(value);
+  let game = player.GetGame();
+  let service = ApartmentWardrobeChoices.Get();
+  if IsDefined(service) {
+    data = service.Render(data, game);
+  }
+  let devices = ApartmentDevices.Get(game);
+  if IsDefined(devices) {
+    data = devices.RenderPrompt(data);
+  }
+  let result = wrappedMethod(ToVariant(data));
+  if IsDefined(devices) {
+    devices.SyncPromptSelection(data);
+  }
+  return result;
 }

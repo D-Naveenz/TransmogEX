@@ -70,7 +70,7 @@ try {
             $testListing = & $ctest @testOptions --show-only=json-v1
             if ($LASTEXITCODE -ne 0) { throw "Could not list tests for $preset." }
             $registered = ($testListing | ConvertFrom-Json).tests.name
-            foreach ($required in 'transmogex.plugin_binary', 'transmogex.preset_catalog', 'transmogex.clothing', 'transmogex.presets') {
+            foreach ($required in 'transmogex.plugin_binary', 'transmogex.preset_catalog', 'transmogex.clothing', 'transmogex.presets', 'transmogex.window', 'transmogex.calibration') {
                 if ($required -cnotin $registered) { throw "$preset is missing $required." }
             }
         }

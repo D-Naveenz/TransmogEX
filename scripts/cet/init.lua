@@ -3,7 +3,8 @@ local clothing = require("clothing")
 local adapters = require("adapters")
 local window = require("window")
 
-local settings = clothing.defaults()
+local configuration = require("settings")
+local settings = configuration.defaults()
 local overlayOpen = false
 local sessionReady = false
 local seeded = false
@@ -22,16 +23,7 @@ local function readSettings()
     if not file then return end
     local ok, saved = pcall(json.decode, file:read("*a"))
     file:close()
-    if not ok or type(saved) ~= "table" then return end
-    for key, value in pairs(settings) do
-        if type(value) == "table" and type(saved[key]) == "table" then
-            for slot in pairs(value) do
-                if type(saved[key][slot]) == "boolean" then value[slot] = saved[key][slot] end
-            end
-        elseif type(saved[key]) == "boolean" then
-            settings[key] = saved[key]
-        end
-    end
+    if ok then configuration.merge(settings, saved) end
 end
 
 local function saveSettings()
@@ -39,6 +31,8 @@ local function saveSettings()
     if not file then return end
     file:write(json.encode(settings))
     file:close()
+    local bridge = presets.bridge()
+    if IsDefined(bridge) then bridge:SetHideInventoryWardrobe(settings.hideInventoryWardrobe) end
 end
 
 local function reset()
@@ -111,6 +105,7 @@ local function update(elapsed)
         if sessionReady then reset() end
         return
     end
+    if not sessionReady then bridge:SetHideInventoryWardrobe(settings.hideInventoryWardrobe) end
     sessionReady = true
     if pendingUninstall then
         pendingUninstall = false
@@ -215,3 +210,5 @@ registerForEvent("onDraw", function()
         end
     })
 end)
+
+return { applyBathroomCalibration = require("locations").applyBathroomCalibration }

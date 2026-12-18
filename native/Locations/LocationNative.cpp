@@ -29,6 +29,42 @@ void Read(CStackFrame *frame, Args &...args)
 	++frame->code;
 }
 
+void WriteAnchor(const Anchor &anchor, std::int32_t &source, Vector4 &position, Quaternion &orientation)
+{
+	source = static_cast<std::int32_t>(anchor.source);
+	const auto &p = anchor.position;
+	const auto &q = anchor.orientation;
+	position = Vector4{p[0], p[1], p[2], 1};
+	orientation = Quaternion{q[0], q[1], q[2], q[3]};
+}
+
+Anchor ReadAnchor(Vector4 position, Quaternion rotation)
+{
+	return {AnchorSource::Registry, {position.X, position.Y, position.Z}, {rotation.i, rotation.j, rotation.k, rotation.r}};
+}
+
+void Calibrate(IScriptable *, CStackFrame *frame, bool *result, const rtti::IType *)
+{
+	CName group, key;
+	bool hasPrompt{}, hasAnimation{};
+	Vector4 prompt, animation;
+	Quaternion promptRotation, animationRotation;
+	Read(frame, group, key, hasPrompt, prompt, promptRotation, hasAnimation, animation, animationRotation);
+	if (!result)
+		return;
+	*result = false;
+	try
+	{
+		*result = registry.Calibrate(ReadName(group), ReadName(key),
+		                             hasPrompt ? std::optional{ReadAnchor(prompt, promptRotation)} : std::nullopt,
+		                             hasAnimation ? std::optional{ReadAnchor(animation, animationRotation)} : std::nullopt);
+	}
+	catch (...)
+	{
+		Utilities::Log::Write(Utilities::LogLevel::Error, "Location calibration failed.");
+	}
+}
+
 void Lookup(IScriptable *, CStackFrame *frame, bool *result, const rtti::IType *)
 {
 	CName owner, group, key;
@@ -36,11 +72,15 @@ void Lookup(IScriptable *, CStackFrame *frame, bool *result, const rtti::IType *
 	Vector4 *position{};
 	Quaternion *orientation{};
 	CName *node{};
-	Read(frame, owner, group, key, kind, position, orientation, node);
+	std::int32_t *promptSource{}, *animationSource{};
+	Vector4 *prompt{}, *animation{};
+	Quaternion *promptRotation{}, *animationRotation{};
+	Read(frame, owner, group, key, kind, position, orientation, node,
+	     promptSource, prompt, promptRotation, animationSource, animation, animationRotation);
 	if (!result)
 		return;
 	*result = false;
-	if (!kind || !position || !orientation || !node)
+	if (!kind || !position || !orientation || !node || !promptSource || !prompt || !promptRotation || !animationSource || !animation || !animationRotation)
 		return;
 	try
 	{
@@ -53,6 +93,8 @@ void Lookup(IScriptable *, CStackFrame *frame, bool *result, const rtti::IType *
 		const auto &q = location->orientation;
 		*position = Vector4{p[0], p[1], p[2], 1};
 		*orientation = Quaternion{q[0], q[1], q[2], q[3]};
+		WriteAnchor(location->prompt, *promptSource, *prompt, *promptRotation);
+		WriteAnchor(location->animation, *animationSource, *animation, *animationRotation);
 		*result = true;
 	}
 	catch (...)
@@ -129,8 +171,15 @@ void RegisterMembers()
 	lookup->AddParam("Vector4", "position", true);
 	lookup->AddParam("Quaternion", "orientation", true);
 	lookup->AddParam("CName", "node", true);
+	lookup->AddParam("Int32", "promptSource", true);
+	lookup->AddParam("Vector4", "promptPosition", true);
+	lookup->AddParam("Quaternion", "promptOrientation", true);
+	lookup->AddParam("Int32", "animationSource", true);
+	lookup->AddParam("Vector4", "animationPosition", true);
+	lookup->AddParam("Quaternion", "animationOrientation", true);
 	lookup->SetReturnType("Bool");
 	type->RegisterFunction(lookup);
+	add("TXEX_CalibrateLocation", Calibrate, "Bool", {{"CName", "group"}, {"CName", "key"}, {"Bool", "hasPrompt"}, {"Vector4", "promptPosition"}, {"Quaternion", "promptOrientation"}, {"Bool", "hasAnimation"}, {"Vector4", "animationPosition"}, {"Quaternion", "animationOrientation"}});
 	add("TXEX_LocationKeys", Keys, "array:CName", {{"CName", "owner"}, {"CName", "group"}});
 	add("TXEX_RegisterLocation", Add, "Int32", {{"CName", "owner"}, {"CName", "group"}, {"CName", "key"}, {"Int32", "kind"}, {"Vector4", "position"}, {"Quaternion", "orientation"}, {"CName", "node"}, {"CName", "credential"}});
 }

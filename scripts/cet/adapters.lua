@@ -11,7 +11,7 @@ local choiceExpiry = 0
 local choiceBoard, choiceKey, choiceHandle, choiceProxy
 local playerSession, immersiveSession, pendingImmersive, refreshPlayer
 local storyFixture, showcaseActor, showcaseSeen
-local seatHandle, seatDeadline, nextNearby
+local seatHandle, seatDeadline
 
 local showerEntries = {
     elm_shower_stand1 = { elm_shower_stand1 = true },
@@ -190,18 +190,15 @@ end
 local function updateApartmentDevices(player)
     local devices = locations.devices()
     if not IsDefined(devices) then return false end
-    if clock >= (nextNearby or 0) then
-        nextNearby = clock + 1
-        devices:EnsureNearby(player)
-    end
+    devices:EnsureNearby(player)
     if not devices:HasPendingSeat() then return false end
     seatDeadline = seatDeadline or clock + 3
     if devices:ConfirmSeat() then
         if not seatHandle then
-            local fixture = locations.nearest(3, player:GetWorldPosition(), 2, 1)
-            seatHandle = clothing.begin(player, clothing.Toilet, locations.identity(fixture) or "ApartmentToilet", 40)
+            local identity = Game.NameToString(devices:CurrentSeatApartment()) .. ".Toilet"
+            seatHandle = clothing.begin(player, clothing.Toilet, identity, 40)
         end
-    elseif seatHandle or clock >= seatDeadline then
+    elseif not devices:SeatWorkspotActive() and (seatHandle or clock >= seatDeadline) then
         if seatHandle and seatHandle > 0 then clothing.finish(seatHandle, devices:CompletedSeat()) end
         devices:ClearSeat()
         seatHandle, seatDeadline = nil, nil
@@ -214,7 +211,7 @@ function M.reset()
     choiceBoard, choiceKey, choiceHandle, choiceProxy = nil, nil, nil, nil
     playerSession, immersiveSession, pendingImmersive, refreshPlayer = nil, nil, nil, nil
     storyFixture, showcaseActor, showcaseSeen = nil, nil, nil
-    seatHandle, seatDeadline, nextNearby = nil, nil, nil
+    seatHandle, seatDeadline = nil, nil
     locations.reset()
     choiceExpiry = 0
     if IsDefined(board) and listener then

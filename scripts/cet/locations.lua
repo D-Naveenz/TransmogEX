@@ -47,4 +47,30 @@ function M.identity(fixture)
     return fixture and Game.NameToString(fixture.group) .. "." .. Game.NameToString(fixture.key) or nil
 end
 
+local function finite(value)
+    return type(value) == "number" and value == value and math.abs(value) < math.huge
+end
+
+local function validPosition(position)
+    return type(position) == "table" and finite(position.x) and finite(position.y) and finite(position.z)
+end
+
+function M.applyBathroomCalibration(entry, prompt, animation, rotation, clear)
+    local slot = type(entry) == "number" and entry - 520701 or -1
+    if slot < 0 or slot >= #apartments * 2 or slot % 1 ~= 0 then return true end
+    local system = M.system()
+    if not IsDefined(system) then return false end
+    local apartment = CName.new(apartments[math.floor(slot / 2) + 1])
+    local key = CName.new(slot % 2 == 0 and "Toilet" or "TowelRack")
+    local hasPrompt = not clear and validPosition(prompt)
+    local hasAnimation = not clear and validPosition(animation) and type(rotation) == "table"
+        and finite(rotation.roll) and finite(rotation.pitch) and finite(rotation.yaw)
+    local promptPosition = hasPrompt and ToVector4(prompt) or Vector4.new()
+    local animationPosition = hasAnimation and ToVector4(animation) or Vector4.new()
+    local orientation = hasAnimation and ToEulerAngles(rotation):ToQuat() or Quaternion.new(0, 0, 0, 1)
+    system:ApplyBathroomCalibration(apartment, key, hasPrompt, promptPosition, Quaternion.new(0, 0, 0, 1),
+        hasAnimation, animationPosition, orientation)
+    return true
+end
+
 return M

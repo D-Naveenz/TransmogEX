@@ -4,6 +4,7 @@ local M = {}
 
 local state = {}
 local gameGroup, gameSetting = "/gameplay/misc", "CensorNudity"
+local accent = { 0.12, 0.33, 0.37, 1.0 }
 
 function M.reset()
     state = {}
@@ -73,6 +74,13 @@ local function button(label, enabled)
     return enabled and clicked
 end
 
+local function toggleRow(label, selected)
+    if selected then ImGui.PushStyleColor(ImGuiCol.Button, table.unpack(accent)) end
+    local clicked = ImGui.Button(label, -1, 0)
+    if selected then ImGui.PopStyleColor(1) end
+    return clicked
+end
+
 local function drawShowerSelector(ctx, entries)
     local selected = ctx.ready and presets.showerPreset()
     local title = selected and presets.info(selected)
@@ -80,7 +88,7 @@ local function drawShowerSelector(ctx, entries)
     if ImGui.BeginCombo("Outfit", title and title.displayName or "Nude") then
         for _, entry in ipairs(entries) do
             local label = entry.displayName:gsub("##", "# #")
-            if ImGui.Selectable(label .. "##shower" .. presets.name(entry.id), entry.id == selected) then
+            if ImGui.Selectable(label .. "##shower" .. presets.name(entry.id)) then
                 ctx.queue("shower", entry.id)
             end
         end
@@ -113,7 +121,7 @@ local function drawFeatures(ctx, entries, censor)
             if hidden ~= nil then
                 local label = icon(hidden and "EyeOff" or "Eye", group.label)
                 ImGui.PushID(group.key)
-                if ImGui.Selectable(label, hidden) then
+                if toggleRow(label, hidden) then
                     ctx.settings.toiletSlots[group.key] = not hidden
                     ctx.save()
                 end
@@ -170,7 +178,7 @@ local function drawPresets(ctx, entries)
             local text = entry.displayName:gsub("##", "# #")
             local label = entry.isLocked and icon("Lock", text) or text
             if entry.isLocked and label == text then label = "[Locked] " .. label end
-            if ImGui.Selectable(label .. "##preset" .. key, entry.id == state.selected) then
+            if toggleRow(label .. "##preset" .. key, entry.id == state.selected) then
                 state.selected, state.form, state.message = entry.id, nil, nil
             end
         end
@@ -192,6 +200,8 @@ local function drawPresets(ctx, entries)
 end
 
 local function drawSettings(ctx, censor)
+    checkbox(ctx, "hideInventoryWardrobe", "Hide wardrobe in the inventory window")
+    ImGui.Separator()
     ImGui.Text("Nudity censorship")
     if button(censor and "Turn censorship off" or "Turn censorship on", censor ~= nil) then
         ctx.queue("censor", nil, not censor)
@@ -234,17 +244,42 @@ local function drawTabs(ctx)
     ImGui.EndTabBar()
 end
 
+local surface = { 0.08, 0.13, 0.15, 1.0 }
+local panel = { 0.10, 0.20, 0.23, 1.0 }
+local hover = { 0.16, 0.42, 0.46, 1.0 }
+local active = { 0.18, 0.49, 0.53, 1.0 }
+local colors = {
+    Text = { 0.88, 0.94, 0.95, 1.0 },
+    TextDisabled = { 0.48, 0.60, 0.62, 1.0 },
+    WindowBg = { 0.055, 0.085, 0.10, 0.98 },
+    ChildBg = surface, PopupBg = surface,
+    Border = { 0.23, 0.35, 0.38, 1.0 },
+    TitleBg = panel, TitleBgActive = accent, TitleBgCollapsed = panel,
+    FrameBg = panel, FrameBgHovered = accent, FrameBgActive = hover,
+    Header = accent, HeaderHovered = hover, HeaderActive = active,
+    Button = panel, ButtonHovered = hover, ButtonActive = active,
+    Tab = panel, TabHovered = hover, TabActive = accent, TabSelected = accent,
+    TabUnfocused = surface, TabUnfocusedActive = panel, TabDimmed = surface, TabDimmedSelected = panel,
+    CheckMark = { 0.45, 0.89, 0.89, 1.0 },
+    ScrollbarBg = surface, ScrollbarGrab = accent, ScrollbarGrabHovered = hover, ScrollbarGrabActive = active,
+    Separator = panel, SeparatorHovered = hover, SeparatorActive = active,
+    ResizeGrip = panel, ResizeGripHovered = hover, ResizeGripActive = active,
+    TextSelectedBg = accent, NavHighlight = active, NavCursor = active
+}
+
 function M.draw(ctx)
-    ImGui.PushStyleColor(ImGuiCol.WindowBg, 0.065, 0.085, 0.10, 0.98)
-    ImGui.PushStyleColor(ImGuiCol.TitleBgActive, 0.08, 0.22, 0.25, 1.0)
-    ImGui.PushStyleColor(ImGuiCol.Header, 0.13, 0.29, 0.32, 1.0)
-    ImGui.PushStyleColor(ImGuiCol.HeaderHovered, 0.16, 0.40, 0.43, 1.0)
-    ImGui.PushStyleColor(ImGuiCol.Button, 0.13, 0.29, 0.32, 1.0)
-    ImGui.PushStyleColor(ImGuiCol.ButtonHovered, 0.16, 0.40, 0.43, 1.0)
+    local count = 0
+    for name, color in pairs(colors) do
+        local key = ImGuiCol[name]
+        if key ~= nil then
+            ImGui.PushStyleColor(key, table.unpack(color))
+            count = count + 1
+        end
+    end
     ImGui.SetNextWindowSize(520, 530, ImGuiCond.FirstUseEver)
     if ImGui.Begin("TransmogEX") then drawTabs(ctx) end
     ImGui.End()
-    ImGui.PopStyleColor(6)
+    ImGui.PopStyleColor(count)
 end
 
 return M

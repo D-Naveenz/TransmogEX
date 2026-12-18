@@ -14,6 +14,26 @@ int main()
 		return 1;
 	}
 
+	const auto rack = registry.Find("TXEX", "H10", "TowelRack").value();
+	const auto toilet = registry.Find("TXEX", "H10", "Toilet").value();
+	auto prompt = rack.prompt;
+	prompt.position[2] += 0.25f;
+	auto seat = toilet.animation;
+	seat.position[2] += 0.10f;
+	if (rack.prompt.source != AnchorSource::Registry || rack.position == rack.prompt.position || toilet.prompt.source != AnchorSource::Engine || toilet.animation.source != AnchorSource::Registry || !registry.Calibrate("H10", "TowelRack", prompt, std::nullopt) || !registry.Calibrate("H10", "Toilet", prompt, seat))
+		return 1;
+	const auto adjusted = registry.Find("TXEX", "H10", "Toilet").value();
+	if (adjusted.position != toilet.position || adjusted.prompt != toilet.prompt || adjusted.animation != seat || registry.Find("TXEX", "H10", "TowelRack")->prompt != prompt)
+		return 1;
+	for (const auto &fixture : registry.List("TXEX", "H10"))
+	{
+		if (fixture.key == "Toilet" && fixture != adjusted)
+			return 1;
+	}
+	prompt.position[2] = std::numeric_limits<float>::quiet_NaN();
+	if (registry.Calibrate("H10", "TowelRack", prompt, std::nullopt) || registry.Find("TXEX", "H10", "TowelRack") != rack || !registry.Calibrate("H10", "Toilet", std::nullopt, std::nullopt) || registry.Find("TXEX", "H10", "Toilet") != toilet || registry.Calibrate("H10", "Wardrobe", std::nullopt, seat))
+		return 1;
+
 	Location entry{"Example", "Loft", "Toilet", Kind::Toilet, {1, 2, 3}};
 	if (registry.Register(entry, 10) != Registration::Added || registry.Register(entry, 10) != Registration::AlreadyRegistered || registry.Register(entry, 11) != Registration::Denied || registry.Find("Example", "Loft", "Toilet") != entry || registry.List("Example", "Loft") != std::vector{entry})
 	{

@@ -61,7 +61,7 @@ add_subdirectory(native)
 
 install(DIRECTORY scripts/cet/
   DESTINATION bin/x64/plugins/cyber_engine_tweaks/mods/TransmogEX
-  CONFIGURATIONS Release FILES_MATCHING PATTERN "*.lua")
+  CONFIGURATIONS Release FILES_MATCHING PATTERN "*.lua" PATTERN "TransmogEX.json")
 install(FILES input/TransmogEX.xml DESTINATION r6/input CONFIGURATIONS Release)
 install(FILES
   compatibility/EquipmentEx/EquipmentEx.reds
@@ -75,7 +75,11 @@ if(BUILD_TESTING)
       COMMAND "${TRANSMOGEX_LUA}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/cet/clothing.lua")
     add_test(NAME transmogex.presets
       COMMAND "${TRANSMOGEX_LUA}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/cet/presets.lua")
-    set_tests_properties(transmogex.clothing transmogex.presets
+    add_test(NAME transmogex.window
+      COMMAND "${TRANSMOGEX_LUA}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/cet/window.lua")
+    add_test(NAME transmogex.calibration
+      COMMAND "${TRANSMOGEX_LUA}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/cet/calibration.lua")
+    set_tests_properties(transmogex.clothing transmogex.presets transmogex.window transmogex.calibration
       PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
   endif()
 endif()
