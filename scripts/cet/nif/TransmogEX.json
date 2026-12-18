@@ -12,15 +12,15 @@
         "w": 1
       },
       "workspotPosition": {
-        "x": -1378.9633,
-        "y": 1277.7616,
+        "x": -1379.42155,
+        "y": 1277.80169,
         "z": 123.1249,
         "w": 1
       },
       "workspotRotation": {
         "roll": 0,
         "pitch": 0,
-        "yaw": -95.00007
+        "yaw": 84.99993
       },
       "worldIconRange": 5,
       "interactionRange": 1.8,

@@ -1,13 +1,13 @@
 module TransmogEX.Locations
 
 import EquipmentEx.OutfitSystem
+import TransmogEX.Diagnostics.Info
 import TransmogEX.Wardrobe.{PresetInfo, WardrobeSystem}
 
 public class TXEX_ApartmentAction extends ActionBool {
   public let kind: Int32;
   public let preset: CName;
   public let page: Int32;
-  public let apartment: CName;
 
   public func SetupChoice(kind: Int32, label: String, preset: CName, page: Int32) {
     this.kind = kind;
@@ -20,19 +20,29 @@ public class TXEX_ApartmentAction extends ActionBool {
     this.interactionChoice.caption = label;
     InteractionChoiceCaption.Clear(this.interactionChoice.captionParts);
     InteractionChoiceCaption.AddTextPart(this.interactionChoice.captionParts, label);
-    let icon = TweakDBInterface.GetChoiceCaptionIconPartRecord(kind == 3
-      ? ApartmentDevices.ToiletIcon() : ApartmentDevices.OutfitIcon());
+    let icon = TweakDBInterface.GetChoiceCaptionIconPartRecord(ApartmentDevices.OutfitIcon());
     if IsDefined(icon) {
       InteractionChoiceCaption.AddPartFromRecord(this.interactionChoice.captionParts, icon);
     }
   }
-
-
 }
 
 private class ApartmentWorkspotInstaller extends ScriptableService {
   private cb func OnLoad() {
-    GameInstance.GetCallbackSystem().RegisterCallback(n"Entity/Assemble", this, n"OnAssemble");
+    let callbacks = GameInstance.GetCallbackSystem();
+    callbacks.RegisterCallback(n"Entity/Assemble", this, n"OnAssemble");
+    callbacks.RegisterCallback(n"Entity/AfterAttach", this, n"OnToiletAttached")
+      .AddTarget(EntityTarget.Type(n"Toilet"));
+  }
+
+  private cb func OnToiletAttached(event: ref<EntityLifecycleEvent>) {
+    let toilet = event.GetEntity() as Toilet;
+    if IsDefined(toilet) {
+      let devices = ApartmentDevices.Get(toilet.GetGame());
+      if IsDefined(devices) {
+        devices.TrackToilet(toilet);
+      }
+    }
   }
 
   private cb func OnAssemble(event: ref<EntityLifecycleEvent>) {
@@ -41,6 +51,13 @@ private class ApartmentWorkspotInstaller extends ScriptableService {
       ApartmentDevices.InstallSeat(entity);
     }
   }
+}
+
+private class ApartmentFlushTarget {
+  public let toilet: wref<Toilet>;
+  public let apartment: CName;
+  public let interaction: wref<InteractionComponent>;
+  public let suspended: Bool;
 }
 
 public class ApartmentDevices extends ScriptableSystem {
@@ -64,6 +81,7 @@ public class ApartmentDevices extends ScriptableSystem {
   private let cachedQuickPresets: array<CName>;
   private let quickRevision: Int32;
   private let quickReady: Bool;
+  private let flushTargets: array<ref<ApartmentFlushTarget>>;
 
   public static func OutfitIcon() -> TweakDBID {
     let clothing = t"ChoiceCaptionParts.ClothesIcon";
@@ -81,9 +99,7 @@ public class ApartmentDevices extends ScriptableSystem {
     GameInstance.GetScriptableSystemsContainer(game).Get(n"TransmogEX.Locations.ApartmentDevices") as ApartmentDevices;
 
   public static func SeatResource() -> ResRef {
-    let playerBench = r"base\\workspots\\quest\\main_quests\\part1\\q103\\q103_03_rogue\\q103__player__sit_bench_lean_back__sit_around__01.workspot";
-    return GameInstance.GetResourceDepot().ResourceExists(playerBench) ? playerBench
-      : r"base\\workspots\\common\\bench\\generic__sit_bench_lean_back__sit_around__01.workspot";
+    return r"base\\workspots\\common\\bench\\generic__sit_bench_lean_back__sit_around__01.workspot";
   }
 
   public static func InstallSeat(entity: ref<Entity>) {
@@ -179,6 +195,8 @@ public class ApartmentDevices extends ScriptableSystem {
         }
       }
     }
+    this.TryStartSeat();
+    this.SuspendNativeFlushPrompts();
     this.UpdatePrompt(player, presets);
     let nativeVisible = this.NativePromptActive();
     if NotEquals(nativeVisible, this.nativePromptVisible) {
@@ -190,6 +208,10 @@ public class ApartmentDevices extends ScriptableSystem {
   private func EnsureSeatMarker(entities: ref<DynamicEntitySystem>, fixture: ref<LocationInfo>) {
     let tag = ApartmentDevices.SeatTag(fixture.group);
     if entities.IsPopulated(tag) {
+      let marker = entities.GetEntity(entities.GetTaggedID(tag)) as GameObject;
+      if IsDefined(marker) && !IsDefined(marker.FindComponentByName(n"TXEX_Seat")) {
+        ApartmentDevices.InstallSeat(marker);
+      }
       return;
     }
     let spec = new DynamicEntitySpec();
@@ -197,7 +219,7 @@ public class ApartmentDevices extends ScriptableSystem {
     spec.position = fixture.animation.position;
     spec.orientation = fixture.animation.orientation;
     spec.tags = [tag, n"TXEX_BenchSeat"];
-    spec.spawnInView = true;
+    spec.alwaysSpawned = true;
     spec.active = true;
     let id = entities.CreateEntity(spec);
     if EntityID.IsDefined(id) {
@@ -215,17 +237,65 @@ public class ApartmentDevices extends ScriptableSystem {
     ArrayClear(this.handles);
   }
 
-  public func FindNativeToilet(id: EntityID) -> CName {
-    let entity = GameInstance.FindEntityByID(this.GetGameInstance(), id) as Toilet;
-    if IsDefined(entity) {
-      for fixture in this.fixtures {
-        if fixture.kind == 3 && Equals(fixture.prompt.source, AnchorSource.Engine)
-          && Vector4.Distance(entity.GetWorldPosition(), fixture.position) < 0.50 {
-          return fixture.group;
-        }
+  public func TrackToilet(toilet: ref<Toilet>) {
+    let component = toilet.FindComponentByName(n"interaction") as InteractionComponent;
+    let locations = LocationSystem.Get(this.GetGameInstance());
+    if !IsDefined(component) || !IsDefined(locations) {
+      return;
+    }
+    for recorded in this.flushTargets {
+      if recorded.toilet == toilet {
+        return;
       }
     }
-    return n"";
+    for apartment in [n"H10", n"Japantown"] {
+      let fixture = locations.GetApartmentLocation(apartment, n"Toilet");
+      if IsDefined(fixture) && Vector4.Distance(toilet.GetWorldPosition(), fixture.position) < 0.75 {
+        let target = new ApartmentFlushTarget();
+        target.apartment = apartment;
+        target.toilet = toilet;
+        target.interaction = component;
+        ArrayPush(this.flushTargets, target);
+        return;
+      }
+    }
+  }
+
+  private func FindFlushTarget(apartment: CName) -> ref<ApartmentFlushTarget> {
+    for target in this.flushTargets {
+      if Equals(target.apartment, apartment) && IsDefined(target.toilet) && target.suspended {
+        return target;
+      }
+    }
+    return null;
+  }
+
+  public func OwnsFlushPrompt(toilet: ref<Toilet>) -> Bool {
+    for target in this.flushTargets {
+      if target.toilet == toilet {
+        return target.suspended;
+      }
+    }
+    return false;
+  }
+
+  private func SuspendNativeFlushPrompts() {
+    for target in this.flushTargets {
+      if IsDefined(target.interaction) && !target.suspended {
+        target.interaction.Toggle(false);
+        target.suspended = true;
+        Info("Toilet", NameToString(target.apartment) + " stock prompt suspended");
+      }
+    }
+  }
+
+  private func RestoreNativeFlushPrompts() {
+    for target in this.flushTargets {
+      if IsDefined(target.interaction) && target.suspended {
+        target.interaction.Toggle(true);
+      }
+      target.suspended = false;
+    }
   }
 
   public func RenderPrompt(data: DialogChoiceHubs) -> DialogChoiceHubs {
@@ -299,8 +369,7 @@ public class ApartmentDevices extends ScriptableSystem {
     let best: ref<LocationInfo>;
     let bestDot = 0.78;
     for fixture in this.fixtures {
-      if Equals(fixture.prompt.source, AnchorSource.Registry)
-        && (fixture.kind == 4 && hasPresets || fixture.kind == 3 && this.CanOfferSeat(fixture.group)) {
+      if fixture.kind == 4 && hasPresets || fixture.kind == 3 && this.CanOfferSeat() {
         let delta = fixture.prompt.position - origin;
         delta.W = 0.0;
         let dot = Vector4.Dot(Vector4.Normalize(delta), forward);
@@ -321,7 +390,7 @@ public class ApartmentDevices extends ScriptableSystem {
       this.rackOffset = 0;
       this.BuildPrompt(presets);
     } else {
-      if IsDefined(next) && next.kind == 4 {
+      if IsDefined(next) {
         this.BuildPrompt(presets);
       }
     }
@@ -338,8 +407,11 @@ public class ApartmentDevices extends ScriptableSystem {
       if this.focused.kind == 3 {
         this.hub.title = "Toilet";
         this.AddPromptRow("Use toilet", ApartmentDevices.ToiletIcon());
+        if IsDefined(this.FindFlushTarget(this.focused.group)) {
+          this.AddPromptRow("Flush", t"ChoiceCaptionParts.UseIcon");
+        }
       } else {
-        this.hub.title = "TransmogEX Wardrobe";
+        this.hub.title = "Towel Rack";
         let wardrobe = WardrobeSystem.Get(this.GetGameInstance());
         let nude = wardrobe.ResolvePresetId(n"TXEX.NUDE");
         let i = 0;
@@ -407,40 +479,50 @@ public class ApartmentDevices extends ScriptableSystem {
       && OutfitSystem.GetInstance(this.GetGameInstance()).LoadOutfit(id);
   }
 
-  public func CanOfferSeat(apartment: CName) -> Bool {
-    if !this.toiletsEnabled || this.HasPendingSeat() {
-      return false;
-    }
-    let entities = GameInstance.GetDynamicEntitySystem();
-    let device = entities.GetEntity(entities.GetTaggedID(ApartmentDevices.SeatTag(apartment))) as GameObject;
-    return IsDefined(device) && IsDefined(device.FindComponentByName(n"TXEX_Seat"));
-  }
+  public func CanOfferSeat() -> Bool = !this.HasPendingSeat();
 
   public func StartToilet(player: ref<PlayerPuppet>, apartment: CName) {
     let game = this.GetGameInstance();
     let spots = GameInstance.GetWorkspotSystem(game);
     let fixture = LocationSystem.Get(game).GetApartmentLocation(apartment, n"Toilet");
-    if !IsDefined(player) || !IsDefined(fixture) || !this.CanOfferSeat(apartment) || spots.IsActorInWorkspot(player)
+    if !IsDefined(player) || !IsDefined(fixture) || !this.CanOfferSeat() || spots.IsActorInWorkspot(player)
       || player.IsDead() || player.IsInCombat() || Vector4.Distance(player.GetWorldPosition(), fixture.position) > 2.5 {
       return;
     }
-    let entities = GameInstance.GetDynamicEntitySystem();
-    let id = entities.GetTaggedID(ApartmentDevices.SeatTag(apartment));
-    let device = entities.GetEntity(id) as GameObject;
-    this.selectedDevice = id;
     this.seatGroup = apartment;
     this.seatedPlayer = player;
     this.sitConfirmed = false;
     this.exitRequested = false;
-    this.seatStarted = true;
     this.focused = null;
     this.BuildPrompt(this.QuickPresets());
     player.RegisterInputListener(this, n"TXEX_LeaveToilet");
-    spots.PlayInDeviceSimple(device, player, false, n"TXEX_Seat", n"TXEX_Seat", n"", 0.0,
+    Info("Toilet", NameToString(apartment) + " seat requested");
+    this.TryStartSeat();
+  }
+
+  private func TryStartSeat() {
+    if !IsDefined(this.seatedPlayer) || this.seatStarted || this.exitRequested || !this.toiletsEnabled {
+      return;
+    }
+    let game = this.GetGameInstance();
+    let spots = GameInstance.GetWorkspotSystem(game);
+    if spots.IsActorInWorkspot(this.seatedPlayer) {
+      return;
+    }
+    let entities = GameInstance.GetDynamicEntitySystem();
+    let id = entities.GetTaggedID(ApartmentDevices.SeatTag(this.seatGroup));
+    let device = entities.GetEntity(id) as GameObject;
+    if !IsDefined(device) || !IsDefined(device.FindComponentByName(n"TXEX_Seat")) {
+      return;
+    }
+    this.selectedDevice = id;
+    this.seatStarted = true;
+    Info("Toilet", NameToString(this.seatGroup) + " bench playback requested");
+    spots.PlayInDeviceSimple(device, this.seatedPlayer, false, n"TXEX_Seat", n"TXEX_Seat", n"", 0.0,
       WorkspotSlidingBehaviour.SlideActorAndRotateDevice);
   }
 
-  public func HasPendingSeat() -> Bool = this.seatStarted;
+  public func HasPendingSeat() -> Bool = IsNameValid(this.seatGroup);
 
   public func CurrentSeatApartment() -> CName = this.seatGroup;
 
@@ -449,8 +531,9 @@ public class ApartmentDevices extends ScriptableSystem {
       return false;
     }
     if GameInstance.GetWorkspotSystem(this.GetGameInstance()).IsActorInWorkspot(this.seatedPlayer) {
-      if !this.exitRequested {
+      if !this.exitRequested && !this.sitConfirmed {
         this.sitConfirmed = true;
+        Info("Toilet", NameToString(this.seatGroup) + " workspot active");
       }
       return this.sitConfirmed && !this.exitRequested;
     }
@@ -467,7 +550,11 @@ public class ApartmentDevices extends ScriptableSystem {
     let type = ListenerAction.GetType(action);
     if IsDefined(this.seatedPlayer) && Equals(name, n"TXEX_LeaveToilet") && Equals(type, gameinputActionType.BUTTON_RELEASED) {
       this.exitRequested = true;
-      GameInstance.GetWorkspotSystem(this.GetGameInstance()).StopInDevice(this.seatedPlayer);
+      if this.seatStarted {
+        GameInstance.GetWorkspotSystem(this.GetGameInstance()).StopInDevice(this.seatedPlayer);
+      } else {
+        this.ClearSeat();
+      }
       ListenerActionConsumer.Consume(consumer);
       return true;
     }
@@ -497,7 +584,17 @@ public class ApartmentDevices extends ScriptableSystem {
       return false;
     }
     if this.focused.kind == 3 {
-      this.StartToilet(this.promptPlayer, this.focused.group);
+      if this.cursor == 0 {
+        this.StartToilet(this.promptPlayer, this.focused.group);
+      } else {
+        let target = this.FindFlushTarget(this.focused.group);
+        if IsDefined(target) && this.cursor == 1 {
+          let state = target.toilet.GetDevicePS();
+          if IsDefined(state) {
+            state.TXEX_QueueFlush(this.promptPlayer);
+          }
+        }
+      }
     } else {
       if this.cursor < ArraySize(this.rackRows) {
         let id = this.rackRows[this.cursor];
@@ -514,8 +611,13 @@ public class ApartmentDevices extends ScriptableSystem {
   }
 
   public func ClearSeat() {
+    if this.HasPendingSeat() && !this.sitConfirmed && !this.exitRequested {
+      Info("Toilet", NameToString(this.seatGroup) + (this.seatStarted ? " workspot did not start" : " bench marker unavailable"));
+    }
     if IsDefined(this.seatedPlayer) {
-      GameInstance.GetWorkspotSystem(this.GetGameInstance()).StopInDevice(this.seatedPlayer);
+      if this.seatStarted {
+        GameInstance.GetWorkspotSystem(this.GetGameInstance()).StopInDevice(this.seatedPlayer);
+      }
       this.seatedPlayer.UnregisterInputListener(this);
       if this.seatedPlayer == this.promptPlayer {
         this.promptPlayer.RegisterInputListener(this, n"ChoiceApply");
@@ -539,6 +641,7 @@ public class ApartmentDevices extends ScriptableSystem {
     this.focused = null;
     this.BuildPrompt(this.rackRows);
     this.ClearMarkers();
+    this.RestoreNativeFlushPrompts();
     this.nativePromptVisible = false;
     this.quickReady = false;
     ArrayClear(this.cachedQuickPresets);
@@ -554,51 +657,33 @@ public class ApartmentDevices extends ScriptableSystem {
 @wrapMethod(ToiletControllerPS)
 public func GetActions(out actions: array<ref<DeviceAction>>, context: GetActionsContext) -> Bool {
   let result = wrappedMethod(actions, context);
-  if NotEquals(context.requestType, gamedeviceRequestType.Direct) {
-    return result;
-  }
-  let canFlush = false;
-  for action in actions {
-    if IsDefined(action as Flush) {
-      canFlush = true;
-      break;
-    }
-  }
-  if !canFlush {
-    return result;
-  }
   let game = this.GetGameInstance();
-  let player = GetPlayer(game);
+  let toilet = GameInstance.FindEntityByID(game, PersistentID.ExtractEntityID(this.GetID())) as Toilet;
   let devices = ApartmentDevices.Get(game);
-  if !IsDefined(devices) || !IsDefined(player) || context.processInitiatorObject != player
-    || player.IsDead() || player.IsInCombat() {
-    return result;
-  }
-  let apartment = devices.FindNativeToilet(PersistentID.ExtractEntityID(this.GetID()));
-  if IsNameValid(apartment) && devices.CanOfferSeat(apartment) {
-    let action = new TXEX_ApartmentAction();
-    action.clearanceLevel = 2;
-    action.SetUp(this);
-    action.SetExecutor(player);
-    action.SetupChoice(3, "Use toilet", n"", 0);
-    action.apartment = apartment;
-    ArrayPush(actions, action);
-    return true;
+  if IsDefined(toilet) && IsDefined(devices) {
+    devices.TrackToilet(toilet);
+    if devices.OwnsFlushPrompt(toilet) {
+      let i = ArraySize(actions) - 1;
+      while i >= 0 {
+        if IsDefined(actions[i] as Flush) {
+          ArrayErase(actions, i);
+        }
+        i -= 1;
+      }
+    }
   }
   return result;
 }
 
 @addMethod(ToiletControllerPS)
-public func OnTXEX_ApartmentAction(event: ref<TXEX_ApartmentAction>) -> EntityNotificationType {
-  let game = this.GetGameInstance();
-  let player = GetPlayer(game);
-  let devices = ApartmentDevices.Get(game);
-  if IsDefined(devices) && IsDefined(player) && event.GetExecutor() == player
-    && Equals(event.apartment, devices.FindNativeToilet(PersistentID.ExtractEntityID(this.GetID()))) {
-    devices.StartToilet(player, event.apartment);
+public func TXEX_QueueFlush(player: ref<PlayerPuppet>) {
+  if this.m_isFlushing || !IsDefined(player) {
+    return;
   }
-  this.UseNotifier(event);
-  return EntityNotificationType.DoNotNotifyEntity;
+  let action = this.ActionFlush();
+  action.SetExecutor(player);
+  GameInstance.GetPersistencySystem(this.GetGameInstance()).QueuePSEvent(this.GetID(), this.GetClassName(), action);
+  Info("Toilet", "vanilla flush action queued");
 }
 
 @addField(WardrobeControllerPS)

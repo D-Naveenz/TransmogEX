@@ -29,7 +29,7 @@ Open **Features** in the TransmogEX CET window to choose a shower preset and tog
 
 Native Interactions Framework 1.1.5 can edit bathroom anchors for all five apartments. In the CET mods directory, copy `TransmogEX/nif/transmogex_calibration.lua` to `nativeInteractions/modules/classes/interactions/`. Copy `TransmogEX/nif/TransmogEX.json` to `nativeInteractions/projects/` for the initial setup. Keep the edited JSON when updating TransmogEX.
 
-In the NIF editor, use **Icon Position** to adjust a freestanding prompt and **Workspot Position** and **Workspot Orientation** to adjust the animation. H10 and Japantown use the native **Flush** trigger. For these two fixtures, adjust the workspot fields. TransmogEX supplies the gameplay choices and ships default placement for games without NIF.
+In the NIF editor, use **Icon Position** to adjust a freestanding prompt and **Workspot Position** and **Workspot Orientation** to adjust the animation. At H10 and Japantown, the **Toilet** menu also offers the game’s original **Flush** action. TransmogEX ships default placement for games without NIF.
 
 ## Uninstall
 

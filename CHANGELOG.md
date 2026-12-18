@@ -4,6 +4,10 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ## Unreleased
 
+- Use a dedicated **Toilet** menu at apartment fixtures. At H10 and Japantown, its **Flush** row runs the original game action and replaces the standalone prompt.
+
+- Label the apartment outfit rack **Towel Rack**. Offer **Use toilet** as soon as the stock flush trigger is available, then wait for the bench workspot to load. Move the H10 seat anchor from the fixture origin over the bowl.
+
 - Restore Equipment-EX Inventory wardrobe access by default, with a CET setting to hide it. Queued preset edits still open at physical wardrobes.
 - Use a dark teal CET theme and save toilet clothing toggles once per click.
 - Add direct outfit choices after **Open Wardrobe** and at dedicated towel-rack prompts. Append **Use toilet** to supported vanilla flush actions and use standalone prompts for the other apartment toilets.

@@ -191,8 +191,11 @@ local function updateApartmentDevices(player)
     local devices = locations.devices()
     if not IsDefined(devices) then return false end
     devices:EnsureNearby(player)
-    if not devices:HasPendingSeat() then return false end
-    seatDeadline = seatDeadline or clock + 3
+    if not devices:HasPendingSeat() then
+        seatDeadline = nil
+        return false
+    end
+    seatDeadline = seatDeadline or clock + 5
     if devices:ConfirmSeat() then
         if not seatHandle then
             local identity = Game.NameToString(devices:CurrentSeatApartment()) .. ".Toilet"

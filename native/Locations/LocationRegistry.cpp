@@ -66,11 +66,16 @@ const auto builtIn = []
 			approach[0] -= 0.55f * (2 * z * w);
 			approach[1] += 0.55f * (1 - 2 * z * z);
 			approach[2] += 0.75f;
-			const auto source = fixture.group == "H10" || fixture.group == "Japantown"
-			                        ? AnchorSource::Engine
-			                        : AnchorSource::Registry;
-			fixture.prompt = {source, approach, fixture.orientation};
+			fixture.prompt = {AnchorSource::Registry, approach, fixture.orientation};
 			fixture.animation = {AnchorSource::Registry, fixture.position, {0, 0, w, -z}};
+			if (fixture.group == "H10")
+			{
+				// The kitsch bowl projects along local +Y. Keep the bench root at floor height.
+				constexpr float bowlCenter = 0.46f;
+				fixture.animation.position[0] -= bowlCenter * (2 * z * w);
+				fixture.animation.position[1] += bowlCenter * (1 - 2 * z * z);
+				fixture.animation.orientation = fixture.orientation;
+			}
 		}
 	}
 	return fixtures;

@@ -16,14 +16,22 @@ int main()
 
 	const auto rack = registry.Find("TXEX", "H10", "TowelRack").value();
 	const auto toilet = registry.Find("TXEX", "H10", "Toilet").value();
+	const auto bowlOffset = toilet.position[0] - toilet.animation.position[0];
+	if (bowlOffset < 0.40f || bowlOffset > 0.50f || toilet.animation.orientation != toilet.orientation || toilet.animation.position[2] != toilet.position[2])
+	{
+		std::cerr << "H10's workspot must face outward from the bowl at floor height.\n";
+		return 1;
+	}
 	auto prompt = rack.prompt;
 	prompt.position[2] += 0.25f;
+	auto toiletPrompt = toilet.prompt;
+	toiletPrompt.position[1] += 0.25f;
 	auto seat = toilet.animation;
 	seat.position[2] += 0.10f;
-	if (rack.prompt.source != AnchorSource::Registry || rack.position == rack.prompt.position || toilet.prompt.source != AnchorSource::Engine || toilet.animation.source != AnchorSource::Registry || !registry.Calibrate("H10", "TowelRack", prompt, std::nullopt) || !registry.Calibrate("H10", "Toilet", prompt, seat))
+	if (rack.prompt.source != AnchorSource::Registry || rack.position == rack.prompt.position || toilet.prompt.source != AnchorSource::Registry || toilet.animation.source != AnchorSource::Registry || !registry.Calibrate("H10", "TowelRack", prompt, std::nullopt) || !registry.Calibrate("H10", "Toilet", toiletPrompt, seat))
 		return 1;
 	const auto adjusted = registry.Find("TXEX", "H10", "Toilet").value();
-	if (adjusted.position != toilet.position || adjusted.prompt != toilet.prompt || adjusted.animation != seat || registry.Find("TXEX", "H10", "TowelRack")->prompt != prompt)
+	if (adjusted.position != toilet.position || adjusted.prompt != toiletPrompt || adjusted.animation != seat || registry.Find("TXEX", "H10", "TowelRack")->prompt != prompt)
 		return 1;
 	for (const auto &fixture : registry.List("TXEX", "H10"))
 	{
