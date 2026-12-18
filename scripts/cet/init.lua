@@ -139,6 +139,7 @@ local function update(elapsed)
 end
 
 registerForEvent("onUpdate", function(dt)
+    if sessionReady then adapters.watchToilet() end
     tick = tick + dt
     if tick < 0.10 then return end
     local elapsed = tick

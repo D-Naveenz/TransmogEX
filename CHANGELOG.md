@@ -4,6 +4,10 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ## Unreleased
 
+- Show the interaction button hint only on the selected toilet or towel-rack menu row.
+
+- Ground apartment toilet workspots against the bathroom floor, allow free look during the sit, and recover to V's approach point if the animation moves V out of bounds.
+
 - Use a dedicated **Toilet** menu at apartment fixtures. At H10 and Japantown, its **Flush** row runs the original game action and replaces the standalone prompt.
 
 - Label the apartment outfit rack **Towel Rack**. Offer **Use toilet** as soon as the stock flush trigger is available, then wait for the bench workspot to load. Move the H10 seat anchor from the fixture origin over the bowl.

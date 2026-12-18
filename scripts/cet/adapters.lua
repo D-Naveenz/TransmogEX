@@ -11,7 +11,7 @@ local choiceExpiry = 0
 local choiceBoard, choiceKey, choiceHandle, choiceProxy
 local playerSession, immersiveSession, pendingImmersive, refreshPlayer
 local storyFixture, showcaseActor, showcaseSeen
-local seatHandle, seatDeadline
+local seatHandle, seatDeadline, seatWatch, seatEndedAt
 
 local showerEntries = {
     elm_shower_stand1 = { elm_shower_stand1 = true },
@@ -187,24 +187,37 @@ local function updatePlayer(player, bridge, workspots)
     refreshPlayer = nil
 end
 
+function M.watchToilet()
+    if IsDefined(seatWatch) then seatWatch:CheckSeatPosition() end
+end
+
 local function updateApartmentDevices(player)
     local devices = locations.devices()
     if not IsDefined(devices) then return false end
     devices:EnsureNearby(player)
     if not devices:HasPendingSeat() then
-        seatDeadline = nil
+        seatDeadline, seatWatch, seatEndedAt = nil, nil, nil
         return false
     end
+    seatWatch = devices
+    M.watchToilet()
     seatDeadline = seatDeadline or clock + 5
     if devices:ConfirmSeat() then
         if not seatHandle then
             local identity = Game.NameToString(devices:CurrentSeatApartment()) .. ".Toilet"
             seatHandle = clothing.begin(player, clothing.Toilet, identity, 40)
         end
-    elseif not devices:SeatWorkspotActive() and (seatHandle or clock >= seatDeadline) then
-        if seatHandle and seatHandle > 0 then clothing.finish(seatHandle, devices:CompletedSeat()) end
-        devices:ClearSeat()
-        seatHandle, seatDeadline = nil, nil
+    end
+    if devices:SeatWorkspotActive() then
+        seatEndedAt = nil
+    else
+        seatEndedAt = seatEndedAt or clock
+        if devices:SeatAttemptRecovered() or (seatHandle and clock - seatEndedAt >= 0.65)
+            or (not seatHandle and clock >= seatDeadline) then
+            if seatHandle and seatHandle > 0 then clothing.finish(seatHandle, devices:CompletedSeat()) end
+            devices:ClearSeat()
+            seatHandle, seatDeadline, seatWatch, seatEndedAt = nil, nil, nil, nil
+        end
     end
     return true
 end
@@ -214,7 +227,7 @@ function M.reset()
     choiceBoard, choiceKey, choiceHandle, choiceProxy = nil, nil, nil, nil
     playerSession, immersiveSession, pendingImmersive, refreshPlayer = nil, nil, nil, nil
     storyFixture, showcaseActor, showcaseSeen = nil, nil, nil
-    seatHandle, seatDeadline = nil, nil
+    seatHandle, seatDeadline, seatWatch, seatEndedAt = nil, nil, nil, nil
     locations.reset()
     choiceExpiry = 0
     if IsDefined(board) and listener then

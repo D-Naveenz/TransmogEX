@@ -77,6 +77,12 @@ public class ApartmentDevices extends ScriptableSystem {
   private let promptPlayer: wref<PlayerPuppet>;
   private let seatStarted: Bool;
   private let seatGroup: CName;
+  private let seatReturnPosition: Vector4;
+  private let seatReturnRotation: EulerAngles;
+  private let seatFloor: Float;
+  private let seatRecovered: Bool;
+  private let seatTraceNext: Float;
+  private let seatTraceSamples: Int32;
   private let nativePromptVisible: Bool;
   private let cachedQuickPresets: array<CName>;
   private let quickRevision: Int32;
@@ -216,7 +222,17 @@ public class ApartmentDevices extends ScriptableSystem {
     }
     let spec = new DynamicEntitySpec();
     spec.templatePath = ApartmentDevices.SeatMarker();
-    spec.position = fixture.animation.position;
+    let floor: Vector4;
+    let approach = fixture.animation.position + Quaternion.GetForward(fixture.animation.orientation) * 0.60;
+    approach.Z = fixture.position.Z + 0.40;
+    approach.W = 1.0;
+    if !this.FindSeatFloor(approach, 0.80, floor) {
+      return;
+    }
+    let root = fixture.animation.position;
+    // Workspot coordinates place V's root. The seated clip supplies the height over the floor.
+    root.Z = ClampF(root.Z, floor.Z, floor.Z + 0.10);
+    spec.position = root;
     spec.orientation = fixture.animation.orientation;
     spec.tags = [tag, n"TXEX_BenchSeat"];
     spec.alwaysSpawned = true;
@@ -225,6 +241,23 @@ public class ApartmentDevices extends ScriptableSystem {
     if EntityID.IsDefined(id) {
       ArrayPush(this.handles, id);
     }
+  }
+
+  private func FindSeatFloor(position: Vector4, distance: Float, out floor: Vector4) -> Bool {
+    let spatial = GameInstance.GetSpatialQueriesSystem(this.GetGameInstance());
+    let trace: TraceResult;
+    let start = position + new Vector4(0.0, 0.0, 0.18, 0.0);
+    let end = position - new Vector4(0.0, 0.0, distance, 0.0);
+    if !spatial.SyncRaycastByCollisionGroup(start, end, n"Static", trace, true, false)
+      && !spatial.SyncRaycastByCollisionGroup(start, end, n"Terrain", trace, true, false) {
+      return false;
+    }
+    if trace.normal.Z < 0.70 {
+      return false;
+    }
+    floor = Vector4.Vector3To4(trace.position);
+    floor.W = 1.0;
+    return true;
   }
 
   private func ClearMarkers() {
@@ -301,7 +334,15 @@ public class ApartmentDevices extends ScriptableSystem {
   public func RenderPrompt(data: DialogChoiceHubs) -> DialogChoiceHubs {
     if IsDefined(this.focused) && ArraySize(data.choiceHubs) == 0 && !this.NativePromptActive()
       && ArraySize(this.hub.choices) > 0 {
-      ArrayPush(data.choiceHubs, this.hub);
+      let hub = this.hub;
+      let i = 0;
+      while i < ArraySize(hub.choices) {
+        let choice = hub.choices[i];
+        choice.inputActionName = i == this.cursor ? n"ChoiceApply" : n"None";
+        hub.choices[i] = choice;
+        i += 1;
+      }
+      ArrayPush(data.choiceHubs, hub);
     }
     return data;
   }
@@ -311,12 +352,18 @@ public class ApartmentDevices extends ScriptableSystem {
     if !IsDefined(board) {
       return;
     }
-    let key = GetAllBlackboardDefs().UIInteractions.ActiveChoiceHubID;
+    let defs = GetAllBlackboardDefs().UIInteractions;
+    let key = defs.ActiveChoiceHubID;
     let ownsHub = ArraySize(data.choiceHubs) == 1 && data.choiceHubs[0].id == this.hub.id
       && IsDefined(this.focused);
     let active = board.GetInt(key);
-    if ownsHub && active != this.hub.id {
-      board.SetInt(key, this.hub.id, true);
+    if ownsHub {
+      if active != this.hub.id {
+        board.SetInt(key, this.hub.id, true);
+      }
+      if board.GetInt(defs.SelectedIndex) != this.cursor {
+        board.SetInt(defs.SelectedIndex, this.cursor, true);
+      }
     } else {
       if !ownsHub && this.hub.id != 0 && active == this.hub.id {
         board.SetInt(key, ArraySize(data.choiceHubs) > 0 ? data.choiceHubs[0].id : -1, true);
@@ -441,17 +488,13 @@ public class ApartmentDevices extends ScriptableSystem {
     if changed {
       this.cursor = 0;
       this.RefreshPrompt();
-      let board = this.Board();
-      if IsDefined(this.focused) && IsDefined(board) && !this.NativePromptActive() {
-        board.SetInt(GetAllBlackboardDefs().UIInteractions.SelectedIndex, 0, true);
-      }
     }
   }
 
   private func AddPromptRow(label: String, icon: TweakDBID) {
     let choice: ListChoiceData;
     choice.localizedName = label;
-    choice.inputActionName = n"ChoiceApply";
+    choice.inputActionName = n"None";
     let record = TweakDBInterface.GetChoiceCaptionIconPartRecord(icon);
     if IsDefined(record) {
       InteractionChoiceCaption.AddPartFromRecord(choice.captionParts, record);
@@ -487,10 +530,21 @@ public class ApartmentDevices extends ScriptableSystem {
     let fixture = LocationSystem.Get(game).GetApartmentLocation(apartment, n"Toilet");
     if !IsDefined(player) || !IsDefined(fixture) || !this.CanOfferSeat() || spots.IsActorInWorkspot(player)
       || player.IsDead() || player.IsInCombat() || Vector4.Distance(player.GetWorldPosition(), fixture.position) > 2.5 {
+      Info("Toilet", NameToString(apartment) + " seat selection declined because V is unavailable or out of range");
+      return;
+    }
+    let standing = player.GetWorldPosition();
+    let floor: Vector4;
+    if !this.FindSeatFloor(standing, 0.40, floor) {
+      Info("Toilet", NameToString(apartment) + " seat selection declined because V has no floor beneath them");
       return;
     }
     this.seatGroup = apartment;
     this.seatedPlayer = player;
+    this.seatReturnPosition = standing;
+    this.seatReturnPosition.Z = floor.Z + 0.08;
+    this.seatReturnRotation = Quaternion.ToEulerAngles(player.GetWorldOrientation());
+    this.seatRecovered = false;
     this.sitConfirmed = false;
     this.exitRequested = false;
     this.focused = null;
@@ -515,11 +569,23 @@ public class ApartmentDevices extends ScriptableSystem {
     if !IsDefined(device) || !IsDefined(device.FindComponentByName(n"TXEX_Seat")) {
       return;
     }
+    let root = device.GetWorldPosition();
+    if AbsF(root.Z - this.seatReturnPosition.Z) > 0.55 || Vector4.Distance(root, this.seatReturnPosition) > 3.0 {
+      Info("Toilet", NameToString(this.seatGroup) + " seat root is outside the standing floor");
+      this.exitRequested = true;
+      this.ClearSeat();
+      return;
+    }
     this.selectedDevice = id;
     this.seatStarted = true;
-    Info("Toilet", NameToString(this.seatGroup) + " bench playback requested");
-    spots.PlayInDeviceSimple(device, this.seatedPlayer, false, n"TXEX_Seat", n"TXEX_Seat", n"", 0.0,
-      WorkspotSlidingBehaviour.SlideActorAndRotateDevice);
+    this.seatFloor = root.Z;
+    this.seatTraceNext = 0.0;
+    this.seatTraceSamples = 8;
+    let fixture = LocationSystem.Get(game).GetApartmentLocation(this.seatGroup, n"Toilet");
+    let calibratedZ = fixture.animation.position.Z;
+    Info("Toilet", NameToString(this.seatGroup) + s" bench playback requested at (\(root.X), \(root.Y), \(root.Z)), calibrated Z \(calibratedZ)");
+    spots.PlayInDeviceSimple(device, this.seatedPlayer, true, n"TXEX_Seat", n"TXEX_Seat", n"", 0.0,
+      WorkspotSlidingBehaviour.PlayAtResourcePosition);
   }
 
   public func HasPendingSeat() -> Bool = IsNameValid(this.seatGroup);
@@ -527,7 +593,8 @@ public class ApartmentDevices extends ScriptableSystem {
   public func CurrentSeatApartment() -> CName = this.seatGroup;
 
   public func ConfirmSeat() -> Bool {
-    if !IsDefined(this.seatedPlayer) || !IsDefined(GameInstance.GetDynamicEntitySystem().GetEntity(this.selectedDevice)) {
+    if !IsDefined(this.seatedPlayer) || !this.seatStarted || this.seatRecovered
+      || !IsDefined(GameInstance.GetDynamicEntitySystem().GetEntity(this.selectedDevice)) {
       return false;
     }
     if GameInstance.GetWorkspotSystem(this.GetGameInstance()).IsActorInWorkspot(this.seatedPlayer) {
@@ -540,8 +607,36 @@ public class ApartmentDevices extends ScriptableSystem {
     return false;
   }
 
+  public func CheckSeatPosition() {
+    if !this.seatStarted || this.seatRecovered || !IsDefined(this.seatedPlayer) || this.seatedPlayer.IsDead() {
+      return;
+    }
+    let position = this.seatedPlayer.GetWorldPosition();
+    let game = this.GetGameInstance();
+    let spots = GameInstance.GetWorkspotSystem(game);
+    let now = EngineTime.ToFloat(GameInstance.GetSimTime(game));
+    if this.seatTraceSamples > 0 && now >= this.seatTraceNext {
+      let active = spots.IsActorInWorkspot(this.seatedPlayer);
+      this.seatTraceSamples -= 1;
+      this.seatTraceNext = now + 0.35;
+      Info("Toilet", s"V position (\(position.X), \(position.Y), \(position.Z)), bench root Z \(this.seatFloor), workspot active \(active)");
+    }
+    if position.Z >= this.seatFloor - 0.30 && Vector4.Distance(position, this.seatReturnPosition) <= 4.0 {
+      return;
+    }
+    this.seatRecovered = true;
+    this.sitConfirmed = false;
+    this.exitRequested = true;
+    spots.StopInDevice(this.seatedPlayer);
+    GameInstance.GetTeleportationFacility(game).Teleport(this.seatedPlayer, this.seatReturnPosition, this.seatReturnRotation);
+    Info("Toilet", "workspot left the bathroom floor bounds; returned V to the approach point");
+  }
+
   public func SeatWorkspotActive() -> Bool =
-    IsDefined(this.seatedPlayer) && GameInstance.GetWorkspotSystem(this.GetGameInstance()).IsActorInWorkspot(this.seatedPlayer);
+    IsDefined(this.seatedPlayer) && !this.seatRecovered
+      && GameInstance.GetWorkspotSystem(this.GetGameInstance()).IsActorInWorkspot(this.seatedPlayer);
+
+  public func SeatAttemptRecovered() -> Bool = this.seatRecovered;
 
   public func CompletedSeat() -> Bool = this.sitConfirmed && this.exitRequested;
 
@@ -550,7 +645,7 @@ public class ApartmentDevices extends ScriptableSystem {
     let type = ListenerAction.GetType(action);
     if IsDefined(this.seatedPlayer) && Equals(name, n"TXEX_LeaveToilet") && Equals(type, gameinputActionType.BUTTON_RELEASED) {
       this.exitRequested = true;
-      if this.seatStarted {
+      if this.seatStarted && !this.seatRecovered {
         GameInstance.GetWorkspotSystem(this.GetGameInstance()).StopInDevice(this.seatedPlayer);
       } else {
         this.ClearSeat();
@@ -574,7 +669,7 @@ public class ApartmentDevices extends ScriptableSystem {
       let count = ArraySize(this.hub.choices);
       if count > 1 {
         this.cursor = (this.cursor + count + (Equals(name, n"ChoiceScrollDown") ? 1 : -1)) % count;
-        board.SetInt(defs.SelectedIndex, this.cursor, true);
+        this.RefreshPrompt();
         ListenerActionConsumer.Consume(consumer);
         return true;
       }
@@ -615,7 +710,7 @@ public class ApartmentDevices extends ScriptableSystem {
       Info("Toilet", NameToString(this.seatGroup) + (this.seatStarted ? " workspot did not start" : " bench marker unavailable"));
     }
     if IsDefined(this.seatedPlayer) {
-      if this.seatStarted {
+      if this.seatStarted && !this.seatRecovered && (!this.sitConfirmed || this.SeatWorkspotActive()) {
         GameInstance.GetWorkspotSystem(this.GetGameInstance()).StopInDevice(this.seatedPlayer);
       }
       this.seatedPlayer.UnregisterInputListener(this);
@@ -626,6 +721,7 @@ public class ApartmentDevices extends ScriptableSystem {
       }
     }
     this.seatStarted = false;
+    this.seatRecovered = false;
     this.seatGroup = n"";
     this.seatedPlayer = null;
     this.sitConfirmed = false;
