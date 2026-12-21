@@ -5,6 +5,7 @@
       "name": "H10 · Toilet",
       "modulePath": "interactions/transmogex_calibration",
       "choiceUniqueID": 520701,
+      "seatCalibrationVersion": 2,
       "worldIconPosition": {
         "x": -1379.51121,
         "y": 1277.80954,
@@ -12,15 +13,15 @@
         "w": 1
       },
       "workspotPosition": {
-        "x": -1379.42155,
-        "y": 1277.80169,
-        "z": 123.1249,
+        "x": -1379.708984,
+        "y": 1277.796997,
+        "z": 123.171997,
         "w": 1
       },
       "workspotRotation": {
         "roll": 0,
         "pitch": 0,
-        "yaw": 84.99993
+        "yaw": 86.943001
       },
       "worldIconRange": 5,
       "interactionRange": 1.8,
@@ -155,6 +156,7 @@
       "name": "The Glen · Toilet",
       "modulePath": "interactions/transmogex_calibration",
       "choiceUniqueID": 520707,
+      "seatCalibrationVersion": 2,
       "worldIconPosition": {
         "x": -1528.5735,
         "y": -974.0748,
@@ -162,15 +164,15 @@
         "w": 1
       },
       "workspotPosition": {
-        "x": -1528.5735,
-        "y": -974.6248,
-        "z": 91.15,
+        "x": -1528.545044,
+        "y": -974.101013,
+        "z": 91.176270,
         "w": 1
       },
       "workspotRotation": {
         "roll": 0,
         "pitch": 0,
-        "yaw": -180.0
+        "yaw": 2.193000
       },
       "worldIconRange": 5,
       "interactionRange": 1.8,

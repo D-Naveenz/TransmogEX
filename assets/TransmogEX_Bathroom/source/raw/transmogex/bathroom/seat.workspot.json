@@ -260,33 +260,7 @@
                       "DepotPath": {
                         "$type": "ResourcePath",
                         "$storage": "string",
-                        "$value": "base\\animations\\npc\\generic_characters\\male_average\\interactive_scene\\generic_average_male_transitions.anims"
-                      },
-                      "Flags": "Default"
-                    },
-                    "priority": 128,
-                    "variableNames": []
-                  },
-                  {
-                    "$type": "animAnimSetupEntry",
-                    "animSet": {
-                      "DepotPath": {
-                        "$type": "ResourcePath",
-                        "$storage": "string",
-                        "$value": "base\\animations\\player\\interactive_scene\\player_male__transitions.anims"
-                      },
-                      "Flags": "Default"
-                    },
-                    "priority": 128,
-                    "variableNames": []
-                  },
-                  {
-                    "$type": "animAnimSetupEntry",
-                    "animSet": {
-                      "DepotPath": {
-                        "$type": "ResourcePath",
-                        "$storage": "string",
-                        "$value": "base\\animations\\quest\\main_quests\\part1\\q103\\q103_03_rogue\\body\\q103_03_rogue__player_male.anims"
+                        "$value": "transmogex\\bathroom\\toilet_male.anims"
                       },
                       "Flags": "Default"
                     },
@@ -302,23 +276,7 @@
                   "DepotPath": {
                     "$type": "ResourcePath",
                     "$storage": "string",
-                    "$value": "base\\animations\\quest\\main_quests\\part1\\q103\\q103_03_rogue\\body\\q103_03_rogue__player_male.anims"
-                  },
-                  "Flags": "Default"
-                },
-                {
-                  "DepotPath": {
-                    "$type": "ResourcePath",
-                    "$storage": "string",
-                    "$value": "base\\animations\\npc\\generic_characters\\male_average\\interactive_scene\\generic_average_male_transitions.anims"
-                  },
-                  "Flags": "Default"
-                },
-                {
-                  "DepotPath": {
-                    "$type": "ResourcePath",
-                    "$storage": "string",
-                    "$value": "base\\animations\\player\\interactive_scene\\player_male__transitions.anims"
+                    "$value": "transmogex\\bathroom\\toilet_male.anims"
                   },
                   "Flags": "Default"
                 }
@@ -343,33 +301,7 @@
                       "DepotPath": {
                         "$type": "ResourcePath",
                         "$storage": "string",
-                        "$value": "base\\animations\\npc\\generic_characters\\female_average\\interactive_scene\\generic_average_female_transitions.anims"
-                      },
-                      "Flags": "Default"
-                    },
-                    "priority": 128,
-                    "variableNames": []
-                  },
-                  {
-                    "$type": "animAnimSetupEntry",
-                    "animSet": {
-                      "DepotPath": {
-                        "$type": "ResourcePath",
-                        "$storage": "string",
-                        "$value": "base\\animations\\player\\interactive_scene\\player_female__transitions.anims"
-                      },
-                      "Flags": "Default"
-                    },
-                    "priority": 128,
-                    "variableNames": []
-                  },
-                  {
-                    "$type": "animAnimSetupEntry",
-                    "animSet": {
-                      "DepotPath": {
-                        "$type": "ResourcePath",
-                        "$storage": "string",
-                        "$value": "base\\animations\\quest\\main_quests\\part1\\q103\\q103_03_rogue\\body\\q103_03_rogue__player_male.anims"
+                        "$value": "transmogex\\bathroom\\toilet_female.anims"
                       },
                       "Flags": "Default"
                     },
@@ -385,23 +317,7 @@
                   "DepotPath": {
                     "$type": "ResourcePath",
                     "$storage": "string",
-                    "$value": "base\\animations\\quest\\main_quests\\part1\\q103\\q103_03_rogue\\body\\q103_03_rogue__player_male.anims"
-                  },
-                  "Flags": "Default"
-                },
-                {
-                  "DepotPath": {
-                    "$type": "ResourcePath",
-                    "$storage": "string",
-                    "$value": "base\\animations\\npc\\generic_characters\\female_average\\interactive_scene\\generic_average_female_transitions.anims"
-                  },
-                  "Flags": "Default"
-                },
-                {
-                  "DepotPath": {
-                    "$type": "ResourcePath",
-                    "$storage": "string",
-                    "$value": "base\\animations\\player\\interactive_scene\\player_female__transitions.anims"
+                    "$value": "transmogex\\bathroom\\toilet_female.anims"
                   },
                   "Flags": "Default"
                 }
@@ -450,7 +366,7 @@
                     "animName": {
                       "$type": "CName",
                       "$storage": "string",
-                      "$value": "stand__2h_on_sides__01__to__sit_chair_lean180__2h_on_lap__01__turn0__01"
+                      "$value": "txex_toilet_sit"
                     },
                     "blendOutTime": 0.25,
                     "flags": 0,
@@ -474,7 +390,7 @@
                     "idleAnim": {
                       "$type": "CName",
                       "$storage": "string",
-                      "$value": "sit_bench_lean180__2h_on_lap__01"
+                      "$value": "txex_toilet_idle"
                     },
                     "list": [
                       {
@@ -484,7 +400,7 @@
                           "animName": {
                             "$type": "CName",
                             "$storage": "string",
-                            "$value": "sit_bench_lean180__2h_on_lap__01"
+                            "$value": "txex_toilet_idle"
                           },
                           "blendOutTime": 0.349999994,
                           "flags": 2,
@@ -506,7 +422,7 @@
                     "animName": {
                       "$type": "CName",
                       "$storage": "string",
-                      "$value": "sit_bench_lean180__rh_on_backrest__01__to__stand__2h_on_sides__01__turn0__01"
+                      "$value": "txex_toilet_rise"
                     },
                     "disableAutoTransition": 0,
                     "disableRandomExit": 0,

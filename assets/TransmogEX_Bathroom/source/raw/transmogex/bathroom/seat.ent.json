@@ -25,8 +25,7 @@
           "CruidIndex": 0,
           "CruidDict": {
             "0": "0",
-            "1": "1",
-            "2": "2"
+            "1": "1"
           },
           "Chunks": [
             {
@@ -153,72 +152,6 @@
                 },
                 "Flags": "Default"
               }
-            },
-            {
-              "$type": "workWorkspotResourceComponent",
-              "deviceWorkspotResourceSync": {
-                "DepotPath": {
-                  "$type": "ResourcePath",
-                  "$storage": "uint64",
-                  "$value": "0"
-                },
-                "Flags": "Default"
-              },
-              "id": "2",
-              "isReplicable": 0,
-              "localTransform": {
-                "$type": "WorldTransform",
-                "Orientation": {
-                  "$type": "Quaternion",
-                  "i": 0,
-                  "j": 0,
-                  "k": 0,
-                  "r": 1
-                },
-                "Position": {
-                  "$type": "WorldPosition",
-                  "x": {
-                    "$type": "FixedPoint",
-                    "Bits": 0
-                  },
-                  "y": {
-                    "$type": "FixedPoint",
-                    "Bits": 0
-                  },
-                  "z": {
-                    "$type": "FixedPoint",
-                    "Bits": 0
-                  }
-                }
-              },
-              "name": {
-                "$type": "CName",
-                "$storage": "string",
-                "$value": "TXEX_SeatIdle"
-              },
-              "npcWorkspotResourceSync": {
-                "DepotPath": {
-                  "$type": "ResourcePath",
-                  "$storage": "uint64",
-                  "$value": "0"
-                },
-                "Flags": "Default"
-              },
-              "parentTransform": null,
-              "shouldCrouch": 0,
-              "syncSlotName": {
-                "$type": "CName",
-                "$storage": "string",
-                "$value": "None"
-              },
-              "workspotResource": {
-                "DepotPath": {
-                  "$type": "ResourcePath",
-                  "$storage": "string",
-                  "$value": "transmogex\\bathroom\\seat_idle.workspot"
-                },
-                "Flags": "Default"
-              }
             }
           ]
         }
@@ -288,72 +221,6 @@
               "$type": "ResourcePath",
               "$storage": "string",
               "$value": "transmogex\\bathroom\\seat.workspot"
-            },
-            "Flags": "Default"
-          }
-        },
-        {
-          "$type": "workWorkspotResourceComponent",
-          "deviceWorkspotResourceSync": {
-            "DepotPath": {
-              "$type": "ResourcePath",
-              "$storage": "uint64",
-              "$value": "0"
-            },
-            "Flags": "Default"
-          },
-          "id": "2",
-          "isReplicable": 0,
-          "localTransform": {
-            "$type": "WorldTransform",
-            "Orientation": {
-              "$type": "Quaternion",
-              "i": 0,
-              "j": 0,
-              "k": 0,
-              "r": 1
-            },
-            "Position": {
-              "$type": "WorldPosition",
-              "x": {
-                "$type": "FixedPoint",
-                "Bits": 0
-              },
-              "y": {
-                "$type": "FixedPoint",
-                "Bits": 0
-              },
-              "z": {
-                "$type": "FixedPoint",
-                "Bits": 0
-              }
-            }
-          },
-          "name": {
-            "$type": "CName",
-            "$storage": "string",
-            "$value": "TXEX_SeatIdle"
-          },
-          "npcWorkspotResourceSync": {
-            "DepotPath": {
-              "$type": "ResourcePath",
-              "$storage": "uint64",
-              "$value": "0"
-            },
-            "Flags": "Default"
-          },
-          "parentTransform": null,
-          "shouldCrouch": 0,
-          "syncSlotName": {
-            "$type": "CName",
-            "$storage": "string",
-            "$value": "None"
-          },
-          "workspotResource": {
-            "DepotPath": {
-              "$type": "ResourcePath",
-              "$storage": "string",
-              "$value": "transmogex\\bathroom\\seat_idle.workspot"
             },
             "Flags": "Default"
           }

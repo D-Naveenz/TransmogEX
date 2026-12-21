@@ -10,7 +10,7 @@ add_library(TransmogEX SHARED Plugin.cpp Wardrobe/PresetNative.cpp Locations/Loc
 set_target_properties(TransmogEX PROPERTIES CXX_SCAN_FOR_MODULES OFF)
 target_link_libraries(TransmogEX PRIVATE RED4ext::SDK transmogex_presets transmogex_locations)
 target_link_options(TransmogEX PRIVATE
-  "$<$<CONFIG:Release>:/DEBUG:FULL;/OPT:REF;/OPT:ICF;/INCREMENTAL:NO;/PDBALTPATH:%_PDB%>"
+  "$<$<CONFIG:Release>:/DEBUG:FULL;/OPT:REF;/OPT:ICF;/INCREMENTAL:NO;/PDBALTPATH:TransmogEX.pdb>"
 )
 target_compile_definitions(TransmogEX PRIVATE
   TRANSMOGEX_VERSION_MAJOR=${PROJECT_VERSION_MAJOR}

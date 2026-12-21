@@ -215,4 +215,8 @@ registerForEvent("onDraw", function()
     })
 end)
 
-return { applyBathroomCalibration = require("locations").applyBathroomCalibration }
+local locations = require("locations")
+return {
+    applyBathroomCalibration = locations.applyBathroomCalibration,
+    migrateBathroomSeat = locations.migrateBathroomSeat
+}

@@ -4,21 +4,15 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ## Unreleased
 
-- Move the H10 seated pose 8 cm forward and 5 cm left. Turn V outward while standing before playing the straight sit, and use a player stand-up clip with minimal sideways motion.
+- Build the bathroom archive from the editable WolvenKit project during staging and packaging.
 
-- Play the turn-and-sit clip from the standing approach and use a centered stand-up clip. Blend the final step when V still needs clearance from the bowl.
+- Use one toilet workspot for sitting, the forward-leaning seated pose, and an uncrossed rise. Derive the standing point from the animation and seed H10 and The Glen from the Immersive Way placements.
 
-- Frame V from the front during supported bathroom interactions when Immersive Third Person grants its lease and the room has a clear angle.
-
-- Wait briefly for Immersive Third Person to confirm the toilet workspot exemption. Show when its API Access setting is off.
-
-- Allow a wider first-person view while seated and release the camera limits before standing up. Request Immersive Third Person's perspective lease before the toilet workspot starts.
+- Open a standalone external camera during toilet use and confirmed apartment showers. The camera restores control on exit and leaves story views to the game.
 
 - Route the seated **Stand Up** choice to the toilet workspot even after fixture focus clears. Keep Back available and retry an exit that stalls.
 
-- Start toilet seating from a grounded approach point. Use a collision-free marker, a bench turn-and-sit entry, a direct seated fallback, and a **Stand Up** choice while seated.
-
-- Preserve and reframe an active Immersive Third Person view during supported showers and toilets when the optional API grants access.
+- Start toilet seating from a grounded approach point and offer **Stand Up** once V is seated.
 
 - Recover focus in the toilet and towel-rack menus when the HUD drops it.
 

@@ -6,6 +6,13 @@ local bridge = {
     ApplyBathroomCalibration = function(_, ...)
         calls[#calls + 1] = { ... }
         return true
+    end,
+    GetApartmentLocation = function(_, apartment, key)
+        assert(apartment == "H10" and key == "Toilet")
+        return { animation = {
+            position = { x = -1379.708984, y = 1277.796997, z = 123.171997 },
+            orientation = { k = math.sin(math.rad(86.943001 / 2)), r = math.cos(math.rad(86.943001 / 2)) }
+        } }
     end
 }
 CName = { new = function(value) return value end }
@@ -21,7 +28,7 @@ ToEulerAngles = function(rotation) return { ToQuat = function() return rotation 
 local prompt = { x = 1, y = 2, z = 3 }
 local seat = { x = 4, y = 5, z = 6 }
 local rotation = { roll = 0, pitch = 0, yaw = 90 }
-assert(apply(520701, prompt, seat, rotation, false))
+assert(apply(520701, prompt, seat, rotation, false, 2))
 assert(calls[1][1] == "H10" and calls[1][2] == "Toilet")
 assert(calls[1][3] and calls[1][4] == prompt and calls[1][6] and calls[1][7] == seat and calls[1][8] == rotation)
 assert(apply(520710, prompt, seat, rotation, true))
@@ -30,6 +37,14 @@ assert(calls[2][3] == false and calls[2][6] == false)
 assert(apply(520702, { x = math.huge }, seat, {}, false))
 assert(calls[3][3] == false and calls[3][6] == false)
 assert(apply(100, prompt, seat, rotation, false) and #calls == 3)
+local oldPosition = { x = -1379.32155, y = 1277.80169, z = 123.2249 }
+local oldRotation = { roll = 0, pitch = 0, yaw = 87.99993 }
+assert(apply(520701, prompt, oldPosition, oldRotation, false))
+local migrated, heading = calls[4][7], calls[4][8]
+assert(math.abs(migrated.x - (-1379.6090415)) < 0.0001)
+assert(math.abs(migrated.y - 1277.8003877) < 0.0001)
+assert(math.abs(migrated.z - 123.271997) < 0.0001)
+assert(math.abs(heading.yaw - 89.943001) < 0.0001)
 bridge = nil
 assert(not apply(520701, prompt, seat, rotation, false))
 

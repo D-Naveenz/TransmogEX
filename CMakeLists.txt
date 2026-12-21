@@ -87,6 +87,10 @@ install(FILES
   DESTINATION r6/scripts/EquipmentEx CONFIGURATIONS Release)
 
 if(BUILD_TESTING)
+  if(EXISTS "${TRANSMOGEX_ARCHIVE_PYTHON}")
+    add_test(NAME transmogex.bathroom_assets
+      COMMAND "${TRANSMOGEX_ARCHIVE_PYTHON}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/archive/verify_bathroom_assets.py")
+  endif()
   find_program(TRANSMOGEX_LUA NAMES lua lua5.4 luajit)
   if(TRANSMOGEX_LUA)
     add_test(NAME transmogex.clothing

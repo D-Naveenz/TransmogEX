@@ -70,11 +70,11 @@ const auto builtIn = []
 			fixture.animation = {AnchorSource::Registry, fixture.position, {0, 0, w, -z}};
 			if (fixture.group == "H10")
 			{
-				// The kitsch bowl projects along local +Y. Keep the bench root at floor height.
-				constexpr float bowlCenter = 0.46f;
-				fixture.animation.position[0] -= bowlCenter * (2 * z * w);
-				fixture.animation.position[1] += bowlCenter * (1 - 2 * z * z);
-				fixture.animation.orientation = fixture.orientation;
+				fixture.animation = {AnchorSource::Registry, {-1379.708984f, 1277.796997f, 123.171997f}, Facing(86.943001f)};
+			}
+			if (fixture.group == "Glen")
+			{
+				fixture.animation = {AnchorSource::Registry, {-1528.545044f, -974.101013f, 91.176270f}, Facing(2.193000f)};
 			}
 		}
 	}

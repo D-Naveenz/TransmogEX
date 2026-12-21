@@ -76,3 +76,11 @@ The December 18 19:22 trace records the H10 workspot becoming active while V rem
 The December 18 20:04 trace records repeated H10 approach requests that timed out before the turn request. The arrival check now measures horizontal distance separately from floor height and allows for capsule clearance. Timeouts report the remaining approach offset or identify the turn phase. In-game verification is pending.
 
 The December 18 20:31 trace confirms that the approach and turn completed. The workspot became active with V still 0.70 m from the bench root, then floor-bound recovery ended the attempt. Seating now aligns V to the bowl before binding a player bench workspot and selecting its seated pose. The exit uses a separate standing point at the approach floor height. Position and exit behavior await an in-game check.
+
+### December 21 workspot and archive
+
+The installed Immersive Way 1.7 archive maps `anims\elm_sit.ent` component `elm_toilet1` to the stock `sq026__female__sit_bed_lean_front__sad__01.workspot` with an identity local transform. Its idle is `sit_bed_lean0__2h_hold_look_right__01`. Its H10 and Glen rows supply the new seat origins. The other apartment defaults use the locally inspected fixture transforms and await alignment checks. The source pose, generic bench descent and hands-on-lap rise were adapted into dedicated player-rig animation sets. The packed exit clips have 0.60 m of forward root motion. Sit Like a Lady 1.0 supplies stock-path animation replacements, so the new sets use unique TransmogEX paths. In-game contact, walking and coexistence still need verification.
+
+WolvenKit Console 10.0.0-beta.1 rebuilt the four original project resources byte for byte before the workspot was changed. Console 9.1.1 reported success after omitting two entity resources, so the builder checks the converted output and the packed index. A deliberately invalid entity conversion failed without replacing the existing archive.
+
+The standalone camera prototype uses TransmogEX's camera entity and the installed game's third-person representation API. It removes the Immersive Third Person framing and perspective leases. The prototype compiles against the local 2.51 script bundle. Full-body rendering from first person and return to the prior view require the live smoke test before adding camera movement input.

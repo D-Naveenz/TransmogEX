@@ -16,10 +16,12 @@ int main()
 
 	const auto rack = registry.Find("TXEX", "H10", "TowelRack").value();
 	const auto toilet = registry.Find("TXEX", "H10", "Toilet").value();
-	const auto bowlOffset = toilet.position[0] - toilet.animation.position[0];
-	if (bowlOffset < 0.40f || bowlOffset > 0.50f || toilet.animation.orientation != toilet.orientation || toilet.animation.position[2] != toilet.position[2])
+	const auto glenToilet = registry.Find("TXEX", "Glen", "Toilet").value();
+	if (toilet.animation.position != std::array{-1379.708984f, 1277.796997f, 123.171997f} ||
+	    glenToilet.animation.position != std::array{-1528.545044f, -974.101013f, 91.176270f} ||
+	    toilet.animation.orientation[2] < 0.68f || glenToilet.animation.orientation[2] <= 0.0f)
 	{
-		std::cerr << "H10's workspot must face outward from the bowl at floor height.\n";
+		std::cerr << "H10 and Glen must use the reference workspot origins facing out of their bowls.\n";
 		return 1;
 	}
 	auto prompt = rack.prompt;
