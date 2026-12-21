@@ -1,7 +1,6 @@
 local presets = require("presets")
 local clothing = require("clothing")
 local adapters = require("adapters")
-local bathroomCamera = require("bathroom_camera")
 local window = require("window")
 
 local configuration = require("settings")
@@ -210,7 +209,6 @@ registerForEvent("onDraw", function()
         snapshot = IsDefined(bridge) and bridge:UnderwearSnapshot() or 0,
         pendingEdit = sessionReady and bridge:HasPendingPresetEdit() and presets.info(bridge:GetPendingPresetEdit()),
         censorFailed = censorFailed, uninstall = drawUninstall,
-        bathroomCameraStatus = bathroomCamera.permissionStatus,
         queue = function(action, id, value)
             if not command then command = { action = action, id = id, value = value } end
         end

@@ -63,7 +63,24 @@ install(DIRECTORY scripts/cet/
   DESTINATION bin/x64/plugins/cyber_engine_tweaks/mods/TransmogEX
   CONFIGURATIONS Release FILES_MATCHING PATTERN "*.lua" PATTERN "TransmogEX.json")
 install(FILES input/TransmogEX.xml DESTINATION r6/input CONFIGURATIONS Release)
-install(FILES assets/bathroom/TransmogEX_Bathroom.archive DESTINATION archive/pc/mod CONFIGURATIONS Release)
+set(bathroom_project "${CMAKE_CURRENT_SOURCE_DIR}/assets/TransmogEX_Bathroom")
+set(bathroom_archive "${CMAKE_CURRENT_BINARY_DIR}/bathroom/$<CONFIG>/TransmogEX_Bathroom.archive")
+set(TRANSMOGEX_WOLVENKIT
+  "${CMAKE_CURRENT_SOURCE_DIR}/tools/WolvenKit.Console-10.0.0-beta.1/WolvenKit.CLI.exe"
+  CACHE FILEPATH "WolvenKit Console executable for rebuilding the bathroom archive")
+set(TRANSMOGEX_ARCHIVE_PYTHON "${CMAKE_CURRENT_SOURCE_DIR}/.venv/Scripts/python.exe"
+  CACHE FILEPATH "Python interpreter for the bathroom archive builder")
+if(EXISTS "${TRANSMOGEX_WOLVENKIT}" AND EXISTS "${TRANSMOGEX_ARCHIVE_PYTHON}")
+  file(GLOB_RECURSE bathroom_sources CONFIGURE_DEPENDS "${bathroom_project}/source/raw/*.json")
+  file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/bathroom-sources.txt" CONTENT "${bathroom_sources}\n")
+  add_custom_command(OUTPUT "${bathroom_archive}"
+    COMMAND "${TRANSMOGEX_ARCHIVE_PYTHON}" "${bathroom_project}/build.py"
+      --wolvenkit "${TRANSMOGEX_WOLVENKIT}" build --output "${bathroom_archive}"
+    DEPENDS "${bathroom_project}/build.py" "${CMAKE_CURRENT_BINARY_DIR}/bathroom-sources.txt" ${bathroom_sources}
+    VERBATIM)
+  add_custom_target(transmogex_bathroom_archive DEPENDS "${bathroom_archive}")
+endif()
+install(FILES "${bathroom_archive}" DESTINATION archive/pc/mod CONFIGURATIONS Release)
 install(FILES
   compatibility/EquipmentEx/EquipmentEx.reds
   compatibility/EquipmentEx/EquipmentEx.Global.reds

@@ -6,6 +6,8 @@ param(
     [string] $CMake = 'cmake',
     [string] $ClangFormat = 'clang-format',
     [string] $Lua,
+    [string] $WolvenKit = 'tools/WolvenKit.Console-10.0.0-beta.1/WolvenKit.CLI.exe',
+    [string] $ArchivePython = '.venv/Scripts/python.exe',
     [switch] $Ninja,
     [string] $ExpectedVersion,
     [string] $ReleaseDirectory = 'out/releases'
@@ -54,6 +56,15 @@ try {
         $luaPath = (Resolve-Path -LiteralPath $Lua).Path
         $configureOptions += "-DTRANSMOGEX_LUA:FILEPATH=$luaPath"
     }
+    $hasArchiveTools = (Test-Path -LiteralPath $WolvenKit -PathType Leaf) -and
+        (Test-Path -LiteralPath $ArchivePython -PathType Leaf)
+    if (!$hasArchiveTools -and $Task -in 'Stage', 'Package') {
+        throw 'Staging the bathroom archive requires WolvenKit Console 10.0.0-beta.1 and the repository Python venv. See docs/development.md.'
+    }
+    if ($hasArchiveTools) {
+        $configureOptions += "-DTRANSMOGEX_WOLVENKIT:FILEPATH=$((Resolve-Path -LiteralPath $WolvenKit).Path)"
+        $configureOptions += "-DTRANSMOGEX_ARCHIVE_PYTHON:FILEPATH=$((Resolve-Path -LiteralPath $ArchivePython).Path)"
+    }
     Invoke-Tool $cmakePath $configureOptions
 
     $version = (Get-Content -LiteralPath "$build/TransmogEX-version.txt" -Raw).Trim()
@@ -77,6 +88,9 @@ try {
         Invoke-Tool $ctest $testOptions
     }
 
+    if ($hasArchiveTools) {
+        Invoke-Tool $cmakePath @('--build', '--preset', "$presetPrefix-release", '--target', 'transmogex_bathroom_archive')
+    }
     if ($Task -eq 'Stage') {
         $stage = Join-Path $repository "out/staging/$([guid]::NewGuid().ToString('N'))"
         Invoke-Tool $cmakePath @('--install', $build, '--config', 'Release', '--prefix', $stage)

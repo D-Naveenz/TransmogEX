@@ -2,7 +2,8 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)] [string] $Package,
-    [Parameter(Mandatory)] [string] $StockEquipmentEx
+    [Parameter(Mandatory)] [string] $StockEquipmentEx,
+    [string] $BuiltBathroomArchive = 'out/build/windows-x64/bathroom/Release/TransmogEX_Bathroom.archive'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -41,8 +42,8 @@ if (Get-ChildItem -LiteralPath $expanded -File -Recurse | Where-Object Extension
 $plugin = Join-Path $expanded 'red4ext/plugins/TransmogEX'
 $bathroomArchive = 'archive/pc/mod/TransmogEX_Bathroom.archive'
 if ((Get-FileHash -LiteralPath (Join-Path $expanded $bathroomArchive)).Hash -cne
-    (Get-FileHash -LiteralPath (Join-Path $repo 'assets/bathroom/TransmogEX_Bathroom.archive')).Hash) {
-    throw 'Packaged bathroom archive differs from its source.'
+    (Get-FileHash -LiteralPath $BuiltBathroomArchive).Hash) {
+    throw 'Packaged bathroom archive differs from the build output.'
 }
 foreach ($mapping in @(
     @{ Source = 'PresetMigration.reds'; Target = 'Scripts/PresetMigration/PresetMigration.reds' }

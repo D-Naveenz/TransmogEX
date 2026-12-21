@@ -1,0 +1,458 @@
+{
+  "Header": {
+    "WolvenKitVersion": "10.0.0-beta.1",
+    "WKitJsonVersion": "0.0.9",
+    "GameVersion": 2500,
+    "ExportedDateTime": "2026-12-21T04:58:26.6812479Z",
+    "DataType": "CR2W",
+    "ArchiveFileName": "C:\\Users\\dashe\\source\\repos\\Cyberpunk\\TransmogEX\\archive\\TransmogEX\\source\\archive\\transmogex\\bathroom\\camera.ent"
+  },
+  "Data": {
+    "Version": 195,
+    "BuildVersion": 0,
+    "RootChunk": {
+      "$type": "entEntityTemplate",
+      "appearances": [],
+      "backendDataOverrides": [],
+      "bindingOverrides": [],
+      "compiledData": {
+        "BufferId": "0",
+        "Flags": 7471104,
+        "Type": "WolvenKit.RED4.Archive.Buffer.RedPackage, WolvenKit.RED4, Version=10.0.0.0, Culture=neutral, PublicKeyToken=null",
+        "Data": {
+          "Version": 4,
+          "Sections": 6,
+          "CruidIndex": 0,
+          "CruidDict": {
+            "0": "0",
+            "1": "1"
+          },
+          "Chunks": [
+            {
+              "$type": "gameObject",
+              "accumulatedTimePasssed": 0,
+              "audioResourceName": {
+                "$type": "CName",
+                "$storage": "string",
+                "$value": "None"
+              },
+              "customCameraTarget": "ECCTV_All",
+              "displayDescription": {
+                "unk1": "0",
+                "value": ""
+              },
+              "displayName": {
+                "unk1": "0",
+                "value": ""
+              },
+              "e3ObjectRevealed": 0,
+              "forceDefeatReward": 0,
+              "forceRegisterInHudManager": 0,
+              "hasVisibilityForcedInAnimSystem": 0,
+              "hitInstigatorCooldownID": {
+                "$type": "gameDelayID"
+              },
+              "isDead": 0,
+              "isHighlightedInFocusMode": 0,
+              "isScannerDataDirty": 0,
+              "isTargetedWithSmartWeapon": 0,
+              "killRewardDisabled": 0,
+              "lastEngineTime": 0,
+              "lastHitInstigatorID": {
+                "$type": "entEntityID",
+                "hash": "0"
+              },
+              "markAsQuest": 0,
+              "persistentState": null,
+              "playerSocket": {
+                "$type": "gamePlayerSocket"
+              },
+              "prereqListeners": [],
+              "receivedDamageHistory": [],
+              "renderSceneLayerMask": "Default",
+              "scanningComponent": null,
+              "sourceShootComponent": null,
+              "squadMemberComponent": null,
+              "statusEffectComponent": null,
+              "statusEffectListeners": [],
+              "stimBroadcaster": null,
+              "tags": {
+                "$type": "redTagList",
+                "tags": []
+              },
+              "targetShootComponent": null,
+              "uiSlotComponent": null,
+              "visibilityCheckDistance": 16000,
+              "visionComponent": null,
+              "willDieSoon": 0,
+              "workspotMapper": null
+            },
+            {
+              "$type": "gameCameraComponent",
+              "animParamdofFarBlur": {
+                "$type": "CName",
+                "$storage": "string",
+                "$value": "dofFarBlur"
+              },
+              "animParamdofFarFocus": {
+                "$type": "CName",
+                "$storage": "string",
+                "$value": "dofFarFocus"
+              },
+              "animParamdofIntensity": {
+                "$type": "CName",
+                "$storage": "string",
+                "$value": "dofIntensity"
+              },
+              "animParamdofNearBlur": {
+                "$type": "CName",
+                "$storage": "string",
+                "$value": "dofNearBlur"
+              },
+              "animParamdofNearFocus": {
+                "$type": "CName",
+                "$storage": "string",
+                "$value": "dofNearFocus"
+              },
+              "animParamFovOverrideValue": {
+                "$type": "CName",
+                "$storage": "string",
+                "$value": "fovValue"
+              },
+              "animParamFovOverrideWeight": {
+                "$type": "CName",
+                "$storage": "string",
+                "$value": "fovOverride"
+              },
+              "animParamWeaponBlurIntensity": {
+                "$type": "CName",
+                "$storage": "string",
+                "$value": "weaponBlurIntensity"
+              },
+              "animParamWeaponEdgesSharpness": {
+                "$type": "CName",
+                "$storage": "string",
+                "$value": "weaponEdgesSharpness"
+              },
+              "animParamWeaponFarPlaneCM": {
+                "$type": "CName",
+                "$storage": "string",
+                "$value": "weaponFarPlane"
+              },
+              "animParamWeaponNearPlaneCM": {
+                "$type": "CName",
+                "$storage": "string",
+                "$value": "weaponNearPlane"
+              },
+              "animParamWeaponVignetteCircular": {
+                "$type": "CName",
+                "$storage": "string",
+                "$value": "weaponVignetteCircular"
+              },
+              "animParamWeaponVignetteIntensity": {
+                "$type": "CName",
+                "$storage": "string",
+                "$value": "weaponVignetteIntensity"
+              },
+              "animParamWeaponVignetteRadius": {
+                "$type": "CName",
+                "$storage": "string",
+                "$value": "weaponVignetteRadius"
+              },
+              "animParamZoomOverrideValue": {
+                "$type": "CName",
+                "$storage": "string",
+                "$value": "zoomValue"
+              },
+              "animParamZoomOverrideWeight": {
+                "$type": "CName",
+                "$storage": "string",
+                "$value": "zoomOverride"
+              },
+              "animParamZoomWeaponOverrideValue": {
+                "$type": "CName",
+                "$storage": "string",
+                "$value": "zoomWeaponValue"
+              },
+              "animParamZoomWeaponOverrideWeight": {
+                "$type": "CName",
+                "$storage": "string",
+                "$value": "zoomWeaponOverride"
+              },
+              "farPlaneOverride": 0,
+              "fov": 60,
+              "fovOverrideValue": 0,
+              "fovOverrideWeight": 0,
+              "id": "1",
+              "isReplicable": 0,
+              "localTransform": {
+                "$type": "WorldTransform",
+                "Orientation": {
+                  "$type": "Quaternion",
+                  "i": 0,
+                  "j": 0,
+                  "k": 0,
+                  "r": 1
+                },
+                "Position": {
+                  "$type": "WorldPosition",
+                  "x": {
+                    "$type": "FixedPoint",
+                    "Bits": 0
+                  },
+                  "y": {
+                    "$type": "FixedPoint",
+                    "Bits": 0
+                  },
+                  "z": {
+                    "$type": "FixedPoint",
+                    "Bits": 0
+                  }
+                }
+              },
+              "motionBlurScale": 1,
+              "name": {
+                "$type": "CName",
+                "$storage": "string",
+                "$value": "TXEX_BathroomShot"
+              },
+              "nearPlaneOverride": 0,
+              "parentTransform": null,
+              "weaponPlane": {
+                "$type": "SWeaponPlaneParams",
+                "blurIntensity": 0,
+                "weaponNearPlaneCM": 0
+              },
+              "zoom": 1,
+              "zoomOverrideValue": 0,
+              "zoomOverrideWeight": 0,
+              "zoomWeaponOverrideValue": 0,
+              "zoomWeaponOverrideWeight": 0
+            }
+          ]
+        }
+      },
+      "compiledEntityLODFlags": 0,
+      "componentResolveSettings": [],
+      "components": [
+        {
+          "$type": "gameCameraComponent",
+          "animParamdofFarBlur": {
+            "$type": "CName",
+            "$storage": "string",
+            "$value": "dofFarBlur"
+          },
+          "animParamdofFarFocus": {
+            "$type": "CName",
+            "$storage": "string",
+            "$value": "dofFarFocus"
+          },
+          "animParamdofIntensity": {
+            "$type": "CName",
+            "$storage": "string",
+            "$value": "dofIntensity"
+          },
+          "animParamdofNearBlur": {
+            "$type": "CName",
+            "$storage": "string",
+            "$value": "dofNearBlur"
+          },
+          "animParamdofNearFocus": {
+            "$type": "CName",
+            "$storage": "string",
+            "$value": "dofNearFocus"
+          },
+          "animParamFovOverrideValue": {
+            "$type": "CName",
+            "$storage": "string",
+            "$value": "fovValue"
+          },
+          "animParamFovOverrideWeight": {
+            "$type": "CName",
+            "$storage": "string",
+            "$value": "fovOverride"
+          },
+          "animParamWeaponBlurIntensity": {
+            "$type": "CName",
+            "$storage": "string",
+            "$value": "weaponBlurIntensity"
+          },
+          "animParamWeaponEdgesSharpness": {
+            "$type": "CName",
+            "$storage": "string",
+            "$value": "weaponEdgesSharpness"
+          },
+          "animParamWeaponFarPlaneCM": {
+            "$type": "CName",
+            "$storage": "string",
+            "$value": "weaponFarPlane"
+          },
+          "animParamWeaponNearPlaneCM": {
+            "$type": "CName",
+            "$storage": "string",
+            "$value": "weaponNearPlane"
+          },
+          "animParamWeaponVignetteCircular": {
+            "$type": "CName",
+            "$storage": "string",
+            "$value": "weaponVignetteCircular"
+          },
+          "animParamWeaponVignetteIntensity": {
+            "$type": "CName",
+            "$storage": "string",
+            "$value": "weaponVignetteIntensity"
+          },
+          "animParamWeaponVignetteRadius": {
+            "$type": "CName",
+            "$storage": "string",
+            "$value": "weaponVignetteRadius"
+          },
+          "animParamZoomOverrideValue": {
+            "$type": "CName",
+            "$storage": "string",
+            "$value": "zoomValue"
+          },
+          "animParamZoomOverrideWeight": {
+            "$type": "CName",
+            "$storage": "string",
+            "$value": "zoomOverride"
+          },
+          "animParamZoomWeaponOverrideValue": {
+            "$type": "CName",
+            "$storage": "string",
+            "$value": "zoomWeaponValue"
+          },
+          "animParamZoomWeaponOverrideWeight": {
+            "$type": "CName",
+            "$storage": "string",
+            "$value": "zoomWeaponOverride"
+          },
+          "farPlaneOverride": 0,
+          "fov": 60,
+          "fovOverrideValue": 0,
+          "fovOverrideWeight": 0,
+          "id": "1",
+          "isReplicable": 0,
+          "localTransform": {
+            "$type": "WorldTransform",
+            "Orientation": {
+              "$type": "Quaternion",
+              "i": 0,
+              "j": 0,
+              "k": 0,
+              "r": 1
+            },
+            "Position": {
+              "$type": "WorldPosition",
+              "x": {
+                "$type": "FixedPoint",
+                "Bits": 0
+              },
+              "y": {
+                "$type": "FixedPoint",
+                "Bits": 0
+              },
+              "z": {
+                "$type": "FixedPoint",
+                "Bits": 0
+              }
+            }
+          },
+          "motionBlurScale": 1,
+          "name": {
+            "$type": "CName",
+            "$storage": "string",
+            "$value": "TXEX_BathroomShot"
+          },
+          "nearPlaneOverride": 0,
+          "parentTransform": null,
+          "weaponPlane": {
+            "$type": "SWeaponPlaneParams",
+            "blurIntensity": 0,
+            "weaponNearPlaneCM": 0
+          },
+          "zoom": 1,
+          "zoomOverrideValue": 0,
+          "zoomOverrideWeight": 0,
+          "zoomWeaponOverrideValue": 0,
+          "zoomWeaponOverrideWeight": 0
+        }
+      ],
+      "cookingPlatform": "PLATFORM_PC",
+      "defaultAppearance": {
+        "$type": "CName",
+        "$storage": "string",
+        "$value": "default"
+      },
+      "entity": {
+        "HandleId": "0",
+        "Data": {
+          "$type": "gameObject",
+          "accumulatedTimePasssed": 0,
+          "audioResourceName": {
+            "$type": "CName",
+            "$storage": "string",
+            "$value": "None"
+          },
+          "customCameraTarget": "ECCTV_All",
+          "displayDescription": {
+            "unk1": "0",
+            "value": ""
+          },
+          "displayName": {
+            "unk1": "0",
+            "value": ""
+          },
+          "e3ObjectRevealed": 0,
+          "forceDefeatReward": 0,
+          "forceRegisterInHudManager": 0,
+          "hasVisibilityForcedInAnimSystem": 0,
+          "hitInstigatorCooldownID": {
+            "$type": "gameDelayID"
+          },
+          "isDead": 0,
+          "isHighlightedInFocusMode": 0,
+          "isScannerDataDirty": 0,
+          "isTargetedWithSmartWeapon": 0,
+          "killRewardDisabled": 0,
+          "lastEngineTime": 0,
+          "lastHitInstigatorID": {
+            "$type": "entEntityID",
+            "hash": "0"
+          },
+          "markAsQuest": 0,
+          "persistentState": null,
+          "playerSocket": {
+            "$type": "gamePlayerSocket"
+          },
+          "prereqListeners": [],
+          "receivedDamageHistory": [],
+          "renderSceneLayerMask": "Default",
+          "scanningComponent": null,
+          "sourceShootComponent": null,
+          "squadMemberComponent": null,
+          "statusEffectComponent": null,
+          "statusEffectListeners": [],
+          "stimBroadcaster": null,
+          "tags": {
+            "$type": "redTagList",
+            "tags": []
+          },
+          "targetShootComponent": null,
+          "uiSlotComponent": null,
+          "visibilityCheckDistance": 16000,
+          "visionComponent": null,
+          "willDieSoon": 0,
+          "workspotMapper": null
+        }
+      },
+      "includeInstanceBuffer": null,
+      "includes": [],
+      "inplaceResources": [],
+      "localData": null,
+      "resolvedDependencies": [],
+      "visualTagsSchema": null
+    },
+    "EmbeddedFiles": []
+  }
+}

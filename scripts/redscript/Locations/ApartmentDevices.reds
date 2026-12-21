@@ -76,8 +76,6 @@ public class ApartmentDevices extends ScriptableSystem {
   private let seatTraceSamples: Int32;
   private let seatApproach: Vector4;
   private let seatFacing: Quaternion;
-  private let seatEntryFacing: Quaternion;
-  private let seatEntryUsable: Bool;
   private let seatExitTarget: Vector4;
   private let seatExitSettleAt: Float;
   private let seatExitSlideIssued: Bool;
@@ -93,7 +91,6 @@ public class ApartmentDevices extends ScriptableSystem {
   private let seatEntryStopping: Bool;
   private let seatOwnedWorkspot: Bool;
   private let seatCamera: ref<ToiletCamera>;
-  private let seatCameraPending: Bool;
   private let bathroomShot: ref<BathroomShot>;
   private let shotPlayer: wref<PlayerPuppet>;
   private let shotForToilet: Bool;
@@ -228,6 +225,12 @@ public class ApartmentDevices extends ScriptableSystem {
       return;
     }
     let root = fixture.animation.position;
+    if Equals(fixture.group, n"H10") {
+      let facing = fixture.animation.orientation;
+      // Clear the front rim and center V over the bowl from the seated heading.
+      root += Quaternion.GetForward(facing) * 0.08 - Quaternion.GetRight(facing) * 0.05;
+      root.W = 1.0;
+    }
     // Workspot coordinates place V's root. The seated clip supplies the height over the floor.
     root.Z = ClampF(root.Z - 0.38, floor.Z, floor.Z + 0.22);
     spec.position = root;
@@ -601,10 +604,8 @@ public class ApartmentDevices extends ScriptableSystem {
     this.seatStableAt = 0.0;
     this.seatEntryStopping = false;
     this.seatOwnedWorkspot = false;
-    this.seatEntryUsable = false;
     this.seatExitSettleAt = 0.0;
     this.seatExitSlideIssued = false;
-    this.seatCameraPending = false;
     this.seatRoot = fixture.animation.position;
     this.seatApproach = standing;
     this.sitConfirmed = false;
@@ -646,14 +647,14 @@ public class ApartmentDevices extends ScriptableSystem {
       return;
     }
     let ready = !this.SeatAlignmentMoving() && this.IsAtSeatApproach(this.seatedPlayer.GetWorldPosition())
-      && this.IsFacingEntry(this.seatedPlayer);
-    if this.seatCameraPending || (!ready && this.SeatTime() - this.seatPhaseAt < 3.5) {
+      && this.SeatHeading(this.seatedPlayer) >= 0.96;
+    if !ready {
       return;
     }
     this.selectedDevice = id;
     this.seatRoot = root;
     this.seatFloor = this.seatApproach.Z;
-    this.PlaySeat(device, !ready || !this.seatEntryUsable);
+    this.PlaySeat(device, false);
   }
 
   private func SeatTime() -> Float = EngineTime.ToFloat(GameInstance.GetSimTime(this.GetGameInstance()));
@@ -681,11 +682,9 @@ public class ApartmentDevices extends ScriptableSystem {
     this.seatStableAt = 0.0;
     this.seatTraceNext = this.seatPhaseAt;
     this.seatTraceSamples = 5;
-    this.TraceSeat(fallback ? "binding seated fallback" : "binding bench entry");
-    let placement = fallback ? WorkspotSlidingBehaviour.PlayAtResourcePosition
-      : WorkspotSlidingBehaviour.DontPlayAtResourcePosition;
+    this.TraceSeat(fallback ? "binding seated fallback" : "outward heading confirmed; binding straight sit");
     GameInstance.GetWorkspotSystem(this.GetGameInstance()).PlayInDeviceSimple(
-      device, this.seatedPlayer, true, component, component, n"", 0.0, placement);
+      device, this.seatedPlayer, true, component, component, n"", 0.0, WorkspotSlidingBehaviour.PlayAtResourcePosition);
   }
 
   private func PrepareSeatApproach(device: ref<GameObject>) -> Bool {
@@ -694,14 +693,8 @@ public class ApartmentDevices extends ScriptableSystem {
     let up = new Vector4(0.0, 0.0, 0.40, 0.0);
     let spatial = GameInstance.GetSpatialQueriesSystem(this.GetGameInstance());
     let forward = Quaternion.GetForward(facing);
-    // Invert the turn-and-sit clip's extracted end transform: -157.67 degrees
-    // of yaw and (-0.059, 0.542) metres in its starting frame.
-    let entryForward = forward * -0.925 - Quaternion.GetRight(facing) * 0.380;
-    let entryFacing = Quaternion.BuildFromDirectionVector(entryForward, Vector4.UP());
-    let entryStart = root - Quaternion.Transform(entryFacing, new Vector4(-0.059, 0.542, 0.0, 0.0));
-    let candidates = [entryStart + forward * 0.15, entryStart, root + forward * 0.72, root + forward * 0.90, root + forward * 1.05];
-    let index = 0;
-    for approach in candidates {
+    for offset in [0.60, 0.76, 0.90, 1.05] {
+      let approach = root + forward * offset;
       approach.W = 1.0;
       let floor: Vector4;
       let trace: TraceResult;
@@ -710,13 +703,10 @@ public class ApartmentDevices extends ScriptableSystem {
           || !spatial.SyncRaycastByCollisionGroup(this.seatReturnPosition + up, floor + up, n"Static", trace, true, false) {
           this.seatApproach = floor;
           this.seatFacing = facing;
-          this.seatEntryFacing = entryFacing;
-          this.seatEntryUsable = index < 2 || Vector4.Distance(approach, entryStart) <= 0.29;
           this.seatAlignmentReady = true;
           return true;
         }
       }
-      index += 1;
     }
     return false;
   }
@@ -727,8 +717,7 @@ public class ApartmentDevices extends ScriptableSystem {
   private func IsAtSeatApproach(position: Vector4) -> Bool {
     let offset = position - this.seatApproach;
     // Capsule collision can stop V short of the exact point. Check the floor and approach separately.
-    let tolerance = this.seatEntryUsable ? 0.21 : 0.35;
-    return offset.X * offset.X + offset.Y * offset.Y <= tolerance * tolerance && AbsF(offset.Z) <= 0.23;
+    return offset.X * offset.X + offset.Y * offset.Y <= 0.28 * 0.28 && AbsF(offset.Z) <= 0.23;
   }
 
   private func SeatHeading(player: ref<GameObject>) -> Float {
@@ -736,9 +725,6 @@ public class ApartmentDevices extends ScriptableSystem {
     let facing = Quaternion.GetForward(this.seatFacing);
     return forward.X * facing.X + forward.Y * facing.Y;
   }
-
-  private func IsFacingEntry(player: ref<GameObject>) -> Bool =
-    Vector4.Dot(player.GetWorldForward(), Quaternion.GetForward(this.seatEntryFacing)) >= 0.97;
 
   public func ApplySeatAlignment(player: ref<GameObject>, context: ref<StateContext>) {
     if !this.seatAlignmentReady || !IsDefined(this.seatedPlayer)
@@ -786,31 +772,32 @@ public class ApartmentDevices extends ScriptableSystem {
       }
       request.SetPosition(new Vector4(0.0, 0.0, 0.0, 0.0));
       request.SetSlideDuration(-1.0);
-      request.SetRotation(this.seatEntryFacing);
-      request.SetRotationDuration(0.40);
+      request.SetRotation(this.seatFacing);
+      request.SetRotationDuration(0.60);
       this.seatTurnIssued = true;
-      this.seatAlignmentUntil = now + 0.40;
-      this.TraceSeat("aligning to the bench entry");
+      this.seatAlignmentUntil = now + 0.60;
+      this.TraceSeat("turning to face away from the bowl");
     }
     context.SetTemporaryScriptableParameter(n"adjustTransform", request, true);
   }
 
   public func HasPendingSeat() -> Bool = IsNameValid(this.seatGroup);
 
-  public func SetToiletCameraPending(pending: Bool) {
-    this.seatCameraPending = pending;
-  }
-
   public func SetBathroomShot(player: ref<PlayerPuppet>, toilet: Bool) {
     this.shotPlayer = player;
     this.shotForToilet = toilet;
   }
 
-  public func TickBathroomShot() -> Bool {
+  public func TickBathroomShot(opt immediate: Bool) -> Bool {
     let player = this.shotPlayer;
     if !IsDefined(player) || (this.shotForToilet && !this.HasPendingSeat()) {
       if IsDefined(this.bathroomShot) {
-        this.bathroomShot.Update(null, false, new Vector4(0.0, 0.0, 0.0, 0.0), false);
+        if immediate {
+          this.bathroomShot.Close(true);
+          this.bathroomShot = null;
+          return false;
+        }
+        this.bathroomShot.Update(null, false, false);
         return this.bathroomShot.HasEntity();
       }
       return false;
@@ -821,8 +808,7 @@ public class ApartmentDevices extends ScriptableSystem {
     if !IsDefined(this.bathroomShot) {
       this.bathroomShot = new BathroomShot();
     }
-    let forward = this.shotForToilet ? Quaternion.GetForward(this.seatFacing) : player.GetWorldForward();
-    this.bathroomShot.Update(player, true, forward, this.shotForToilet && this.sitConfirmed && !this.exitRequested);
+    this.bathroomShot.Update(player, true, this.shotForToilet);
     return true;
   }
 
@@ -889,7 +875,7 @@ public class ApartmentDevices extends ScriptableSystem {
     let age = now - this.seatPhaseAt;
     if !this.seatStarted {
       if age >= 5.0 {
-        this.TraceSeat("workspot marker or approach unavailable");
+        this.TraceSeat("standing approach or outward turn did not complete");
         this.ClearSeat();
       }
       return;
@@ -924,7 +910,8 @@ public class ApartmentDevices extends ScriptableSystem {
       }
       return;
     }
-    if age < (this.seatFallback ? 2.0 : 4.8) {
+    let timeout = this.seatFallback ? 2.0 : (this.seatOwnedWorkspot ? 4.8 : 1.20);
+    if age < timeout {
       return;
     }
     if !this.seatFallback {

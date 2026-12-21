@@ -366,4 +366,11 @@ FodyWeavers.xsd
 
 # TransmogEX custom locations
 /tools/WolvenKit.Console-9.1.1/
+/tools/WolvenKit.Console-10.0.0-beta.1/
 /archive/
+/.venv/
+/assets/TransmogEX_Bathroom/.projectFiles/
+/assets/TransmogEX_Bathroom/layout.xml
+/assets/TransmogEX_Bathroom/packed/
+/assets/TransmogEX_Bathroom/reference/
+/assets/TransmogEX_Bathroom/source/archive/

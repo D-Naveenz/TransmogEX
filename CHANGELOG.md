@@ -4,6 +4,8 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ## Unreleased
 
+- Move the H10 seated pose 8 cm forward and 5 cm left. Turn V outward while standing before playing the straight sit, and use a player stand-up clip with minimal sideways motion.
+
 - Play the turn-and-sit clip from the standing approach and use a centered stand-up clip. Blend the final step when V still needs clearance from the bowl.
 
 - Frame V from the front during supported bathroom interactions when Immersive Third Person grants its lease and the room has a clear angle.

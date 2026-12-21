@@ -22,11 +22,17 @@ Use `-CMake` with the full executable path if the Developer Shell has an older C
 
 The existing `windows-x64` CMake preset and `x64-debug` and `x64-release` build and test presets remain available. The default CMake install prefix is `out/stage/`. CMake overlays files, so use the Stage command for a fresh install. The tests verify the x64 exports, native binding names, system DLL imports, and preset catalog and backup behavior. Debug uses embedded object debug information to avoid shared PDB writer errors. See [deployment](deployment.md) and [offline and runtime testing](testing.md).
 
-The bathroom archive contains TransmogEX’s workspot marker, two workspot graphs with references to stock bench animations, and a camera entity. CMake stages the checked-in archive. Rebuild it from its source with Python and WolvenKit Console 9.1.1 after changing the assets.
+Open `assets/TransmogEX_Bathroom/TransmogEX_Bathroom.cpmodproj` in WolvenKit 10.0.0-beta.1. The editable CR2W JSON is under `source/raw`. Save Blender projects and any other authored inputs inside the WolvenKit project. WolvenKit's `source/archive` contains intermediate resources. The builder produces the release archive from the editable JSON, and all files under `out/` can be regenerated.
 
 ```powershell
-python assets/bathroom/build.py tools/WolvenKit.Console-9.1.1/WolvenKit.CLI.exe out/bathroom-assets assets/bathroom
+python -m venv .venv
+./.venv/Scripts/python.exe -m pip install -r requirements.txt
+./.venv/Scripts/python.exe assets/TransmogEX_Bathroom/build.py build --output out/bathroom-assets/TransmogEX_Bathroom.archive
 ```
+
+Extract [WolvenKit Console 10.0.0-beta.1](https://github.com/WolvenKit/WolvenKit/releases/tag/10.0.0-beta.1) into `tools/WolvenKit.Console-10.0.0-beta.1`. It requires the .NET 10 runtime. Use `-WolvenKit` and `-ArchivePython` with `Build.ps1` to choose different executable paths. Stage and Package build the archive through CMake and install it at `archive/pc/mod/TransmogEX_Bathroom.archive`. CI downloads the same verified tool. The release build consumes project files using the pinned Console and can run without the game.
+
+Use the `extract` subcommand with an explicit game or mod archive and a depot wildcard. It writes reference resources and JSON into the project's ignored `reference/` directory. To include an edited resource in the mod, give it a TransmogEX depot path, update its dependencies, and save its CR2W JSON under `source/raw`.
 
 ## Debug and Release
 
