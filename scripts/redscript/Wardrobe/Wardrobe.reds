@@ -50,7 +50,7 @@ public class WardrobeOutfitSnapshot {
   public let name: CName;
 }
 
-private class PresetReservation {
+public class PresetReservation {
   public persistent let id: CName;
   public persistent let legacyId: CName;
   public persistent let title: CName;
@@ -101,6 +101,7 @@ public class WardrobeSystem extends ScriptableSystem {
   private persistent let presetCatalogMigrated: Bool;
   private persistent let presetCatalogSchema: Int32;
   private persistent let presetCatalogId: CName;
+  private persistent let presetSourceBackupKey: CName;
   private persistent let savedPresets: array<ref<SavedPreset>>;
   private persistent let savedPresetCatalogReady: Bool;
   private persistent let presetUninstallPrepared: Bool;
@@ -439,12 +440,12 @@ public class WardrobeSystem extends ScriptableSystem {
       return null;
     }
     for entry in this.reservations {
-      if Equals(entry.id, id) {
+      if IsDefined(entry) && Equals(entry.id, id) {
         return entry;
       }
     }
     for entry in this.reservations {
-      if Equals(entry.legacyId, id) {
+      if IsDefined(entry) && Equals(entry.legacyId, id) {
         return entry;
       }
     }
@@ -463,6 +464,10 @@ public class WardrobeSystem extends ScriptableSystem {
   public func HasUnsupportedPresetCatalog() -> Bool = this.presetCatalogSchema < 0 || this.presetCatalogSchema > 1;
 
   public func GetPresetCatalogId() -> CName = this.presetCatalogId;
+
+  public func GetPresetSourceBackupKey() -> CName = this.presetSourceBackupKey;
+
+  public func GetPresetCatalogSchema() -> Int32 = this.presetCatalogSchema;
 
   public func IsPresetUninstallPrepared() -> Bool = this.presetUninstallPrepared;
 
@@ -503,21 +508,13 @@ public class WardrobeSystem extends ScriptableSystem {
     this.presetUninstallPrepared = true;
     this.preparedManualSaveConfirmed = false;
     this.savedPresetCatalogReady = false;
+    this.presetSourceBackupKey = n"";
     ArrayClear(this.savedPresets);
     ArrayClear(this.reservations);
   }
 
   public func BeginPresetMigration(active: Bool, activeName: CName) -> Bool = this
     .TXEX_BeginMigration(active, activeName, n"", this.restoredSaveVersion, this.restoredGameVersion);
-
-  public func BeginPresetCatalogBackup(active: Bool, activeName: CName) -> Bool = this
-    .TXEX_BeginCatalogBackup(
-      active,
-      activeName,
-      this.presetCatalogId,
-      this.restoredSaveVersion,
-      this.restoredGameVersion
-    );
 
   public func StorePresetCatalog(outfits: array<ref<SavedPreset>>) {
     if this.HasMigratedPresetCatalog() && !this.presetUninstallPrepared {
@@ -546,7 +543,7 @@ public class WardrobeSystem extends ScriptableSystem {
     let ownerId = StringToName(owner);
     let proof = StringToName(credential);
     for entry in this.reservations {
-      if Equals(entry.owner, ownerId) && NotEquals(entry.credential, proof) {
+      if IsDefined(entry) && Equals(entry.owner, ownerId) && NotEquals(entry.credential, proof) {
         return false;
       }
     }
@@ -580,18 +577,48 @@ public class WardrobeSystem extends ScriptableSystem {
       return;
     }
     for entry in this.reservations {
-      let index = ArrayFindFirst(original, entry.id);
-      if index >= 0 {
-        if NotEquals(entry.id, converted[index]) {
-          entry.legacyId = entry.id;
-          entry.id = converted[index];
+      if IsDefined(entry) {
+        let index = ArrayFindFirst(original, entry.id);
+        if index >= 0 {
+          if NotEquals(entry.id, converted[index]) {
+            entry.legacyId = entry.id;
+            entry.id = converted[index];
+          }
+          entry.replacementHandled = true;
         }
-        entry.replacementHandled = true;
       }
     }
     this.presetCatalogMigrated = true;
     this.presetCatalogSchema = 1;
     this.presetCatalogId = catalogId;
+    this.presetSourceBackupKey = this.TXEX_PreparedSourceKey();
+  }
+
+  public func AdoptSavedPresetCatalog() {
+    this.presetCatalogMigrated = true;
+    this.presetCatalogSchema = 1;
+  }
+
+  public func CommitRecoveredPresetCatalog(records: array<ref<SavedPreset>>, metadata: array<ref<PresetReservation>>,
+      catalogId: CName, backupKey: CName) {
+    this.reservations = metadata;
+    this.savedPresets = records;
+    this.savedPresetCatalogReady = true;
+    this.presetCatalogId = catalogId;
+    this.presetSourceBackupKey = backupKey;
+    this.AdoptSavedPresetCatalog();
+    if !IsDefined(this.FindSavedPreset(this.showerPreset)) {
+      this.showerPreset = n"";
+    }
+  }
+
+  private func FindSavedPreset(id: CName) -> ref<SavedPreset> {
+    for record in this.savedPresets {
+      if IsDefined(record) && Equals(record.id, id) {
+        return record;
+      }
+    }
+    return null;
   }
 
   public func GetPresetInfo(id: CName) -> ref<PresetInfo> {
@@ -648,7 +675,8 @@ public class WardrobeSystem extends ScriptableSystem {
     }
     let folded = UTF8StrLower(title);
     for entry in this.reservations {
-      if entry.isManaged && NotEquals(entry.id, id) && Equals(UTF8StrLower(NameToString(entry.title)), folded) {
+      if IsDefined(entry) && entry.isManaged && NotEquals(entry.id, id)
+        && Equals(UTF8StrLower(NameToString(entry.title)), folded) {
         return false;
       }
     }
@@ -831,7 +859,11 @@ public class WardrobeSystem extends ScriptableSystem {
   public func CompleteInteraction(handle: Int32) {
   }
 
-  public func SessionReady() {
+  public func SessionReady(opt restoredSession: Bool) {
+    if this.ready {
+      return;
+    }
+    this.TXEX_SetPresetSession(true, restoredSession);
     this
       .TXEX_ReportCatalogSession(this.restored, this.restoredSaveVersion, this.restoredGameVersion);
     this
@@ -842,8 +874,10 @@ public class WardrobeSystem extends ScriptableSystem {
         this.presetCatalogId,
         this.presetCatalogSchema
       );
-    this.CheckNativePresetHandoff();
     this.RunOptionalPresetMigration();
+    if this.catalogConnected {
+      this.CheckNativePresetHandoff();
+    }
     this.ready = true;
   }
 
@@ -884,6 +918,7 @@ public class WardrobeSystem extends ScriptableSystem {
   }
 
   public func SessionEnding() {
+    this.TXEX_SetPresetSession(false, false);
     this.pendingPresetEdit = n"";
     this.openingPhysicalWardrobe = false;
     this.TXEX_LogCatalogStep(n"session_ending", 0, this.GetSavedPresetCount(), 0);

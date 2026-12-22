@@ -1,5 +1,6 @@
 #include "PresetNative.hpp"
 #include "PresetCatalog.hpp"
+#include "SaveSource.hpp"
 #include "Utilities/Log.hpp"
 
 #include <RED4ext/RED4ext.hpp>
@@ -25,10 +26,14 @@ namespace TransmogEX::Wardrobe
 		std::atomic_uint32_t nextSession{};
 		std::atomic_uint32_t nextTransaction{};
 		thread_local std::uint32_t transaction{};
-		enum class CatalogOperation { Migration, Restore, Uninstall };
+		enum class CatalogOperation { Migration, Uninstall, Recovery };
 		thread_local CatalogOperation operation{};
 		thread_local bool backupVerified{};
 		thread_local std::chrono::steady_clock::time_point transactionStarted;
+		thread_local std::optional<std::string> saveFingerprint;
+		thread_local const char* recoverySource = "none";
+		thread_local const char* exactRecoveryLookup = "not_checked";
+		thread_local const char* linkedRecoveryLookup = "not_checked";
 
 		const char* YesNo(bool value) { return value ? "yes" : "no"; }
 
@@ -37,8 +42,8 @@ namespace TransmogEX::Wardrobe
 			switch (operation)
 			{
 			case CatalogOperation::Migration: return "migration";
-			case CatalogOperation::Restore: return "catalog_restore";
 			case CatalogOperation::Uninstall: return "uninstall";
+			case CatalogOperation::Recovery: return "recovery";
 			}
 			return "unknown";
 		}
@@ -96,12 +101,6 @@ namespace TransmogEX::Wardrobe
 				OperationName(), YesNo(active), YesNo(activeName.hash != 0));
 			try
 			{
-				const auto cache = GetPresetCache();
-				if (cache.empty())
-				{
-					Log::Write(LogLevel::Error, "preset_tx=%u phase=begin result=rejected reason=cache_path_unavailable", transaction);
-					return;
-				}
 				const auto id = catalogId.hash ? ReadName(catalogId) : NewCatalogId();
 				if (id.size() <= 5 || id.size() > 80 || !id.starts_with("TXEX-") ||
 					!std::ranges::all_of(std::string_view(id).substr(5), [](char c) {
@@ -209,7 +208,11 @@ namespace TransmogEX::Wardrobe
 		template<CatalogOperation requested>
 		void PrepareCatalogSnapshot(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* result, const RED4ext::rtti::IType*)
 		{
-			++frame->code;
+			bool backupOriginal{};
+			if constexpr (requested == CatalogOperation::Migration)
+				ReadArgs(frame, backupOriginal);
+			else
+				++frame->code;
 			if (!result)
 				return;
 			*result = false;
@@ -228,30 +231,36 @@ namespace TransmogEX::Wardrobe
 				}
 				Log::Write(LogLevel::Info, "preset_tx=%u phase=prepare outfits=%zu reserved=%zu parts=%zu active_parts=%zu",
 					transaction, migrationInput->outfits.size(), reserved, parts, migrationInput->activeParts.size());
-				const auto cache = GetPresetCache();
-				if (cache.empty())
+				const auto cache = backupOriginal || requested == CatalogOperation::Uninstall
+					? GetPresetCache() : std::filesystem::path{};
+				if ((backupOriginal || requested == CatalogOperation::Uninstall) && cache.empty())
 				{
 					Log::Write(LogLevel::Error, "preset_tx=%u phase=backup result=failed reason=cache_path_unavailable", transaction);
 					return;
 				}
-				const auto directory = cache / migrationInput->catalogId;
-				std::filesystem::create_directories(directory);
-				const auto* prefix = requested == CatalogOperation::Migration ? "original-" :
-					requested == CatalogOperation::Restore ? "restore-" : "uninstall-";
-				const auto backup = directory / (prefix + NewCatalogId() + ".txex");
 				if constexpr (requested == CatalogOperation::Migration)
 				{
-					migrationResult = PreparePresetMigration(*migrationInput, backup);
+					if (!backupOriginal)
+						migrationResult = ConvertLegacyOutfits(*migrationInput);
+					else if (saveFingerprint)
+					{
+						migrationResult = UpsertOriginalBackup(cache, *saveFingerprint, *migrationInput);
+						backupVerified = migrationResult.has_value();
+					}
+					else
+						Log::Write(LogLevel::Warning, "preset_tx=%u phase=backup reason=save_identity_unavailable", transaction);
 					*result = migrationResult.has_value();
 				}
 				else if constexpr (requested == CatalogOperation::Uninstall)
 				{
+					const auto directory = cache / migrationInput->catalogId;
+					std::filesystem::create_directories(directory);
+					const auto backup = directory / ("uninstall-" + NewCatalogId() + ".txex");
 					migrationResult = PreparePresetUninstall(*migrationInput, backup);
 					*result = migrationResult.has_value();
-				}
-				else
-				{
-					*result = WriteVerifiedPresetBackup(backup, *migrationInput);
+					backupVerified = *result;
+					if (backupVerified)
+						Log::Info(L"preset_tx=%u phase=backup result=verified path=%ls", transaction, backup.c_str());
 				}
 				if (!*result)
 				{
@@ -259,10 +268,9 @@ namespace TransmogEX::Wardrobe
 						transaction);
 					return;
 				}
-				backupVerified = true;
-				Log::Write(LogLevel::Info, "preset_tx=%u phase=backup catalog_id=%s save_version=%u game_version=%u",
-					transaction, migrationInput->catalogId.c_str(), migrationInput->saveVersion, migrationInput->gameVersion);
-				Log::Info(L"preset_tx=%u phase=backup result=verified path=%ls", transaction, backup.c_str());
+				Log::Write(LogLevel::Info, "preset_tx=%u phase=backup verified=%s catalog_id=%s save_version=%u game_version=%u",
+					transaction, YesNo(backupVerified), migrationResult->catalogId.c_str(), migrationInput->saveVersion,
+					migrationInput->gameVersion);
 				if constexpr (requested == CatalogOperation::Migration)
 				{
 					std::size_t renamed{};
@@ -309,8 +317,168 @@ namespace TransmogEX::Wardrobe
 		{
 			++frame->code;
 			if (result)
-				*result = backupVerified && migrationInput ? RED4ext::CNamePool::Add(migrationInput->catalogId.c_str())
+				*result = migrationResult ? RED4ext::CNamePool::Add(migrationResult->catalogId.c_str())
 				: RED4ext::CName{};
+		}
+
+		void SetPresetSession(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, const RED4ext::rtti::IType*)
+		{
+			bool ready{}, restored{};
+			ReadArgs(frame, ready, restored);
+			saveFingerprint.reset();
+			migrationInput.reset();
+			migrationResult.reset();
+			if (!ready)
+			{
+				ResetSaveSource();
+				return;
+			}
+			saveFingerprint = ConsumeSaveFingerprint(restored);
+			if (restored && !saveFingerprint)
+				Log::Write(LogLevel::Info, "preset_source phase=session_ready result=save_identity_unavailable");
+		}
+
+		void HasPresetSource(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* result, const RED4ext::rtti::IType*)
+		{
+			++frame->code;
+			if (result) *result = saveFingerprint.has_value();
+		}
+
+		void ClassifyLoad(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, std::int32_t* result, const RED4ext::rtti::IType*)
+		{
+			std::int32_t stock{}, saved{};
+			bool matches{};
+			ReadArgs(frame, stock, saved, matches);
+			if (!result) return;
+			*result = static_cast<std::int32_t>(stock >= 0 && stock <= 2 && saved >= 0 && saved <= 2 ?
+				ClassifyPresetLoad(static_cast<CatalogPresence>(stock), static_cast<CatalogPresence>(saved), matches) :
+				PresetLoadAction::Defer);
+		}
+
+		void PreparedSourceKey(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, RED4ext::CName* result, const RED4ext::rtti::IType*)
+		{
+			++frame->code;
+			if (result)
+				*result = migrationResult && !migrationResult->sourceBackupKey.empty()
+					? RED4ext::CNamePool::Add(migrationResult->sourceBackupKey.c_str()) : RED4ext::CName{};
+		}
+
+		void PrepareRecovery(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* result, const RED4ext::rtti::IType*)
+		{
+			RED4ext::CName linked;
+			ReadArgs(frame, linked);
+			if (!result)
+				return;
+			*result = false;
+			if (!saveFingerprint)
+				return;
+			transaction = ++nextTransaction;
+			transactionStarted = std::chrono::steady_clock::now();
+			operation = CatalogOperation::Recovery;
+			migrationInput.reset();
+			migrationResult.reset();
+			backupVerified = false;
+			recoverySource = "lookup_failed";
+			exactRecoveryLookup = "not_checked";
+			linkedRecoveryLookup = "not_checked";
+			try
+			{
+				const auto cache = GetPresetCache();
+				if (cache.empty()) return;
+				auto recovery = FindRecoveryBackup(cache, *saveFingerprint, ReadName(linked));
+				migrationResult = std::move(recovery.catalog);
+				backupVerified = migrationResult.has_value();
+				recoverySource = recovery.exact ? "exact" : backupVerified ? "linked" : "factory";
+				exactRecoveryLookup = recovery.exact ? "verified" : "missing_or_invalid";
+				linkedRecoveryLookup = !recovery.triedLinked ? "not_checked" :
+					backupVerified ? "verified" : "missing_or_invalid";
+				if (!migrationResult)
+					migrationResult = MakeFactoryPresetCatalog(NewCatalogId(), RED4ext::CNamePool::Add("TransmogEX").hash);
+				Log::Write(LogLevel::Info, "preset_tx=%u phase=recovery fingerprint=%s source=%s",
+					transaction, saveFingerprint->c_str(), recoverySource);
+				*result = migrationResult.has_value();
+			}
+			catch (const std::filesystem::filesystem_error& error)
+			{
+				migrationResult.reset();
+				recoverySource = "backup_access_error";
+				Log::Write(LogLevel::Error, "preset_tx=%u phase=recovery reason=backup_access_error code=%d",
+					transaction, error.code().value());
+			}
+			catch (const std::exception&)
+			{
+				migrationResult.reset();
+				recoverySource = "prepare_exception";
+			}
+		}
+
+		void ReadRecoveredOutfit(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* result, const RED4ext::rtti::IType*)
+		{
+			std::int32_t index{};
+			RED4ext::CName *name{}, *title{}, *owner{}, *credential{}, *alias{};
+			float* timestamp{};
+			std::int32_t* count{};
+			ReadArgs(frame, index, name, title, owner, credential, alias, timestamp, count);
+			if (!result) return;
+			*result = false;
+			if (!migrationResult || index < 0 || std::size_t(index) >= migrationResult->outfits.size() ||
+				!name || !title || !owner || !credential || !alias || !timestamp || !count) return;
+			const auto& outfit = migrationResult->outfits[index];
+			*name = RED4ext::CNamePool::Add(outfit.name.c_str());
+			*title = RED4ext::CNamePool::Add(outfit.displayName.c_str());
+			*owner = outfit.reservedBy.empty() ? RED4ext::CName{} : RED4ext::CNamePool::Add(outfit.reservedBy.c_str());
+			*credential = RED4ext::CName(outfit.credentialHash);
+			*alias = outfit.aliases.empty() ? RED4ext::CName{} : RED4ext::CNamePool::Add(outfit.aliases.front().c_str());
+			*timestamp = std::bit_cast<float>(outfit.timestampBits);
+			*count = static_cast<std::int32_t>(outfit.parts.size());
+			*result = true;
+		}
+
+		void ReadRecoveredPart(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* result, const RED4ext::rtti::IType*)
+		{
+			std::int32_t index{}, partIndex{};
+			RED4ext::ItemID* item{};
+			RED4ext::TweakDBID* slot{};
+			ReadArgs(frame, index, partIndex, item, slot);
+			if (!result) return;
+			*result = false;
+			if (!migrationResult || index < 0 || std::size_t(index) >= migrationResult->outfits.size() ||
+				!item || !slot || partIndex < 0 || std::size_t(partIndex) >= migrationResult->outfits[index].parts.size())
+				return;
+			const auto& part = migrationResult->outfits[index].parts[partIndex];
+			*item = { part.itemRecord, part.itemSeed, part.itemCounter, part.itemStructure, part.itemFlags };
+			*slot = RED4ext::TweakDBID(part.slot);
+			*result = item->IsValid() && slot->IsValid();
+		}
+
+		void FailPresetRecovery(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, const RED4ext::rtti::IType*)
+		{
+			RED4ext::CName stage;
+			std::int32_t schema{}, stock{}, saved{};
+			ReadArgs(frame, stage, schema, stock, saved);
+			if (!saveFingerprint || operation != CatalogOperation::Recovery)
+				return;
+			const auto reason = ReadName(stage);
+			const RecoveryFailure failure{ transaction, *saveFingerprint, schema, stock, saved,
+				recoverySource, exactRecoveryLookup, linkedRecoveryLookup, reason };
+			ReportRecoveryFailure(failure, [](std::string_view report)
+			{
+				Log::Write(LogLevel::Error, "phase=recovery_fatal %.*s", static_cast<int>(report.size()), report.data());
+				const auto cache = GetPresetCache();
+				if (!cache.empty())
+				{
+					std::filesystem::create_directories(cache);
+					const auto path = cache / ("recovery-failure-" + NewCatalogId() + ".txt");
+					const auto file = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+					if (file != INVALID_HANDLE_VALUE)
+					{
+						DWORD written{};
+						WriteFile(file, report.data(), static_cast<DWORD>(report.size()), &written, nullptr);
+						FlushFileBuffers(file);
+						CloseHandle(file);
+					}
+				}
+			}, [] { RaiseFailFastException(nullptr, nullptr, 0); });
 		}
 
 		void UninstallDeactivatesOutfit(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* result, const RED4ext::rtti::IType*)
@@ -463,28 +631,28 @@ namespace TransmogEX::Wardrobe
 			systemClass->RegisterFunction(report);
 
 			auto addMigrationMethod = [systemClass, nativeFlags](const char* name, auto handler, const char* returnType,
-				std::initializer_list<std::pair<const char*, const char*>> params) {
+				std::initializer_list<std::pair<const char*, const char*>> params, std::size_t inputs = SIZE_MAX) {
 					auto* function = RED4ext::CClassFunction::Create(systemClass, name, name, handler);
 					function->flags = nativeFlags;
 					if (returnType)
 						function->SetReturnType(returnType);
+					std::size_t index{};
 					for (const auto& [type, parameter] : params)
-						function->AddParam(type, parameter);
+						function->AddParam(type, parameter, index++ >= inputs);
 					systemClass->RegisterFunction(function);
 				};
 			const std::initializer_list<std::pair<const char*, const char*>> snapshotParams{
 				{ "Bool", "active" },{ "CName", "activeName" },{ "CName", "catalogId" },
 				{ "Int32", "saveVersion" },{ "Int32", "gameVersion" } };
 			addMigrationMethod("TXEX_BeginMigration", BeginCatalogSnapshot<CatalogOperation::Migration>, "Bool", snapshotParams);
-			addMigrationMethod("TXEX_BeginCatalogBackup", BeginCatalogSnapshot<CatalogOperation::Restore>, "Bool", snapshotParams);
 			addMigrationMethod("TXEX_BeginUninstall", BeginCatalogSnapshot<CatalogOperation::Uninstall>, "Bool", snapshotParams);
 			addMigrationMethod("TXEX_AddMigrationOutfit", AddMigrationOutfit, nullptr,
 				{ { "CName", "name" },{ "CName", "title" },{ "CName", "owner" },{ "CName", "credential" },{ "Float", "timestamp" } });
 			addMigrationMethod("TXEX_AddMigrationPart", AddMigrationPart, nullptr,
 				{ { "Bool", "active" },{ rtti->GetType("gameItemID") ? "gameItemID" : "ItemID", "item" },{ "TweakDBID", "slot" } });
 			addMigrationMethod("TXEX_AddSnapshotAlias", AddSnapshotAlias, nullptr, { { "CName", "alias" } });
-			addMigrationMethod("TXEX_PrepareMigration", PrepareCatalogSnapshot<CatalogOperation::Migration>, "Bool", {});
-			addMigrationMethod("TXEX_PrepareCatalogBackup", PrepareCatalogSnapshot<CatalogOperation::Restore>, "Bool", {});
+			addMigrationMethod("TXEX_PrepareMigration", PrepareCatalogSnapshot<CatalogOperation::Migration>, "Bool",
+				{ { "Bool", "backupOriginal" } });
 			addMigrationMethod("TXEX_PrepareUninstall", PrepareCatalogSnapshot<CatalogOperation::Uninstall>, "Bool", {});
 			addMigrationMethod("TXEX_UninstallDeactivatesOutfit", UninstallDeactivatesOutfit, "Bool", {});
 			addMigrationMethod("TXEX_ReportSavedCatalog", ReportSavedCatalog, nullptr,
@@ -496,6 +664,21 @@ namespace TransmogEX::Wardrobe
 				{ { "CName", "event" },{ "Int32", "severity" },{ "Int32", "input" },{ "Int32", "output" } });
 			addMigrationMethod("TXEX_MigrationName", MigrationName, "CName", { { "Int32", "index" } });
 			addMigrationMethod("TXEX_PreparedCatalogId", PreparedCatalogId, "CName", {});
+			addMigrationMethod("TXEX_SetPresetSession", SetPresetSession, nullptr,
+				{ { "Bool", "ready" }, { "Bool", "restored" } });
+			addMigrationMethod("TXEX_HasPresetSource", HasPresetSource, "Bool", {});
+			addMigrationMethod("TXEX_ClassifyPresetLoad", ClassifyLoad, "Int32",
+				{ { "Int32", "stock" }, { "Int32", "saved" }, { "Bool", "matches" } });
+			addMigrationMethod("TXEX_PreparedSourceKey", PreparedSourceKey, "CName", {});
+			addMigrationMethod("TXEX_PrepareRecovery", PrepareRecovery, "Bool", { { "CName", "linked" } });
+			addMigrationMethod("TXEX_ReadRecoveredOutfit", ReadRecoveredOutfit, "Bool",
+				{ { "Int32", "index" }, { "CName", "name" }, { "CName", "title" }, { "CName", "owner" },
+				  { "CName", "credential" }, { "CName", "alias" }, { "Float", "timestamp" }, { "Int32", "count" } }, 1);
+			addMigrationMethod("TXEX_ReadRecoveredPart", ReadRecoveredPart, "Bool",
+				{ { "Int32", "index" }, { "Int32", "partIndex" },
+				  { rtti->GetType("gameItemID") ? "gameItemID" : "ItemID", "item" }, { "TweakDBID", "slot" } }, 2);
+			addMigrationMethod("TXEX_FailPresetRecovery", FailPresetRecovery, nullptr,
+				{ { "CName", "stage" }, { "Int32", "schema" }, { "Int32", "stock" }, { "Int32", "saved" } });
 			addMigrationMethod("TXEX_EndMigration", EndMigration, nullptr, { { "Bool", "committed" } });
 			addMigrationMethod("TXEX_DeriveReservedPresetName", DeriveReservedPresetName, "CName",
 				{ { "CName", "owner" },{ "CName", "title" } });

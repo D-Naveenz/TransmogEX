@@ -1,5 +1,6 @@
 #include "Wardrobe/PresetCatalog.hpp"
 
+#include <Windows.h>
 #include <chrono>
 #include <fstream>
 #include <iostream>
@@ -34,6 +35,14 @@ namespace
 			std::filesystem::remove(path / "uninstall.txex", error);
 			std::filesystem::remove(path / "other-save.txex", error);
 			std::filesystem::remove(path / "legacy.txex", error);
+			std::filesystem::remove(path / "slot.dat", error);
+			std::filesystem::remove(path / "legacy-v2.txex", error);
+			if (std::filesystem::is_directory(path / "originals", error))
+			{
+				for (const auto& entry : std::filesystem::directory_iterator(path / "originals", error))
+					std::filesystem::remove(entry.path(), error);
+				std::filesystem::remove(path / "originals", error);
+			}
 			std::filesystem::remove(path, error);
 		}
 
@@ -101,13 +110,19 @@ int main(int argc, char** argv)
 
 		const auto legacyPath = temp.path / "legacy.txex";
 		{
-			std::ifstream versionTwo(path, std::ios::binary);
-			const std::string contents{ std::istreambuf_iterator<char>(versionTwo),{} };
+			std::ifstream versionThree(path, std::ios::binary);
+			const std::string contents{ std::istreambuf_iterator<char>(versionThree),{} };
 			constexpr std::string_view legacyHeader = "TXEXPRE\1";
-			const auto payload = legacyHeader.size() + sizeof(std::uint32_t) * 3 + original.catalogId.size();
+			const auto endOfV2Header = legacyHeader.size() + sizeof(std::uint32_t) * 3 + original.catalogId.size();
+			const auto payload = endOfV2Header + sizeof(std::uint32_t);
+			const auto outfits = std::string_view(contents).substr(payload, contents.size() - payload - 64);
 			std::ofstream legacy(legacyPath, std::ios::binary);
-			legacy << legacyHeader << std::string_view(contents).substr(payload);
+			legacy << legacyHeader << outfits;
+			std::ofstream versionTwo(temp.path / "legacy-v2.txex", std::ios::binary);
+			versionTwo << "TXEXPRE\2" << std::string_view(contents).substr(legacyHeader.size(),
+				endOfV2Header - legacyHeader.size()) << outfits;
 		}
+		Require(ReadPresetBackup(temp.path / "legacy-v2.txex") == original, "v2 backups are no longer readable");
 		auto legacySnapshot = original;
 		legacySnapshot.catalogId.clear();
 		legacySnapshot.saveVersion = 0;
@@ -125,6 +140,74 @@ int main(int argc, char** argv)
 		std::filesystem::copy_file(path, partial);
 		std::filesystem::resize_file(partial, std::filesystem::file_size(partial) - 1);
 		Require(!ReadPresetBackup(partial), "truncated backup accepted");
+		using P = CatalogPresence;
+		using A = PresetLoadAction;
+		Require(ClassifyPresetLoad(P::Absent, P::Absent, false) == A::Migrate &&
+			ClassifyPresetLoad(P::Valid, P::Absent, false) == A::Migrate &&
+			ClassifyPresetLoad(P::Absent, P::Valid, false) == A::Hydrate &&
+			ClassifyPresetLoad(P::Valid, P::Valid, true) == A::Attach &&
+			ClassifyPresetLoad(P::Valid, P::Valid, false) == A::Recover &&
+			ClassifyPresetLoad(P::Invalid, P::Valid, true) == A::Recover &&
+			ClassifyPresetLoad(P::Valid, P::Invalid, true) == A::Recover &&
+			ClassifyPresetLoad(P::Invalid, P::Absent, false) == A::Defer &&
+			ClassifyPresetLoad(P::Absent, P::Invalid, false) == A::Defer,
+			"incorrect recovery classification");
+
+		const auto slot = temp.path / "slot.dat";
+		std::ofstream(slot, std::ios::binary) << "abc";
+		const auto firstKey = FingerprintSave(slot);
+		Require(firstKey == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+			"save fingerprint did not cover the file bytes");
+		const auto before = UpsertOriginalBackup(temp.path, *firstKey, original);
+		Require(before && UpsertOriginalBackup(temp.path, *firstKey, original) == before,
+			"reloading the source did not reuse its backup");
+		std::ofstream(slot, std::ios::binary | std::ios::trunc) << "abd";
+		const auto secondKey = FingerprintSave(slot);
+		Require(secondKey && secondKey != firstKey, "overwriting a slot reused its old fingerprint");
+		const auto second = UpsertOriginalBackup(temp.path, *secondKey, otherSave);
+		auto change = original;
+		change.catalogId = "TXEX-100-200-3";
+		change.outfits.front().name = "Other";
+		const auto updated = UpsertOriginalBackup(temp.path, *firstKey, change);
+		Require(updated && second && updated->catalogId == before->catalogId &&
+			updated->outfits.front().name == "Other" &&
+			std::distance(std::filesystem::directory_iterator(temp.path / "originals"),
+				std::filesystem::directory_iterator{}) == 2,
+			"replacement changed identity or created extra backup records");
+		const auto firstRecord = temp.path / "originals" / (*firstKey + ".txex");
+		const auto lock = CreateFileW(firstRecord.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+			OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+		Require(lock != INVALID_HANDLE_VALUE, "could not lock the original backup for the failure test");
+		const auto blocked = UpsertOriginalBackup(temp.path, *firstKey, original);
+		CloseHandle(lock);
+		Require(!blocked && ReadOriginalBackup(temp.path, *firstKey) == updated,
+			"interrupted publication invalidated the last verified backup");
+		auto bad = change;
+		bad.outfits.front().name.clear();
+		Require(!UpsertOriginalBackup(temp.path, *firstKey, bad) &&
+			ReadOriginalBackup(temp.path, *firstKey) == updated,
+			"failed replacement invalidated the last verified backup");
+		const auto exact = FindRecoveryBackup(temp.path, *firstKey, *secondKey);
+		const auto linked = FindRecoveryBackup(temp.path, std::string(64, 'e'), *secondKey);
+		const auto factory = MakeFactoryPresetCatalog("TXEX-100-200-4", 5);
+		Require(factory && factory->outfits.size() == 1 && factory->sourceBackupKey.empty() &&
+			FindPreset(*factory, "TXEX.NUDE") && FindPreset(*factory, "TXEX.NUDE")->parts.empty() &&
+			!MakeFactoryPresetCatalog({}, 5) && !MakeFactoryPresetCatalog("TXEX-100-200-4", 0),
+			"factory recovery did not return the normal built-in preset or reject bad inputs");
+		Require(exact.exact && exact.catalog == updated && !exact.triedLinked &&
+			linked.triedLinked && !linked.exact && linked.catalog == second &&
+			!FindRecoveryBackup(temp.path, std::string(64, 'e'), {}).catalog,
+			"recovery selected the wrong original backup");
+		Require(!ReadOriginalBackup(temp.path, "../outfits"), "invalid backup key accepted");
+		std::filesystem::copy_file(firstRecord, temp.path / "originals" / (std::string(64, 'e') + ".txex"));
+		Require(!ReadOriginalBackup(temp.path, std::string(64, 'e')), "another save's backup was accepted");
+		std::string report;
+		bool terminated = false;
+		ReportRecoveryFailure({ 17, *firstKey, 1, 2, 3, "factory", "missing", "invalid", "commit" },
+			[&](std::string_view details) { report = details; },
+			[&] { Require(!report.empty(), "termination preceded the report"); terminated = true; });
+		Require(terminated && report.contains("transaction=17") && report.contains("step=commit"),
+			"fatal recovery diagnostics were incomplete");
 		Require(original.outfits.front().name == "A.B", "preparing a migration mutated the original catalog");
 		const auto stock = ConvertForUninstall(*migration);
 		Require(!stock.active && stock.activeParts.empty() && stock.outfits.size() == 4 &&

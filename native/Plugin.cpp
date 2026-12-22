@@ -9,6 +9,7 @@
 #include "Utilities/Log.hpp"
 #include "Locations/LocationRegistry.hpp"
 #include "Wardrobe/PresetNative.hpp"
+#include "Wardrobe/SaveSource.hpp"
 
 using TransmogEX::Utilities::Log;
 using TransmogEX::Utilities::LogLevel;
@@ -47,6 +48,7 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(
 		}
 
 		TransmogEX::Wardrobe::RegisterPresetNative();
+		TransmogEX::Wardrobe::RegisterSaveSource(handle, *sdk);
 		TransmogEX::Locations::RegisterLocationNative();
 		Log::Write(LogLevel::Info, "TransmogEX initialized");
 	}

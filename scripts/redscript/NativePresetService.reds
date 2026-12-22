@@ -18,15 +18,6 @@ public native func TXEX_BeginMigration(
 ) -> Bool;
 
 @addMethod(ScriptableSystem)
-public native func TXEX_BeginCatalogBackup(
-    active: Bool,
-    activeName: CName,
-    catalogId: CName,
-    saveVersion: Int32,
-    gameVersion: Int32
-) -> Bool;
-
-@addMethod(ScriptableSystem)
 public native func TXEX_BeginUninstall(
     active: Bool,
     activeName: CName,
@@ -45,10 +36,7 @@ public native func TXEX_AddMigrationPart(active: Bool, item: ItemID, slot: Tweak
 public native func TXEX_AddSnapshotAlias(alias: CName) -> Void;
 
 @addMethod(ScriptableSystem)
-public native func TXEX_PrepareMigration() -> Bool;
-
-@addMethod(ScriptableSystem)
-public native func TXEX_PrepareCatalogBackup() -> Bool;
+public native func TXEX_PrepareMigration(backupOriginal: Bool) -> Bool;
 
 @addMethod(ScriptableSystem)
 public native func TXEX_PrepareUninstall() -> Bool;
@@ -70,6 +58,31 @@ public native func TXEX_MigrationName(index: Int32) -> CName;
 
 @addMethod(ScriptableSystem)
 public native func TXEX_PreparedCatalogId() -> CName;
+
+@addMethod(ScriptableSystem)
+public native func TXEX_SetPresetSession(ready: Bool, restored: Bool) -> Void;
+
+@addMethod(ScriptableSystem)
+public native func TXEX_HasPresetSource() -> Bool;
+
+@addMethod(ScriptableSystem)
+public native func TXEX_ClassifyPresetLoad(stock: Int32, saved: Int32, matches: Bool) -> Int32;
+
+@addMethod(ScriptableSystem)
+public native func TXEX_PreparedSourceKey() -> CName;
+
+@addMethod(ScriptableSystem)
+public native func TXEX_PrepareRecovery(linked: CName) -> Bool;
+
+@addMethod(ScriptableSystem)
+public native func TXEX_ReadRecoveredOutfit(index: Int32, out name: CName, out title: CName,
+    out owner: CName, out credential: CName, out alias: CName, out timestamp: Float, out count: Int32) -> Bool;
+
+@addMethod(ScriptableSystem)
+public native func TXEX_ReadRecoveredPart(index: Int32, partIndex: Int32, out item: ItemID, out slot: TweakDBID) -> Bool;
+
+@addMethod(ScriptableSystem)
+public native func TXEX_FailPresetRecovery(stage: CName, schema: Int32, stock: Int32, saved: Int32) -> Void;
 
 @addMethod(ScriptableSystem)
 public native func TXEX_EndMigration(committed: Bool) -> Void;

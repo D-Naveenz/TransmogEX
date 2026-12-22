@@ -1,18 +1,29 @@
 add_library(transmogex_presets STATIC Wardrobe/PresetCatalog.cpp Wardrobe/PresetBackup.cpp)
 set_target_properties(transmogex_presets PROPERTIES CXX_SCAN_FOR_MODULES OFF)
 target_include_directories(transmogex_presets PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(transmogex_presets PRIVATE bcrypt)
 
 add_library(transmogex_locations STATIC Locations/LocationRegistry.cpp)
 set_target_properties(transmogex_locations PROPERTIES CXX_SCAN_FOR_MODULES OFF)
 target_include_directories(transmogex_locations PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 
-add_library(TransmogEX SHARED Plugin.cpp Wardrobe/PresetNative.cpp Locations/LocationNative.cpp)
+option(TRANSMOGEX_SAVE_STREAM_PROBE "Observe save-stream provenance on Cyberpunk 2077 2.51" OFF)
+option(TRANSMOGEX_ENABLE_SAVE_RECOVERY "Enable save-specific writes after validating the save-stream probe" OFF)
+if(TRANSMOGEX_ENABLE_SAVE_RECOVERY AND NOT TRANSMOGEX_SAVE_STREAM_PROBE)
+  message(FATAL_ERROR "Save recovery requires a verified save-stream adapter.")
+endif()
+add_library(TransmogEX SHARED Plugin.cpp Wardrobe/PresetNative.cpp Wardrobe/SaveSource.cpp Locations/LocationNative.cpp)
 set_target_properties(TransmogEX PROPERTIES CXX_SCAN_FOR_MODULES OFF)
 target_link_libraries(TransmogEX PRIVATE RED4ext::SDK transmogex_presets transmogex_locations)
+if(TRANSMOGEX_SAVE_STREAM_PROBE)
+  target_link_libraries(TransmogEX PRIVATE shell32 ole32)
+endif()
 target_link_options(TransmogEX PRIVATE
   "$<$<CONFIG:Release>:/DEBUG:FULL;/OPT:REF;/OPT:ICF;/INCREMENTAL:NO;/PDBALTPATH:TransmogEX.pdb>"
 )
 target_compile_definitions(TransmogEX PRIVATE
+  TRANSMOGEX_SAVE_STREAM_PROBE=$<BOOL:${TRANSMOGEX_SAVE_STREAM_PROBE}>
+  TRANSMOGEX_ENABLE_SAVE_RECOVERY=$<BOOL:${TRANSMOGEX_ENABLE_SAVE_RECOVERY}>
   TRANSMOGEX_VERSION_MAJOR=${PROJECT_VERSION_MAJOR}
   TRANSMOGEX_VERSION_MINOR=${PROJECT_VERSION_MINOR}
   TRANSMOGEX_VERSION_PATCH=${PROJECT_VERSION_PATCH}

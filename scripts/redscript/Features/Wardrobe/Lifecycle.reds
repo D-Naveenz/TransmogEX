@@ -13,7 +13,7 @@ private class WardrobeLifecycle extends ScriptableService {
     if !event.IsPreGame() {
       let service = WardrobeSystem.Get(GetGameInstance());
       if IsDefined(service) {
-        service.SessionReady();
+        service.SessionReady(event.IsRestored());
       }
     }
   }

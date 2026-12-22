@@ -4,6 +4,8 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ## Unreleased
 
+- Validate restored preset catalogs and recognize matching Equipment-EX mirrors. Vanilla sessions and healthy migrated saves skip original backup creation. Save-specific backups and automatic mixed-catalog recovery remain gated pending validation of the 2.51 load routes.
+
 - Build the bathroom archive from the editable WolvenKit project during staging and packaging.
 
 - Use one toilet workspot for sitting, the forward-leaning seated pose, and an uncrossed rise. Derive the standing point from the animation and seed H10 and The Glen from the Immersive Way placements.

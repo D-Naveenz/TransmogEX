@@ -1,4 +1,7 @@
 #include "PresetCatalog.hpp"
+#include <bit>
+#include <cmath>
+#include <format>
 
 #include <algorithm>
 #include <set>
@@ -61,7 +64,8 @@ namespace TransmogEX::Wardrobe
 		std::set<std::string, std::less<>> claimed;
 		for (const auto& entry : original.outfits)
 		{
-			if (entry.name.empty() || !oldNames.insert(entry.name).second)
+			if (entry.name.empty() || !std::isfinite(std::bit_cast<float>(entry.timestampBits)) ||
+				!oldNames.insert(entry.name).second)
 				return std::nullopt;
 			if (entry.reservedBy.empty() && IsValidDisplayName(entry.name))
 				claimed.insert(entry.name);
@@ -153,5 +157,39 @@ namespace TransmogEX::Wardrobe
 		if (!WriteVerifiedPresetBackup(backupPath, original) && ReadPresetBackup(backupPath) != original)
 			return std::nullopt;
 		return converted;
+	}
+
+	PresetLoadAction ClassifyPresetLoad(CatalogPresence stock, CatalogPresence saved, bool mirrorsMatch) noexcept
+	{
+		if (saved == CatalogPresence::Absent)
+			return stock == CatalogPresence::Invalid ? PresetLoadAction::Defer : PresetLoadAction::Migrate;
+		if (stock == CatalogPresence::Absent)
+			return saved == CatalogPresence::Valid ? PresetLoadAction::Hydrate : PresetLoadAction::Defer;
+		return stock == CatalogPresence::Valid && saved == CatalogPresence::Valid && mirrorsMatch ?
+			PresetLoadAction::Attach : PresetLoadAction::Recover;
+	}
+
+	std::optional<OutfitSnapshot> MakeFactoryPresetCatalog(std::string_view catalogId, std::uint64_t credentialHash)
+	{
+		const auto nude = MakePresetName("Nude", "TXEX");
+		if (catalogId.empty() || !credentialHash || !nude)
+			return std::nullopt;
+		OutfitSnapshot catalog;
+		catalog.catalogId = catalogId;
+		catalog.outfits.push_back({ *nude, "Nude", "TXEX", credentialHash, {"TXEX.NUDE"}, {}, 0 });
+		return catalog;
+	}
+
+	void ReportRecoveryFailure(const RecoveryFailure& failure,
+		const std::function<void(std::string_view)>& report, const std::function<void()>& terminate)
+	{
+		try
+		{
+			report(std::format("transaction={}\nfingerprint={}\nschema={}\nstock={}\nsaved={}\nsource={}\nexact={}\nlinked={}\nstep={}\n",
+				failure.transaction, failure.fingerprint, failure.schema, failure.stockCount, failure.savedCount,
+				failure.source, failure.exactLookup, failure.linkedLookup, failure.step));
+		}
+		catch (...) {}
+		terminate();
 	}
 }

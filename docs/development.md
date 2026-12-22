@@ -40,6 +40,17 @@ Debug uses the static debug CRT, unoptimized code, and a PDB. Release uses the s
 
 Build with `./scripts/Build.ps1 -Task Check -Ninja` before using **Debug preset catalog tests (Ninja)** in VS Code with the C/C++ extension. For game debugging, start Cyberpunk manually and choose **Attach to Cyberpunk 2077**. Select its running process and point the debugger to the PDB from the exact build deployed to the game.
 
+## Save identity and preset recovery
+
+The preset backup tests run under CTest. To build the isolated 2.51 trace configuration, run these commands from an x64 Developer PowerShell.
+
+```powershell
+cmake --preset windows-x64-ninja -B out/build/save-source-probe -DTRANSMOGEX_SAVE_STREAM_PROBE=ON -DTRANSMOGEX_ENABLE_SAVE_RECOVERY=OFF
+cmake --build out/build/save-source-probe --config Release --target TransmogEX
+```
+
+Both options default to OFF. Verify the save-stream method ABI against the installed 2.51 executable before running the probe. Enable recovery only after all load routes bind the expected fingerprint at Codeware's Session/Ready. When the fingerprint is unavailable, the loaded Equipment-EX catalog stays available and TransmogEX defers migration or mixed-catalog recovery. The adapter reads `sav.dat` and game saves still go through the normal save flow. The original catalog cache uses `red4ext/plugins/TransmogEX/cache/originals/<sha256>.txex`. Older timestamped backups remain readable for manual recovery and are never selected automatically.
+
 ## Refresh the graph
 
 Graphify 0.9.118 is installed on the development machine. Run these commands from the repository root to refresh the local source graph and check the plugin entry point.
