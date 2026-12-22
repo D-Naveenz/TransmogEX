@@ -144,6 +144,13 @@ void Add(IScriptable *, CStackFrame *frame, std::int32_t *result, const rtti::IT
 	}
 }
 
+void LogToiletTrace(IScriptable *, CStackFrame *frame, void *, const rtti::IType *)
+{
+	CString trace;
+	Read(frame, trace);
+	Utilities::Log::Write(Utilities::LogLevel::Info, "[Toilet] %s", trace.c_str());
+}
+
 void RegisterMembers()
 {
 	auto *type = CRTTISystem::Get()->GetClass(game::ScriptableSystem::NAME);
@@ -182,6 +189,7 @@ void RegisterMembers()
 	add("TXEX_CalibrateLocation", Calibrate, "Bool", {{"CName", "group"}, {"CName", "key"}, {"Bool", "hasPrompt"}, {"Vector4", "promptPosition"}, {"Quaternion", "promptOrientation"}, {"Bool", "hasAnimation"}, {"Vector4", "animationPosition"}, {"Quaternion", "animationOrientation"}});
 	add("TXEX_LocationKeys", Keys, "array:CName", {{"CName", "owner"}, {"CName", "group"}});
 	add("TXEX_RegisterLocation", Add, "Int32", {{"CName", "owner"}, {"CName", "group"}, {"CName", "key"}, {"Int32", "kind"}, {"Vector4", "position"}, {"Quaternion", "orientation"}, {"CName", "node"}, {"CName", "credential"}});
+	add("TXEX_LogToiletTrace", LogToiletTrace, nullptr, {{"String", "trace"}});
 }
 } // namespace
 

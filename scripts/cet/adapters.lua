@@ -211,7 +211,7 @@ local function updateApartmentDevices(player)
     local devices = locations.devices()
     if not IsDefined(devices) then return false end
     if devices:HasPendingSeat() then
-        camera.update(devices, player, true)
+        camera.update(devices, nil, false)
     end
     devices:EnsureNearby(player)
     if not devices:HasPendingSeat() then

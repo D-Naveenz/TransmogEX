@@ -4,6 +4,14 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ## Unreleased
 
+- Rebuild toilet sit and stand on both player rigs with palms facing down during the thigh brace. Share wrist roll with the forearms and keep the seated and standing transitions aligned.
+
+- Include the stock player camera rig tracks in the custom toilet animations for both body rigs.
+
+- Keep the gameplay camera during toilet interactions while the standalone toilet view is being validated. Remove the seated first-person yaw override and log player and camera positions separately.
+
+- Keep one bathroom camera owner per interaction so repeated CET lookups no longer release and recreate the camera during toilet entry or a shower.
+
 - Validate restored preset catalogs and recognize matching Equipment-EX mirrors. Vanilla sessions and healthy migrated saves skip original backup creation. Save-specific backups and automatic mixed-catalog recovery remain gated pending validation of the 2.51 load routes.
 
 - Build the bathroom archive from the editable WolvenKit project during staging and packaging.

@@ -89,7 +89,6 @@ public class ApartmentDevices extends ScriptableSystem {
   private let seatStableAt: Float;
   private let seatEntryStopping: Bool;
   private let seatOwnedWorkspot: Bool;
-  private let seatCamera: ref<ToiletCamera>;
   private let bathroomShot: ref<BathroomShot>;
   private let shotPlayer: wref<PlayerPuppet>;
   private let shotForToilet: Bool;
@@ -672,8 +671,10 @@ public class ApartmentDevices extends ScriptableSystem {
     let elapsed = this.SeatTime() - this.seatRequestedAt;
     let root = this.seatRoot;
     let approach = this.seatApproach;
-    Info("Toilet", NameToString(this.seatGroup)
-      + s" +\(elapsed)s \(step); V (\(position.X), \(position.Y), \(position.Z)), heading (\(facing.X), \(facing.Y)), approach (\(approach.X), \(approach.Y), \(approach.Z)), root (\(root.X), \(root.Y), \(root.Z))");
+    let trace = NameToString(this.seatGroup)
+      + s" +\(elapsed)s \(step); V (\(position.X), \(position.Y), \(position.Z)), heading (\(facing.X), \(facing.Y)), approach (\(approach.X), \(approach.Y), \(approach.Z)), root (\(root.X), \(root.Y), \(root.Z))";
+    this.TXEX_LogToiletTrace(trace);
+    Info("Toilet", trace);
   }
 
   private func PlaySeat(device: ref<GameObject>) {
@@ -801,7 +802,7 @@ public class ApartmentDevices extends ScriptableSystem {
 
   public func TickBathroomShot(opt immediate: Bool) -> Bool {
     let player = this.shotPlayer;
-    if !IsDefined(player) || (this.shotForToilet && !this.HasPendingSeat()) {
+    if !IsDefined(player) || this.shotForToilet || this.HasPendingSeat() {
       if IsDefined(this.bathroomShot) {
         if immediate {
           this.bathroomShot.Close(true);
@@ -813,13 +814,10 @@ public class ApartmentDevices extends ScriptableSystem {
       }
       return false;
     }
-    if this.shotForToilet && !this.seatAlignmentReady {
-      return true;
-    }
     if !IsDefined(this.bathroomShot) {
       this.bathroomShot = new BathroomShot();
     }
-    this.bathroomShot.Update(player, true, this.shotForToilet);
+    this.bathroomShot.Update(player, true, false);
     return true;
   }
 
@@ -867,8 +865,6 @@ public class ApartmentDevices extends ScriptableSystem {
       return false;
     }
     this.sitConfirmed = true;
-    this.seatCamera = new ToiletCamera();
-    this.seatCamera.Open(this.seatedPlayer);
     this.TraceSeat("seated and stable");
     this.RefreshPrompt();
     return true;
@@ -895,15 +891,24 @@ public class ApartmentDevices extends ScriptableSystem {
     let spots = GameInstance.GetWorkspotSystem(game);
     let active = spots.IsActorInWorkspot(this.seatedPlayer);
     let position = this.seatedPlayer.GetWorldPosition();
-    if position.Z < this.seatFloor - 0.30 || Vector4.Distance(position, this.seatReturnPosition) > 4.0 {
+    if !(position.Z >= this.seatFloor - 0.30 && Vector4.Distance(position, this.seatReturnPosition) <= 4.0) {
       this.TraceSeat("actor left bathroom bounds");
       this.ClearSeat();
+      return;
+    }
+    let view: Transform;
+    let camera = GameInstance.GetCameraSystem(game);
+    let hasView = IsDefined(camera) && camera.GetActiveCameraWorldTransform(view);
+    let cameraPosition = Transform.GetPosition(view);
+    if this.seatOwnedWorkspot && hasView && !(Vector4.Distance(position, cameraPosition) <= 10.0) {
+      this.TraceSeat(s"view left bathroom bounds; camera (\(cameraPosition.X), \(cameraPosition.Y), \(cameraPosition.Z))");
+      this.ClearSeat(true);
       return;
     }
     if this.seatTraceSamples > 0 && now >= this.seatTraceNext {
       this.seatTraceSamples -= 1;
       this.seatTraceNext = now + 0.30;
-      this.TraceSeat(s"workspot active \(active)");
+      this.TraceSeat(s"workspot active \(active); camera present \(hasView) (\(cameraPosition.X), \(cameraPosition.Y), \(cameraPosition.Z))");
     }
     if this.exitRequested || this.sitConfirmed {
       if this.exitRequested && active && age >= 4.8 && !this.seatEntryStopping {
@@ -973,9 +978,6 @@ public class ApartmentDevices extends ScriptableSystem {
     }
     this.exitRequested = true;
     this.seatEntryStopping = false;
-    if IsDefined(this.seatCamera) {
-      this.seatCamera.Close();
-    }
     this.seatPhaseAt = this.SeatTime();
     this.RefreshPrompt();
     this.TraceSeat("stand-up requested");
@@ -1050,10 +1052,6 @@ public class ApartmentDevices extends ScriptableSystem {
   }
 
   public func ClearSeat(opt leavePlayerInPlace: Bool) {
-    if IsDefined(this.seatCamera) {
-      this.seatCamera.Close();
-      this.seatCamera = null;
-    }
     if IsDefined(this.seatedPlayer) {
       let game = this.GetGameInstance();
       let spots = GameInstance.GetWorkspotSystem(game);

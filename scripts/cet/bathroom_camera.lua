@@ -2,14 +2,12 @@ local M = {}
 local owner
 
 function M.update(devices, player, toilet)
-    if IsDefined(owner) and owner ~= devices then
-        owner:SetBathroomShot(nil, false)
-        owner:TickBathroomShot(true)
-        owner = nil
-    end
-    if IsDefined(devices) and (IsDefined(player) or IsDefined(owner)) then
-        devices:SetBathroomShot(player, toilet == true)
+    if not IsDefined(owner) and IsDefined(devices) and IsDefined(player) then
+        -- ApartmentDevices is a session singleton. CET can return a fresh wrapper on each lookup.
         owner = devices
+    end
+    if IsDefined(owner) then
+        owner:SetBathroomShot(player, toilet == true)
     end
 end
 
@@ -18,7 +16,11 @@ function M.frame()
 end
 
 function M.reset()
-    M.update(nil, nil, false)
+    if IsDefined(owner) then
+        owner:SetBathroomShot(nil, false)
+        owner:TickBathroomShot(true)
+    end
+    owner = nil
 end
 
 return M
