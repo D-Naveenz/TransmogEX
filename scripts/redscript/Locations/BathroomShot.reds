@@ -16,6 +16,7 @@ private class BathroomShot {
   private let representation: wref<TakeOverControlSystem>;
   private let running: Bool;
   private let declined: Bool;
+  private let reclaimed: Bool;
   private let startOffset: Vector4;
   private let orbit: Float;
   private let lift: Float;
@@ -23,7 +24,7 @@ private class BathroomShot {
   private let hint: ref<inkText>;
   private let hintLayer: wref<inkCompoundWidget>;
 
-  public func Update(player: ref<PlayerPuppet>, enabled: Bool, toilet: Bool) {
+  public func Update(player: ref<PlayerPuppet>, enabled: Bool, toilet: Bool, opt seatRoot: Vector4, opt seatFacing: Quaternion) {
     if !enabled || !IsDefined(player) || player.IsDead() || player.IsInCombat() {
       this.Close(false);
       this.declined = false;
@@ -40,7 +41,7 @@ private class BathroomShot {
       this.Close(true);
     }
     this.game = player.GetGame();
-    let target = player.GetWorldPosition() + new Vector4(0.0, 0.0, toilet ? 1.08 : 1.30, 0.0);
+    let target = (toilet ? seatRoot : player.GetWorldPosition()) + new Vector4(0.0, 0.0, toilet ? 1.08 : 1.30, 0.0);
     let now = this.Now();
     let active: Transform;
     if !GameInstance.GetCameraSystem(this.game).GetActiveCameraWorldTransform(active) {
@@ -50,7 +51,7 @@ private class BathroomShot {
     let activePosition = Transform.GetPosition(active);
     let entities = GameInstance.GetDynamicEntitySystem();
     if !EntityID.IsDefined(this.entityID) {
-      let forward = GameInstance.GetCameraSystem(this.game).GetActiveCameraForward();
+      let forward = toilet ? Quaternion.GetForward(seatFacing) : GameInstance.GetCameraSystem(this.game).GetActiveCameraForward();
       forward.Z = 0.0;
       forward.W = 0.0;
       this.viewHeading = Vector4.Length(forward) > 0.05 ? Vector4.Normalize(forward) : player.GetWorldForward();
@@ -83,7 +84,14 @@ private class BathroomShot {
     }
     if this.running {
       if now >= this.visibleAfter && Vector4.Distance(this.lastPosition, activePosition) > 0.38 {
-        this.Decline("another camera became active");
+        if toilet && !this.reclaimed && Vector4.Distance(target, activePosition) > 10.0 {
+          this.reclaimed = true;
+          this.camera.Activate(0.0, false);
+          this.visibleAfter = now + 0.15;
+          Info("BathroomCamera", "reclaimed the view after an out-of-bounds workspot camera");
+        } else {
+          this.Decline("another camera became active");
+        }
       }
       return;
     }
@@ -105,6 +113,7 @@ private class BathroomShot {
     }
     this.lastPosition = position;
     this.startOffset = position - target;
+    this.reclaimed = false;
     this.orbit = 0.0;
     this.lift = 0.0;
     this.zoom = 1.0;
@@ -189,6 +198,8 @@ private class BathroomShot {
   public func HasEntity() -> Bool = EntityID.IsDefined(this.entityID);
 
   public func Ready() -> Bool = this.declined || this.running && this.Now() >= this.visibleAfter;
+
+  public func Failed() -> Bool = this.declined;
 
   private func Position(target: Vector4, forward: Vector4, right: Vector4, distance: Float, side: Float) -> Vector4 =
     target + forward * distance + right * side + new Vector4(0.0, 0.0, distance * 0.27, 0.0);

@@ -1,2 +1,6 @@
 # Third-party files extend this array with !append-once.
 TransmogEX.PromptV1.rows: [t"TransmogEX.PromptV1"]
+
+WorldMappinUIProfile.TransmogEX:
+  $base: WorldMappinUIProfile.Default
+  visibleInTier: [true, true, true, false, false]

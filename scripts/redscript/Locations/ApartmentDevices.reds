@@ -58,6 +58,31 @@ private class ApartmentUseMarker {
   public let id: NewMappinID;
 }
 
+private class ApartmentUseMarkerData extends MappinScriptData {}
+
+@wrapMethod(WorldMappinsContainerController)
+public func CreateMappinUIProfile(mappin: wref<IMappin>, mappinVariant: gamedataMappinVariant,
+    customData: ref<MappinControllerCustomData>) -> MappinUIProfile {
+  if IsDefined(mappin) && IsDefined(mappin.GetScriptData() as ApartmentUseMarkerData) {
+    return MappinUIProfile.Create(r"base\\gameplay\\gui\\widgets\\mappins\\quest\\default_mappin.inkwidget",
+      t"MappinUISpawnProfile.MediumRange", t"WorldMappinUIProfile.TransmogEX");
+  }
+  return wrappedMethod(mappin, mappinVariant, customData);
+}
+
+@wrapMethod(QuestMappinController)
+protected func UpdateIcon() -> Void {
+  wrappedMethod();
+  let mappin = this.GetMappin();
+  if IsDefined(mappin) && IsDefined(mappin.GetScriptData() as ApartmentUseMarkerData) {
+    let icon = TweakDBInterface.GetUIIconRecord(t"ChoiceIcons.UseIcon");
+    if IsDefined(icon) {
+      inkImageRef.SetAtlasResource(this.iconWidget, icon.AtlasResourcePath());
+      inkImageRef.SetTexturePart(this.iconWidget, icon.AtlasPartName());
+    }
+  }
+}
+
 public class ApartmentDevices extends ScriptableSystem {
   private let seatedPlayer: wref<PlayerPuppet>;
   private let sitConfirmed: Bool;
@@ -306,6 +331,7 @@ public class ApartmentDevices extends ScriptableSystem {
     pin.variant = gamedataMappinVariant.UseVariant;
     pin.active = true;
     pin.visibleThroughWalls = false;
+    pin.scriptData = new ApartmentUseMarkerData();
     let marker = new ApartmentUseMarker();
     marker.fixture = fixture;
     marker.id = mappins.RegisterMappin(pin, fixture.prompt.position);
@@ -613,11 +639,11 @@ public class ApartmentDevices extends ScriptableSystem {
       this.hub.title = NameToString(this.focused.key);
       if Equals(this.focused.owner, n"TXEX") && this.focused.kind == 3 && this.CanOfferSeat() {
         this.hub.title = "Toilet";
+        this.AddPromptRow("Use toilet", ApartmentDevices.ToiletIcon(), false, true);
         let target = this.FindFlushTarget(this.focused.group);
         if IsDefined(target) {
           this.AddPromptRow("Flush", t"ChoiceCaptionParts.UseIcon", target.used);
         }
-        this.AddPromptRow("Use toilet", ApartmentDevices.ToiletIcon());
       } else if Equals(this.focused.owner, n"TXEX") && this.focused.kind == 4 {
         this.hub.title = "Towel Rack";
         if this.redressAvailable {
@@ -757,8 +783,7 @@ public class ApartmentDevices extends ScriptableSystem {
       this.ClearSeat();
       return;
     }
-    let ready = !this.SeatAlignmentMoving() && this.IsAtSeatApproach(this.seatedPlayer.GetWorldPosition())
-      && this.SeatHeading(this.seatedPlayer) >= 0.96;
+    let ready = !this.SeatAlignmentMoving() && this.IsAtSeatApproach(this.seatedPlayer.GetWorldPosition());
     if !ready {
       return;
     }
@@ -766,11 +791,21 @@ public class ApartmentDevices extends ScriptableSystem {
       this.seatCoverStarted = true;
       this.CoverBathroom();
     }
-    if !this.SeatNeedsClothing() || !this.seatClothingReady {
+    if !this.SeatNeedsClothing() || !this.seatClothingReady || this.SeatHeading(this.seatedPlayer) < 0.96 {
       return;
     }
     this.seatRoot = root;
     this.seatFloor = this.seatApproach.Z;
+    this.SetBathroomShot(this.seatedPlayer, true);
+    this.TickBathroomShot();
+    if !this.BathroomViewReady() {
+      return;
+    }
+    if this.bathroomShot.Failed() {
+      this.TraceSeat("entry cancelled because the interaction view could not start");
+      this.ClearSeat();
+      return;
+    }
     this.PlaySeat(device);
   }
 
@@ -795,7 +830,7 @@ public class ApartmentDevices extends ScriptableSystem {
     this.seatStableAt = 0.0;
     this.seatTraceNext = this.seatPhaseAt;
     this.seatTraceSamples = 5;
-    this.TraceSeat("outward heading confirmed; binding continuous toilet workspot");
+    this.TraceSeat("interaction view ready; binding held toilet pose");
     GameInstance.GetWorkspotSystem(this.GetGameInstance()).PlayInDeviceSimple(
       device, this.seatedPlayer, true, n"TXEX_Seat", n"TXEX_Seat", n"", 0.0, WorkspotSlidingBehaviour.PlayAtResourcePosition);
   }
@@ -890,7 +925,7 @@ public class ApartmentDevices extends ScriptableSystem {
       this.seatAlignmentUntil = now + duration;
       this.TraceSeat("approaching standing point");
     } else {
-      if this.seatTurnIssued {
+      if this.seatTurnIssued || !this.seatCoverStarted || !this.BathroomCovered() {
         return;
       }
       request.SetPosition(new Vector4(0.0, 0.0, 0.0, 0.0));
@@ -950,7 +985,7 @@ public class ApartmentDevices extends ScriptableSystem {
 
   public func TickBathroomShot(opt immediate: Bool) -> Bool {
     let player = this.shotPlayer;
-    if !IsDefined(player) || this.shotForToilet && (!this.sitConfirmed || this.seatExitSent) {
+    if !IsDefined(player) || this.shotForToilet && (!this.HasPendingSeat() || this.seatExitSent) {
       if IsDefined(this.bathroomShot) {
         if immediate {
           this.bathroomShot.Close(true);
@@ -965,7 +1000,7 @@ public class ApartmentDevices extends ScriptableSystem {
     if !IsDefined(this.bathroomShot) {
       this.bathroomShot = new BathroomShot();
     }
-    this.bathroomShot.Update(player, true, this.shotForToilet);
+    this.bathroomShot.Update(player, true, this.shotForToilet, this.seatRoot, this.seatFacing);
     return true;
   }
 
@@ -997,7 +1032,7 @@ public class ApartmentDevices extends ScriptableSystem {
     }
     let info = spots.GetExtendedInfo(this.seatedPlayer);
     let delta = this.seatedPlayer.GetWorldPosition() - this.seatRoot;
-    if this.SeatTime() - this.seatPhaseAt < 1.70
+    if this.SeatTime() - this.seatPhaseAt < 0.35
       || !IsDefined(info) || !info.isActive || info.entering || info.exiting || info.inMotion
       || delta.X * delta.X + delta.Y * delta.Y > 0.30 * 0.30 || AbsF(delta.Z) > 0.30
       || this.SeatHeading(this.seatedPlayer) < 0.85 {
@@ -1027,6 +1062,9 @@ public class ApartmentDevices extends ScriptableSystem {
       return;
     }
     let now = this.SeatTime();
+    if this.shotForToilet && !this.seatExitSent {
+      this.TickBathroomShot();
+    }
     let age = now - this.seatPhaseAt;
     if !this.seatStarted {
       if age >= 5.0 {
@@ -1048,11 +1086,6 @@ public class ApartmentDevices extends ScriptableSystem {
     let camera = GameInstance.GetCameraSystem(game);
     let hasView = IsDefined(camera) && camera.GetActiveCameraWorldTransform(view);
     let cameraPosition = Transform.GetPosition(view);
-    if this.seatOwnedWorkspot && hasView && !this.sitConfirmed && Vector4.Distance(position, cameraPosition) > 10.0 {
-      this.TraceSeat(s"view left bathroom bounds; camera (\(cameraPosition.X), \(cameraPosition.Y), \(cameraPosition.Z))");
-      this.ClearSeat(true);
-      return;
-    }
     if this.seatTraceSamples > 0 && now >= this.seatTraceNext {
       this.seatTraceSamples -= 1;
       this.seatTraceNext = now + 0.30;
@@ -1061,8 +1094,7 @@ public class ApartmentDevices extends ScriptableSystem {
     if this.exitRequested || this.sitConfirmed {
       if this.exitRequested && !this.seatExitSent && this.BathroomCovered() {
         this.seatExitSent = true;
-        this.TickBathroomShot(true);
-        spots.SendFastExitSignal(this.seatedPlayer);
+        spots.StopInDevice(this.seatedPlayer);
       }
       if !active || (this.exitRequested && age >= 2.0) {
         let ended = this.sitConfirmed && this.seatExitSent && !active;
@@ -1075,6 +1107,8 @@ public class ApartmentDevices extends ScriptableSystem {
             this.seatExitPlaced = true;
             GameInstance.GetTeleportationFacility(game).Teleport(this.seatedPlayer, this.seatApproach,
               Quaternion.ToEulerAngles(this.seatFacing));
+            this.SetBathroomShot(null, false);
+            this.TickBathroomShot(true);
             if this.DepartSeat(this.seatApproach, now) {
               return;
             }
@@ -1196,7 +1230,7 @@ public class ApartmentDevices extends ScriptableSystem {
       this.RefreshPrompt();
     } else if this.focused.kind == 3 {
       let target = this.FindFlushTarget(this.focused.group);
-      if IsDefined(target) && this.cursor == 0 {
+      if IsDefined(target) && this.cursor == 1 {
         let state = target.toilet.GetDevicePS();
         if IsDefined(state) && state.TXEX_QueueFlush(this.promptPlayer) {
           target.used = true;
@@ -1214,6 +1248,10 @@ public class ApartmentDevices extends ScriptableSystem {
   }
 
   public func ClearSeat(opt leavePlayerInPlace: Bool) {
+    if this.shotForToilet {
+      this.SetBathroomShot(null, false);
+      this.TickBathroomShot(true);
+    }
     this.RevealBathroom();
     if IsDefined(this.seatedPlayer) {
       let game = this.GetGameInstance();

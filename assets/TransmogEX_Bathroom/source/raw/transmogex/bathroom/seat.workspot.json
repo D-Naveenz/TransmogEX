@@ -335,7 +335,7 @@
           "frezeAtTheLastFrame_UseWithCaution": 0,
           "globalProps": [],
           "idCounter": 6,
-          "inertializationDurationEnter": 0.5,
+          "inertializationDurationEnter": 0.15,
           "inertializationDurationExitForced": 0.200000003,
           "inertializationDurationExitNatural": 0.5,
           "initialActions": [],
@@ -356,117 +356,28 @@
               "idleAnim": {
                 "$type": "CName",
                 "$storage": "string",
-                "$value": "None"
+                "$value": "txex_toilet_idle"
               },
               "list": [
                 {
-                  "HandleId": "6",
+                  "HandleId": "8",
                   "Data": {
                     "$type": "workAnimClip",
                     "animName": {
                       "$type": "CName",
                       "$storage": "string",
-                      "$value": "txex_toilet_sit"
-                    },
-                    "blendOutTime": 0.25,
-                    "flags": 0,
-                    "id": {
-                      "$type": "workWorkEntryId",
-                      "id": 2
-                    }
-                  }
-                },
-                {
-                  "HandleId": "7",
-                  "Data": {
-                    "$type": "workSequence",
-                    "category": "Any",
-                    "disableAutoTransition": 0,
-                    "flags": 0,
-                    "id": {
-                      "$type": "workWorkEntryId",
-                      "id": 3
-                    },
-                    "idleAnim": {
-                      "$type": "CName",
-                      "$storage": "string",
                       "$value": "txex_toilet_idle"
                     },
-                    "list": [
-                      {
-                        "HandleId": "8",
-                        "Data": {
-                          "$type": "workAnimClip",
-                          "animName": {
-                            "$type": "CName",
-                            "$storage": "string",
-                            "$value": "txex_toilet_idle"
-                          },
-                          "blendOutTime": 0.349999994,
-                          "flags": 2,
-                          "id": {
-                            "$type": "workWorkEntryId",
-                            "id": 4
-                          }
-                        }
-                      }
-                    ],
-                    "loopInfinitely": 1,
-                    "previousLoopInfinitely": 0
-                  }
-                },
-                {
-                  "HandleId": "9",
-                  "Data": {
-                    "$type": "workExitAnim",
-                    "animName": {
-                      "$type": "CName",
-                      "$storage": "string",
-                      "$value": "txex_toilet_rise"
-                    },
-                    "disableAutoTransition": 0,
-                    "disableRandomExit": 0,
-                    "flags": 8,
-                    "forceNoZSnap": 0,
+                    "blendOutTime": 0.349999994,
+                    "flags": 2,
                     "id": {
                       "$type": "workWorkEntryId",
-                      "id": 5
-                    },
-                    "idleAnim": {
-                      "$type": "CName",
-                      "$storage": "string",
-                      "$value": "None"
-                    },
-                    "isSynchronized": 0,
-                    "movementType": "Stand",
-                    "slotName": {
-                      "$type": "CName",
-                      "$storage": "string",
-                      "$value": "None"
-                    },
-                    "snapZToNavmesh": 0,
-                    "stayOnNavmesh": 0,
-                    "syncOffset": {
-                      "$type": "Transform",
-                      "orientation": {
-                        "$type": "Quaternion",
-                        "i": 0,
-                        "j": 0,
-                        "k": 0,
-                        "r": 1
-                      },
-                      "position": {
-                        "$type": "Vector4",
-                        "W": 0,
-                        "X": 0,
-                        "Y": 0,
-                        "Z": 0
-                      }
+                      "id": 4
                     }
                   }
                 }
               ],
-              "loopInfinitely": 0,
+              "loopInfinitely": 1,
               "previousLoopInfinitely": 0
             }
           },

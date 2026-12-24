@@ -27,7 +27,7 @@ function M.get(apartment, key)
     if IsDefined(system) then return system:GetApartmentLocation(CName.new(apartment), CName.new(key)) end
 end
 
-function M.nearest(kind, position, radius, height)
+function M.nearest(kind, position, radius, height, key)
     if not cache then
         local system = M.system()
         if not IsDefined(system) then return end
@@ -40,7 +40,8 @@ function M.nearest(kind, position, radius, height)
     end
     local closest, limit = nil, radius * radius
     for _, fixture in ipairs(cache) do
-        if fixture.kind == kind and math.abs(fixture.position.z - position.z) <= height then
+        if fixture.kind == kind and (not key or Game.NameToString(fixture.key) == key)
+            and math.abs(fixture.position.z - position.z) <= height then
             local dx, dy = fixture.position.x - position.x, fixture.position.y - position.y
             local distance = dx * dx + dy * dy
             if distance < limit then closest, limit = fixture, distance end

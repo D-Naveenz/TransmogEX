@@ -1,6 +1,7 @@
 package.path = "scripts/cet/?.lua;" .. package.path
 
-local apply = require("locations").applyBathroomCalibration
+local locations = require("locations")
+local apply = locations.applyBathroomCalibration
 local calls = {}
 local bridge = {
     ApplyBathroomCalibration = function(_, ...)
@@ -47,5 +48,16 @@ assert(math.abs(migrated.z - 123.271997) < 0.0001)
 assert(math.abs(heading.yaw - 89.943001) < 0.0001)
 bridge = nil
 assert(not apply(520701, prompt, seat, rotation, false))
+
+local story = { kind = 2, key = "StoryShower", position = { x = 0.1, y = 0, z = 0 } }
+local shower = { kind = 2, key = "Shower", position = { x = 0.5, y = 0, z = 0 } }
+bridge = { ListLocations = function(_, _, apartment)
+    return apartment == "H10" and { story, shower } or {}
+end }
+Game.NameToString = function(name) return name end
+local position = { x = 0, y = 0, z = 0 }
+assert(locations.nearest(2, position, 2, 1) == story)
+assert(locations.nearest(2, position, 2, 1, "Shower") == shower,
+    "the closer story anchor must not intercept a regular shower lookup")
 
 print("NIF calibration bridge tests passed.")

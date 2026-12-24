@@ -4,6 +4,8 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ## Unreleased
 
+- Put **Use toilet** before **Flush**, use a dedicated HUD profile for bathroom markers, and prepare Interaction Camera before entering the held toilet pose. Recognize manually used H10 showers for the cinematic transition.
+
 - Give presets an opt-in physical wardrobe prompt and a separate HUD title. The built-in Nude preset appears as **Take off clothes**.
 - Add world use indicators to apartment toilets and towel racks. Put stock **Flush** first where TransmogEX replaces it. Show **Wear clothes** at a towel rack when the current bathroom outfit has an earlier appearance to restore.
 - Fade at apartment bathroom transitions and open Interaction Camera for the seated or bathing view. Add camera orbit, height, zoom, and reset controls, with optional Immersive Third Person perspective coordination.

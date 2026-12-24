@@ -99,3 +99,9 @@ def verify_contact(rig, idle, rise, variant):
 
 for body in ("female", "male"):
     verify(body)
+
+workspot = PROJECT / "source" / "raw" / "transmogex" / "bathroom" / "seat.workspot.json"
+tree = json.loads(workspot.read_bytes())["Data"]["RootChunk"]["workspotTree"]["Data"]
+root = tree["rootEntry"]["Data"]
+assert root["loopInfinitely"] == 1 and root["idleAnim"]["$value"] == "txex_toilet_idle"
+assert [entry["Data"]["animName"]["$value"] for entry in root["list"]] == ["txex_toilet_idle"]

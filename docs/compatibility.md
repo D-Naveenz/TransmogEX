@@ -27,6 +27,12 @@ The feature reads `IsNudityAllowed()` at readiness and main-menu character creat
 
 ## Apartment fixture evidence
 
+### December 24 H10 runtime check
+
+The 16:48 launch confirmed that both toilet choices display and that the towel rack restored the earlier outfit. At 16:51:18, V was still at the H10 seat root when the workspot camera moved roughly 23 km. The entry guard ended the workspot before the camera mode could activate. The new sequence acquires the independent camera under the fade and enters a single held pose. The old turn now happens while the screen is dark.
+
+Manual H10 shower attempts were recorded as StoryShower. The adapter now checks the nearby regular shower and recognizes the shared H10 animation separately from automatic story playback. The missing markers used the generic static profile. TransmogEX now gives its markers a dedicated HUD profile and icon. These changes require a follow-up game check.
+
 ### Interaction overhaul reference inspection
 
 Local WolvenKit Console 10.0.0-beta.1 indexing of The Immersive Way 1.7 identified `anims\elm_sit.ent` and `anims\elm_shower.ent`. The toilet wrapper references the stock SQ026 seated workspot. The shower workspot in that archive is a mod resource. Stock Q203 contains a player shower workspot candidate, but its pose and suitability for these rooms are unverified. The reference mod uses native choice-list structures for the HUD and Native Interactions registers the marker separately. FreeFly 2.4 moves the playable actor. TransmogEX uses a separate camera component.
