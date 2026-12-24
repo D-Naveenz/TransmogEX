@@ -63,6 +63,7 @@ install(DIRECTORY scripts/cet/
   DESTINATION bin/x64/plugins/cyber_engine_tweaks/mods/TransmogEX
   CONFIGURATIONS Release FILES_MATCHING PATTERN "*.lua" PATTERN "TransmogEX.json")
 install(FILES input/TransmogEX.xml DESTINATION r6/input CONFIGURATIONS Release)
+install(FILES assets/TransmogEX.PromptV1.yaml DESTINATION r6/tweaks/TransmogEX CONFIGURATIONS Release)
 set(bathroom_project "${CMAKE_CURRENT_SOURCE_DIR}/assets/TransmogEX_Bathroom")
 set(bathroom_archive "${CMAKE_CURRENT_BINARY_DIR}/bathroom/$<CONFIG>/TransmogEX_Bathroom.archive")
 set(TRANSMOGEX_WOLVENKIT

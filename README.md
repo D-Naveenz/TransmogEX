@@ -6,7 +6,7 @@ The first core feature suppresses V's built-in default underwear when **Nudity C
 
 ## Install
 
-**TransmogEX** targets Cyberpunk 2077 2.51 (`3.0.88.65183`). Install Equipment-EX 1.3.3 and its dependencies, RED4ext 1.32.1, redscript 0.5.32, Codeware 1.22.1, Cyber Engine Tweaks 1.39.2, and an Input Loader build for 2.51. These are the versions used for verification. [Input Loader 0.2.7](https://www.nexusmods.com/cyberpunk2077/mods/4575?tab=files)
+**TransmogEX** targets Cyberpunk 2077 2.51 (`3.0.88.65183`). Install Equipment-EX 1.3.3 and its dependencies, RED4ext 1.32.1, redscript 0.5.32, Codeware 1.22.1, Cyber Engine Tweaks 1.39.2, and an Input Loader build for 2.51. Third-party YAML prompt catalogs use TweakXL. [Input Loader 0.2.7](https://www.nexusmods.com/cyberpunk2077/mods/4575?tab=files)
 
 The ZIP includes the two mandatory Equipment-EX replacements under `r6/scripts/EquipmentEx/`. Install Equipment-EX 1.3.3 first for its remaining files, including localization. Quit Cyberpunk 2077 before installing or upgrading.
 
@@ -37,7 +37,7 @@ In the NIF editor, use **Icon Position** to adjust a freestanding prompt and **W
 
 Close Wardrobe, open **Settings** in the TransmogEX CET window, and choose **Prepare for Uninstall**. Make a manual save and wait for **Ready to remove**. Prepare each save you want to keep playing that still has reserved presets.
 
-Exit the game and disable any mods that require TransmogEX. In Vortex, disable TransmogEX and redeploy with Equipment-EX enabled. For manual removal, save a copy of the preset backups, remove the TransmogEX plugin directory, its CET mod directory, `r6/input/TransmogEX.xml`, and `archive/pc/mod/TransmogEX_Bathroom.archive`, then reinstall Equipment-EX 1.3.3 to restore its stock scripts. Continue from the prepared save.
+Exit the game and disable any mods that require TransmogEX. In Vortex, disable TransmogEX and redeploy with Equipment-EX enabled. For manual removal, save a copy of the preset backups, remove the TransmogEX plugin directory, its CET mod directory, `r6/input/TransmogEX.xml`, `r6/tweaks/TransmogEX/TransmogEX.PromptV1.yaml`, and `archive/pc/mod/TransmogEX_Bathroom.archive`, then reinstall Equipment-EX 1.3.3 to restore its stock scripts. Continue from the prepared save.
 
 See the [changelog](CHANGELOG.md) for project changes.
 

@@ -38,4 +38,21 @@ Import `TransmogEX.Locations.{LocationInfo, LocationSystem}`. From redscript, ca
 - `GetLocation(owner, group, key)` and `ListLocations(owner, group)` use case-sensitive CNames. Use `TXEX` for built-in entries. Each result has a position, a quaternion orientation, and an optional local vanilla node reference.
 - The existing position, orientation, and node identify the fixture. Each snapshot also has `prompt` and `animation` anchors with `position`, `orientation`, and `source`. Source values are `Unspecified` for existing custom registrations, `Engine` for stock triggers, and `Registry` for TransmogEX anchors. A registry anchor reports the effective calibrated transform when present.
 - `RegisterLocation(info, credential)` accepts a caller-owned namespace, group, key, kind, finite position, and unit quaternion. Kind values are 1 for wardrobes, 2 for showers, 3 for toilets, and 4 for towel racks. Registration returns 0 for invalid input, 1 for added, 2 for already registered, 3 for a conflicting record, and 4 for a denied namespace or credential. Use the same nonempty credential for later entries under that namespace.
-- Custom entries are process-local. Registration makes the location available for lookup. An integration starts or ends its own interaction separately. The location API does not persist custom entries in saves or enable fixture prompts for them.
+- Custom entries are process-local. Registration makes a location available for lookup and lets a prompt definition refer to it by owner, group, and key.
+
+## Declarative world prompt choices
+
+Use TweakXL YAML under `r6/tweaks/` to append an action to a TransmogEX toilet or towel rack or define an independent world prompt. Give each row a unique TweakDBID. A named action is delivered as a `TransmogEX.Locations.PromptActionSelected` player event. The provider handles it by wrapping `PlayerPuppet.OnTransmogEXPromptActionSelected` and matching the action or definition ID. [TweakXL YAML format](https://github.com/psiberx/cp2077-tweak-xl/wiki/YAML-Tweaks)
+
+```yaml
+TransmogEX.PromptV1.rows:
+  - !append-once t"ExampleMod.CheckRack"
+ExampleMod.CheckRack.group: n"H10"
+ExampleMod.CheckRack.location: n"TowelRack"
+ExampleMod.CheckRack.action: n"ExampleMod.CheckRack"
+ExampleMod.CheckRack.label: '"Check supplies"'
+ExampleMod.CheckRack.icon: t"ChoiceCaptionParts.UseIcon"
+ExampleMod.CheckRack.important: false
+```
+
+The default owner is `TXEX`. Set `.owner` to your namespace to refer to a registered location. For a standalone fixture, specify `.owner` and `.position` as a Vector3 such as `{ x: -1381.05, y: 1275.73, z: 124.05 }`. An optional `.node` CName uses its live asset transform when available. Rows attached to the same location follow TweakXL array order and display after the device's own actions. The icon and yellow priority are optional. The HUD dims a row after selection for the current session.

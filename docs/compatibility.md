@@ -27,6 +27,12 @@ The feature reads `IsNudityAllowed()` at readiness and main-menu character creat
 
 ## Apartment fixture evidence
 
+### Interaction overhaul reference inspection
+
+Local WolvenKit Console 10.0.0-beta.1 indexing of The Immersive Way 1.7 identified `anims\elm_sit.ent` and `anims\elm_shower.ent`. The toilet wrapper references the stock SQ026 seated workspot. The shower workspot in that archive is a mod resource. Stock Q203 contains a player shower workspot candidate, but its pose and suitability for these rooms are unverified. The reference mod uses native choice-list structures for the HUD and Native Interactions registers the marker separately. FreeFly 2.4 moves the playable actor. TransmogEX uses a separate camera component.
+
+The staged and deployed Immersive Third Person 2.0.2 files matched. Its saved API setting is enabled and its Lua API reports level 3. TransmogEX can request and release its own `perspective.keepThirdPerson` lease. Live handoff, marker visibility, and the fade sequence still require a game check.
+
 Inspected the installed Cyberpunk 2077 2.51 depot. All five wardrobe devices and the bath towel props below were identified in vanilla streaming nodes. Adjacent hanging towels in The Glen and Corpo Plaza use one interaction per rack. The listed rack positions come from the prop transforms. The interaction helper sits below the prop and slightly toward the bathroom interior.
 
 | Apartment | Wardrobe sector hash | Towel prop sector hash |

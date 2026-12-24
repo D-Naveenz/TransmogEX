@@ -184,14 +184,14 @@ private class ApartmentWardrobeChoices extends ScriptableService {
           let id: CName = n"";
           if slot == 0 {
             id = wardrobe.ResolvePresetId(n"TXEX.NUDE");
-            choice.localizedName = "Get naked";
+            choice.localizedName = "Take off clothes";
           } else {
             if slot == 7 || slot == 8 {
               choice.localizedName = slot == 7 ? "Previous outfits" : "More outfits";
             } else {
               if index < ArraySize(this.choices) {
                 id = this.choices[index];
-                choice.localizedName = wardrobe.GetPresetInfo(id).displayName;
+                choice.localizedName = wardrobe.GetPhysicalWardrobeTitle(id);
               }
             }
           }

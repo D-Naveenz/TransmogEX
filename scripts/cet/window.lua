@@ -136,7 +136,7 @@ end
 function M.commandResult(action, ok, message, id)
     state.message = message
     if not ok then return end
-    if action == "add" then state.selected = id end
+    if action == "add" or action == "copy" then state.selected = id end
     if action == "delete" then state.selected = nil end
     state.form = nil
 end
@@ -144,11 +144,22 @@ end
 local function drawPresetForm(ctx, selected)
     if state.form == "delete" then
         ImGui.TextWrapped("Delete " .. selected.displayName .. "?")
-    else
+    elseif state.form ~= "wardrobeOptions" then
         state.title = ImGui.InputText("Preset name", state.title or "", 81)
     end
+    local options = state.form == "add" or state.form == "copy" or state.form == "wardrobeOptions"
+    if options then
+        local visible, edited = ImGui.Checkbox("Display in physical wardrobes", state.wardrobeVisible)
+        if edited then state.wardrobeVisible = visible end
+        if not state.wardrobeVisible then ImGui.BeginDisabled() end
+        state.wardrobeTitle = ImGui.InputText("Wardrobe prompt title", state.wardrobeTitle, 81)
+        if not state.wardrobeVisible then ImGui.EndDisabled() end
+    end
     if button(state.form == "delete" and "Confirm deletion" or "Save preset", ctx.canManage) then
-        ctx.queue(state.form, selected and selected.id, state.title)
+        local value = options and {
+            name = state.title, visible = state.wardrobeVisible, wardrobeTitle = state.wardrobeTitle
+        } or state.title
+        ctx.queue(state.form, selected and selected.id, value)
     end
     ImGui.SameLine()
     if ImGui.Button("Cancel") then state.form = nil end
@@ -163,12 +174,19 @@ local function drawPresets(ctx, entries)
     local mutable = ctx.canManage and selected and selected.isManaged and not selected.isLocked
     if button(icon("Plus", "Add"), ctx.canManage) then
         state.form, state.title, state.message = "add", "", nil
+        state.wardrobeVisible, state.wardrobeTitle = false, ""
     end
     ImGui.SameLine()
     if button(icon("Pencil", "Edit"), mutable) then ctx.queue("edit", selected.id) end
     ImGui.SameLine()
     if button("Rename", mutable) then
         state.form, state.title, state.message = "rename", selected.displayName, nil
+    end
+    ImGui.SameLine()
+    if button("Copy", mutable) then
+        state.form, state.title, state.message = "copy", "", nil
+        state.wardrobeVisible = selected.showInPhysicalWardrobes or false
+        state.wardrobeTitle = selected.wardrobeTitle or ""
     end
     ImGui.SameLine()
     if button(icon("Delete", "Delete"), mutable) then state.form, state.message = "delete", nil end
@@ -191,12 +209,11 @@ local function drawPresets(ctx, entries)
     elseif state.message then
         ImGui.TextWrapped(state.message)
     end
-    ImGui.Separator()
-    ImGui.Text("Options")
-    if not mutable then ImGui.BeginDisabled() end
-    local visible, edited = ImGui.Checkbox("Display in physical wardrobes", selected and selected.showInPhysicalWardrobes or false)
-    if edited and mutable then ctx.queue("visibility", selected.id, visible) end
-    if not mutable then ImGui.EndDisabled() end
+    if button("Wardrobe prompt settings", mutable) then
+        state.form, state.message = "wardrobeOptions", nil
+        state.wardrobeVisible = selected.showInPhysicalWardrobes or false
+        state.wardrobeTitle = selected.wardrobeTitle or ""
+    end
 end
 
 local function drawSettings(ctx, censor)

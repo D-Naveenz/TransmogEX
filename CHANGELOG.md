@@ -4,6 +4,11 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ## Unreleased
 
+- Give presets an opt-in physical wardrobe prompt and a separate HUD title. The built-in Nude preset appears as **Take off clothes**.
+- Add world use indicators to apartment toilets and towel racks. Put stock **Flush** first where TransmogEX replaces it. Show **Wear clothes** at a towel rack when the current bathroom outfit has an earlier appearance to restore.
+- Fade at apartment bathroom transitions and open Interaction Camera for the seated or bathing view. Add camera orbit, height, zoom, and reset controls, with optional Immersive Third Person perspective coordination.
+- Let third-party mods define world prompt choices in TweakXL YAML and link choices to a registered location or a world node.
+
 - Rebuild toilet sit and stand on both player rigs with palms facing down during the thigh brace. Share wrist roll with the forearms and keep the seated and standing transitions aligned.
 
 - Include the stock player camera rig tracks in the custom toilet animations for both body rigs.

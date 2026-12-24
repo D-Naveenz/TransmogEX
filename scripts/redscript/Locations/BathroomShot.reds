@@ -16,6 +16,12 @@ private class BathroomShot {
   private let representation: wref<TakeOverControlSystem>;
   private let running: Bool;
   private let declined: Bool;
+  private let startOffset: Vector4;
+  private let orbit: Float;
+  private let lift: Float;
+  private let zoom: Float;
+  private let hint: ref<inkText>;
+  private let hintLayer: wref<inkCompoundWidget>;
 
   public func Update(player: ref<PlayerPuppet>, enabled: Bool, toilet: Bool) {
     if !enabled || !IsDefined(player) || player.IsDead() || player.IsInCombat() {
@@ -98,20 +104,91 @@ private class BathroomShot {
       this.representation.EnablePlayerTPPRepresenation(true);
     }
     this.lastPosition = position;
+    this.startOffset = position - target;
+    this.orbit = 0.0;
+    this.lift = 0.0;
+    this.zoom = 1.0;
+    this.ApplyShot(position, target);
+    this.camera.Activate(0.35, false);
+    this.running = true;
+    this.visibleAfter = now + 0.50;
+    for action in [n"TXEX_OrbitLeft", n"TXEX_OrbitRight", n"TXEX_CameraUp", n"TXEX_CameraDown",
+      n"TXEX_ZoomIn", n"TXEX_ZoomOut", n"TXEX_ResetCamera"] {
+      player.RegisterInputListener(this, action);
+    }
+    this.ShowHints();
+    Info("BathroomCamera", "interaction camera activated");
+  }
+
+  private func ApplyShot(position: Vector4, target: Vector4) {
+    this.lastPosition = position;
     let localPosition = position - this.origin;
     localPosition.W = 1.0;
     this.camera.SetLocalPosition(localPosition);
     this.camera.SetLocalOrientation(Quaternion.BuildFromDirectionVector(Vector4.Normalize(target - position), Vector4.UP()));
     this.camera.SetFOV(61.0);
-    this.camera.Activate(0.35, false);
-    this.running = true;
-    this.visibleAfter = now + 0.50;
-    Info("BathroomCamera", "standalone bathroom view activated");
+  }
+
+  protected cb func OnAction(action: ListenerAction, consumer: ListenerActionConsumer) -> Bool {
+    if !this.running || !IsDefined(this.owner) || !IsDefined(this.camera) ||
+      NotEquals(ListenerAction.GetType(action), gameinputActionType.BUTTON_PRESSED) {
+      return false;
+    }
+    let orbit = this.orbit;
+    let lift = this.lift;
+    let zoom = this.zoom;
+    switch ListenerAction.GetName(action) {
+      case n"TXEX_OrbitLeft": orbit += 0.15; break;
+      case n"TXEX_OrbitRight": orbit -= 0.15; break;
+      case n"TXEX_CameraUp": lift = MinF(lift + 0.10, 0.55); break;
+      case n"TXEX_CameraDown": lift = MaxF(lift - 0.10, -0.30); break;
+      case n"TXEX_ZoomIn": zoom = MaxF(zoom - 0.09, 0.60); break;
+      case n"TXEX_ZoomOut": zoom = MinF(zoom + 0.09, 1.80); break;
+      case n"TXEX_ResetCamera": orbit = 0.0; lift = 0.0; zoom = 1.0; break;
+      default: return false;
+    }
+    let target = this.origin;
+    let offset = this.startOffset;
+    let direction = new Vector4(offset.X * CosF(orbit) - offset.Y * SinF(orbit),
+      offset.X * SinF(orbit) + offset.Y * CosF(orbit), offset.Z, 0.0);
+    let position = target + direction * zoom + new Vector4(0.0, 0.0, lift, 0.0);
+    let side = Vector4.Normalize(new Vector4(direction.Y, -direction.X, 0.0, 0.0));
+    if this.HasClearView(target, side, position) {
+      this.orbit = orbit;
+      this.lift = lift;
+      this.zoom = zoom;
+      this.ApplyShot(position, target);
+      this.visibleAfter = this.Now() + 0.12;
+    }
+    ListenerActionConsumer.Consume(consumer);
+    return true;
+  }
+
+  private func ShowHints() {
+    let layer = GameInstance.GetInkSystem().GetLayer(n"inkHUDLayer");
+    if !IsDefined(layer) {
+      return;
+    }
+    this.hintLayer = layer.GetVirtualWindow();
+    if !IsDefined(this.hintLayer) {
+      return;
+    }
+    this.hint = new inkText();
+    this.hint.SetFontFamily("base\\gameplay\\gui\\fonts\\raj\\raj.inkfontfamily");
+    this.hint.SetFontSize(25);
+    this.hint.SetTintColor(new HDRColor(0.35, 0.9, 1.0, 1.0));
+    this.hint.SetAnchor(inkEAnchor.BottomLeft);
+    this.hint.SetAnchorPoint(new Vector2(0.0, 1.0));
+    this.hint.SetMargin(new inkMargin(55.0, 0.0, 0.0, 80.0));
+    this.hint.SetText("INTERACTION CAMERA\nLeft / Right  Orbit    Up / Down  Height\nPage Up / Down  Zoom    Home  Reset");
+    this.hint.Reparent(this.hintLayer);
   }
 
   private func Now() -> Float = EngineTime.ToFloat(GameInstance.GetSimTime(this.game));
 
   public func HasEntity() -> Bool = EntityID.IsDefined(this.entityID);
+
+  public func Ready() -> Bool = this.declined || this.running && this.Now() >= this.visibleAfter;
 
   private func Position(target: Vector4, forward: Vector4, right: Vector4, distance: Float, side: Float) -> Vector4 =
     target + forward * distance + right * side + new Vector4(0.0, 0.0, distance * 0.27, 0.0);
@@ -149,6 +226,13 @@ private class BathroomShot {
   }
 
   public func Close(immediate: Bool) {
+    if this.running && IsDefined(this.owner) {
+      this.owner.UnregisterInputListener(this);
+    }
+    if IsDefined(this.hint) && IsDefined(this.hintLayer) {
+      this.hintLayer.RemoveChild(this.hint);
+      this.hint = null;
+    }
     if this.running && IsDefined(this.camera) {
       this.camera.Deactivate(immediate ? 0.0 : 0.25, false);
       this.deleteAt = immediate ? 0.0 : this.Now() + 0.35;

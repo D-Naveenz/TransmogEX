@@ -42,6 +42,7 @@ public class PresetInfo {
   public let isLocked: Bool;
   public let isManaged: Bool;
   public let showInPhysicalWardrobes: Bool;
+  public let wardrobeTitle: String;
 }
 
 public class WardrobeOutfitSnapshot {
@@ -60,6 +61,7 @@ public class PresetReservation {
   public persistent let isLocked: Bool;
   public persistent let isManaged: Bool;
   public persistent let showInPhysicalWardrobes: Bool;
+  public persistent let wardrobeTitle: CName;
 }
 
 public class SavedPresetPart {
@@ -186,13 +188,20 @@ public class WardrobeSystem extends ScriptableSystem {
 
   public func SetPhysicalWardrobeVisibility(id: CName, visible: Bool) -> Bool {
     let entry = this.Find(id);
+    return IsDefined(entry) && this.SetPhysicalWardrobeOptions(id, visible,
+      Equals(entry.wardrobeTitle, n"") ? "" : NameToString(entry.wardrobeTitle));
+  }
+
+  public func SetPhysicalWardrobeOptions(id: CName, visible: Bool, title: String) -> Bool {
+    let entry = this.Find(id);
     if !this.CanWriteReservedPresets() || !IsDefined(entry) || !entry.isManaged || entry.isLocked {
       return false;
     }
-    if this.IsDirectWardrobeBusy() {
+    if this.IsDirectWardrobeBusy() || !this.IsWardrobeTitleValid(title) {
       return false;
     }
     entry.showInPhysicalWardrobes = visible;
+    entry.wardrobeTitle = Equals(title, "") ? n"" : StringToName(title);
     this.presetRevision += 1;
     return true;
   }
@@ -635,8 +644,17 @@ public class WardrobeSystem extends ScriptableSystem {
         && Equals(entry.owner, n"TXEX") || Equals(entry.id, n"TXEX.NUDE") && Equals(entry.owner, n"TXEX");
       info.isManaged = entry.isManaged;
       info.showInPhysicalWardrobes = entry.showInPhysicalWardrobes;
+      info.wardrobeTitle = Equals(entry.wardrobeTitle, n"") ? "" : NameToString(entry.wardrobeTitle);
     }
     return info;
+  }
+
+  public func GetPhysicalWardrobeTitle(id: CName) -> String {
+    let info = this.GetPresetInfo(id);
+    if info.isLocked && Equals(info.id, this.ResolvePresetId(n"TXEX.NUDE")) {
+      return "Take off clothes";
+    }
+    return Equals(info.wardrobeTitle, "") ? info.displayName : info.wardrobeTitle;
   }
 
   private func MatchesOwner(id: CName, credential: String) -> Bool {
@@ -684,16 +702,42 @@ public class WardrobeSystem extends ScriptableSystem {
   }
 
   public func CreateManagedPreset(title: String) -> CName {
+    return this.CreateManagedPresetWithWardrobeOptions(title, false, "");
+  }
+
+  private func IsWardrobeTitleValid(title: String) -> Bool =
+    StrLen(title) <= 80 && !StrContains(title, "##");
+
+  public func CreateManagedPresetWithWardrobeOptions(title: String, visible: Bool, wardrobeTitle: String) -> CName {
+    return this.SaveManagedPreset(n"", title, visible, wardrobeTitle);
+  }
+
+  public func CopyManagedPreset(source: CName, title: String, visible: Bool, wardrobeTitle: String) -> CName {
+    if !IsNameValid(source) || !this.GetPresetInfo(source).isManaged {
+      return n"";
+    }
+    return this.SaveManagedPreset(source, title, visible, wardrobeTitle);
+  }
+
+  private func SaveManagedPreset(source: CName, title: String, visible: Bool, wardrobeTitle: String) -> CName {
     let system = OutfitSystem.GetInstance(this.GetGameInstance());
     if !this.CanWriteReservedPresets() || this.IsDirectWardrobeBusy() || !IsDefined(system)
-      || system.IsBlocked() || !this.CanManageTitle(n"", title) {
+      || system.IsBlocked() || !this.CanManageTitle(n"", title) || !this.IsWardrobeTitleValid(wardrobeTitle) {
       return n"";
     }
     let id = this.NextManagedPresetId();
-    if Equals(id, n"") || !system.AddOutfit(id, system.TXEX_CurrentAppearance(), false) {
+    if Equals(id, n"") {
+      return n"";
+    }
+    let saved = IsNameValid(source) ? system.CopyOutfit(id, source)
+      : system.AddOutfit(id, system.TXEX_CurrentAppearance(), false);
+    if !saved {
       return n"";
     }
     this.RecordManagedPreset(id, title);
+    let entry = this.Find(id);
+    entry.showInPhysicalWardrobes = visible;
+    entry.wardrobeTitle = Equals(wardrobeTitle, "") ? n"" : StringToName(wardrobeTitle);
     system.TriggerOutfitListEvent();
     return id;
   }

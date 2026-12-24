@@ -102,18 +102,34 @@ function M.manage(action, id, value)
         or bridge:IsDirectWardrobeBusy() or system:IsBlocked() then
         return false, "The preset catalog is busy or unavailable."
     end
-    if action == "add" or action == "rename" then
+    local options = type(value) == "table" and value or nil
+    local wardrobeTitle
+    if options then
+        local title = options.wardrobeTitle:match("^%s*(.-)%s*$")
+        wardrobeTitle = title == "" and "" or cleanTitle(title)
+        if wardrobeTitle == nil then return false, "Enter a short wardrobe title without control characters or ##." end
+        value = options.name
+    end
+    if action == "add" or action == "rename" or action == "copy" then
         value = cleanTitle(value)
         if not value then return false, "Enter a short name without control characters or ##." end
         for _, entry in ipairs(M.list()) do
-            if entry.isManaged and entry.id ~= id and entry.displayName:lower() == value:lower() then
+            if entry.isManaged and (action ~= "rename" or entry.id ~= id)
+                and entry.displayName:lower() == value:lower() then
                 return false, "A preset with that name already exists."
             end
         end
     end
     if action == "add" then
-        id = bridge:CreateManagedPreset(value)
+        if options then
+            id = bridge:CreateManagedPresetWithWardrobeOptions(value, options.visible, wardrobeTitle)
+        else
+            id = bridge:CreateManagedPreset(value)
+        end
         if M.name(id) == "" then return false, "Could not capture V's appearance." end
+    elseif action == "copy" and options then
+        id = bridge:CopyManagedPreset(id, value, options.visible, wardrobeTitle)
+        if M.name(id) == "" then return false, "Could not copy the preset." end
     else
         local info = id and M.info(id)
         if not info or not info.isManaged or info.isLocked or not system:HasOutfit(id) then
@@ -126,6 +142,8 @@ function M.manage(action, id, value)
             success = bridge:DeleteManagedPreset(id)
         elseif action == "visibility" then
             success = bridge:SetPhysicalWardrobeVisibility(id, value)
+        elseif action == "wardrobeOptions" and options then
+            success = bridge:SetPhysicalWardrobeOptions(id, options.visible, wardrobeTitle)
         elseif action == "edit" then
             if bridge:RequestPresetEdit(id) then return true, "Open a physical wardrobe to edit this preset." end
         end

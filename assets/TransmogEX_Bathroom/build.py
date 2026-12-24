@@ -27,6 +27,10 @@ def inputs():
     raw = PROJECT / "source" / "raw"
     resources = {}
     for source in sorted(raw.rglob("*.json")):
+        if source.name.endswith(".Material.json") and source.with_name(
+            source.name.removesuffix(".Material.json") + ".glb"
+        ).is_file():
+            continue
         document = json.loads(source.read_text(encoding="utf-8-sig"))
         header = document["Header"]
         if header["WolvenKitVersion"] != WOLVENKIT_VERSION or header["DataType"] != "CR2W":

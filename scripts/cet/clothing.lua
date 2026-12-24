@@ -22,7 +22,7 @@ local groups = {
     { key = "underwearBottom", label = "Lower underwear", toilet = false, base = { "UnderwearBottom" }, extra = {} }
 }
 
-local active
+local active, pending
 local nextHandle = 0
 local settings
 
@@ -177,7 +177,42 @@ local function retain(session)
             system:Deactivate()
         end
         print("[TransmogEX] Could not keep the interaction outfit.")
+        return
     end
+    local original = session.priorPending or session
+    pending = {
+        playerID = session.playerID, before = original.before, wasActive = original.wasActive,
+        previousName = original.previousName, retained = system:TXEX_CurrentAppearance(),
+        retainedActive = system:IsActive()
+    }
+    print("[TransmogEX] " .. session.source .. " left an outfit to restore at a towel rack.")
+end
+
+function M.canRedress()
+    if active or not pending then return false end
+    local system, player = presets.system(), Game.GetPlayer()
+    return IsDefined(player) and entityKey(player) == pending.playerID
+        and IsDefined(system) and not system:IsBlocked()
+        and appearanceMatches(system, pending.retained, pending.retainedActive)
+end
+
+function M.redress()
+    if not M.canRedress() then return false end
+    local system = presets.system()
+    if pending.wasActive then
+        if not system:TXEX_ApplyAppearance(pending.before, pending.previousName) then return false end
+    else
+        system:Deactivate()
+        if system:IsActive() then return false end
+    end
+    pending = nil
+    print("[TransmogEX] Restored the outfit at a towel rack.")
+    return true
+end
+
+function M.reset()
+    M.finish()
+    pending = nil
 end
 
 function M.finish(handle, completed)
@@ -204,6 +239,7 @@ function M.begin(actor, kind, source, priority)
         M.finish()
     end
     local slots, wanted = slotPlan(system, parts)
+    local priorPending = M.canRedress() and pending or nil
     nextHandle = nextHandle + 1
     active = { handle = nextHandle, entity = actor:GetEntityID(), actorID = actorID,
         kind = kind, source = source, priority = priority, changes = {}, slots = slots }
@@ -215,6 +251,7 @@ function M.begin(actor, kind, source, priority)
             active.wasActive = system:IsActive()
             active.previousName = system:GetLastUsedOutfit()
             active.before = system:TXEX_CurrentAppearance()
+            active.priorPending = priorPending
             active.preset, active.wanted = preset, parts and presets.copyParts(parts)
         end
     end

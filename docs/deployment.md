@@ -2,7 +2,7 @@
 
 ## Create a local stage
 
-Use the same game-root layout for local testing and release. The stage contains the bathroom archive under `archive/pc/mod/`, the DLL and adjacent scripts under `red4ext/plugins/TransmogEX/`, the CET adapter under `bin/`, and the input XML and mandatory Equipment-EX replacements under `r6/`. Install using the [Vortex or manual instructions](../README.md#install).
+Use the same game-root layout for local testing and release. The stage contains the bathroom archive under `archive/pc/mod/`, the DLL and adjacent scripts under `red4ext/plugins/TransmogEX/`, and the CET adapter under `bin/`. The `r6/` directory contains the input XML, TweakXL prompt catalog, and mandatory Equipment-EX replacements. Install using the [Vortex or manual instructions](../README.md#install).
 
 ```powershell
 $stage = ./scripts/Build.ps1 -Task Stage

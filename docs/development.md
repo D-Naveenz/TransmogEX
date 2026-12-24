@@ -34,6 +34,12 @@ Extract [WolvenKit Console 10.0.0-beta.1](https://github.com/WolvenKit/WolvenKit
 
 Use the `extract` subcommand with an explicit game or mod archive and a depot wildcard. It writes reference resources and JSON into the project's ignored `reference/` directory. To include an edited resource in the mod, give it a TransmogEX depot path, update its dependencies, and save its CR2W JSON under `source/raw`.
 
+## Choosing an implementation layer
+
+Evaluate Archive → ArchiveXL and TweakXL → RED4ext → redscript → CET for each feature. Use archive resources for asset behavior and ArchiveXL or TweakXL for safe extensions and database edits. Put standalone features and shared TransmogEX logic in RED4ext where the engine exposes suitable interfaces. Evaluate replacing a weak framework dependency with a small native implementation. Use redscript and CET for features that depend on another mod's APIs, compatibility hooks, or UI.
+
+Record the engine or framework interface that drives the choice in [compatibility notes](compatibility.md) when it affects support. A feature can span layers. For example, a workspot can define a pose while native code tracks interaction state and a script adapter calls a documented clothing API.
+
 ## Debug and Release
 
 Debug uses the static debug CRT, unoptimized code, and a PDB. Release uses the static release CRT, MSVC link-time optimization, and linker folding and removal of unused code. The Release PDB stays outside the game ZIP. To compare size with IPO disabled, configure a separate build directory with `-DTRANSMOGEX_RELEASE_IPO=OFF`.

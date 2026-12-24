@@ -66,7 +66,32 @@ public class LocationSystem extends ScriptableSystem {
     location.node = node;
     location.prompt = LocationAnchor.Make(promptSource, promptPosition, promptOrientation);
     location.animation = LocationAnchor.Make(animationSource, animationPosition, animationOrientation);
+    this.ResolveLiveFixture(location);
     return location;
+  }
+
+  public func ResolveLiveFixture(location: ref<LocationInfo>) {
+    if !IsNameValid(location.node) {
+      return;
+    }
+    let path = CreateNodeRef(NameToString(location.node));
+    let root = Cast<GlobalNodeRef>(GlobalNodeID.GetRoot());
+    let id = Cast<EntityID>(ResolveNodeRef(path, root));
+    let fixture = GameInstance.FindEntityByID(this.GetGameInstance(), id) as GameObject;
+    if !IsDefined(fixture) {
+      return;
+    }
+    location.position = fixture.GetWorldPosition();
+    location.orientation = fixture.GetWorldOrientation();
+    this.ResolveEngineAnchor(location.prompt, location);
+    this.ResolveEngineAnchor(location.animation, location);
+  }
+
+  private func ResolveEngineAnchor(anchor: ref<LocationAnchor>, location: ref<LocationInfo>) {
+    if Equals(anchor.source, AnchorSource.Engine) {
+      anchor.position = location.position;
+      anchor.orientation = location.orientation;
+    }
   }
 
   public func ListLocations(owner: CName, group: CName) -> array<ref<LocationInfo>> {
@@ -96,7 +121,14 @@ public class LocationSystem extends ScriptableSystem {
     if !IsDefined(location) {
       return 0;
     }
-    return this.TXEX_RegisterLocation(location.owner, location.group, location.key, location.kind,
+    let result = this.TXEX_RegisterLocation(location.owner, location.group, location.key, location.kind,
       location.position, location.orientation, location.node, credential);
+    if result == 1 {
+      let devices = ApartmentDevices.Get(this.GetGameInstance());
+      if IsDefined(devices) {
+        devices.InvalidateBathroomFixtures();
+      }
+    }
+    return result;
   }
 }

@@ -85,6 +85,8 @@ assert(items[legs] == "pants" and items[chest] == "shirt" and items[feet] == "sh
 shower = clothing.begin(actor, clothing.Shower, "completed", 20)
 clothing.finish(shower, true)
 assert(keptPreset == "TXEX.NUDE", "normal exit can retain a named preset")
+assert(clothing.canRedress() and clothing.redress(), "the towel rack restores a retained outfit")
+assert(keptPreset == "Previous" and not clothing.canRedress(), "redressing consumes the pending outfit")
 
 preset = { { GetItemID = function() return "glasses" end, GetSlotID = function() return glasses end } }
 shower = clothing.begin(actor, clothing.Shower, "preset", 50)
