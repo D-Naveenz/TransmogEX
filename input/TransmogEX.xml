@@ -4,19 +4,82 @@
 		<button id="IK_Z" />
 		<button id="IK_Pad_Y_TRIANGLE" />
 	</mapping>
+	<mapping name="TXEX_CameraOrbitLeft_Button" type="Button">
+		<button id="IK_Left" />
+	</mapping>
+	<mapping name="TXEX_CameraOrbitRight_Button" type="Button">
+		<button id="IK_Right" />
+	</mapping>
+	<mapping name="TXEX_CameraRaise_Button" type="Button">
+		<button id="IK_Up" />
+	</mapping>
+	<mapping name="TXEX_CameraLower_Button" type="Button">
+		<button id="IK_Down" />
+	</mapping>
+	<mapping name="TXEX_CameraZoomIn_Button" type="Button">
+		<button id="IK_PageUp" />
+	</mapping>
+	<mapping name="TXEX_CameraZoomOut_Button" type="Button">
+		<button id="IK_PageDown" />
+	</mapping>
+	<mapping name="TXEX_CameraReset_Button" type="Button">
+		<button id="IK_Home" />
+	</mapping>
 	<context name="UIMenu" append="true">
 		<action name="TXEX_EditOutfit" map="TXEX_EditOutfit_Button" priority="-1" />
 	</context>
 	<context name="Exploration" append="true">
+		<action name="TXEX_CameraOrbitLeft" map="TXEX_CameraOrbitLeft_Button" priority="-1" />
+		<action name="TXEX_CameraOrbitRight" map="TXEX_CameraOrbitRight_Button" priority="-1" />
+		<action name="TXEX_CameraRaise" map="TXEX_CameraRaise_Button" priority="-1" />
+		<action name="TXEX_CameraLower" map="TXEX_CameraLower_Button" priority="-1" />
+		<action name="TXEX_CameraZoomIn" map="TXEX_CameraZoomIn_Button" priority="-1" />
+		<action name="TXEX_CameraZoomOut" map="TXEX_CameraZoomOut_Button" priority="-1" />
+		<action name="TXEX_CameraReset" map="TXEX_CameraReset_Button" priority="-1" />
 		<action name="TXEX_LeaveToilet" map="back" priority="-1" />
 	</context>
 	<context name="InteractionActions" append="true">
+		<action name="TXEX_CameraOrbitLeft" map="TXEX_CameraOrbitLeft_Button" priority="-1" />
+		<action name="TXEX_CameraOrbitRight" map="TXEX_CameraOrbitRight_Button" priority="-1" />
+		<action name="TXEX_CameraRaise" map="TXEX_CameraRaise_Button" priority="-1" />
+		<action name="TXEX_CameraLower" map="TXEX_CameraLower_Button" priority="-1" />
+		<action name="TXEX_CameraZoomIn" map="TXEX_CameraZoomIn_Button" priority="-1" />
+		<action name="TXEX_CameraZoomOut" map="TXEX_CameraZoomOut_Button" priority="-1" />
+		<action name="TXEX_CameraReset" map="TXEX_CameraReset_Button" priority="-1" />
 		<action name="TXEX_LeaveToilet" map="back" priority="-1" />
 	</context>
 	<acceptedEvents action="TXEX_EditOutfit">
 		<event name="BUTTON_RELEASED" />
 	</acceptedEvents>
 	<acceptedEvents action="TXEX_LeaveToilet">
+		<event name="BUTTON_RELEASED" />
+	</acceptedEvents>
+	<acceptedEvents action="TXEX_CameraOrbitLeft">
+		<event name="BUTTON_PRESSED" />
+		<event name="BUTTON_RELEASED" />
+	</acceptedEvents>
+	<acceptedEvents action="TXEX_CameraOrbitRight">
+		<event name="BUTTON_PRESSED" />
+		<event name="BUTTON_RELEASED" />
+	</acceptedEvents>
+	<acceptedEvents action="TXEX_CameraRaise">
+		<event name="BUTTON_PRESSED" />
+		<event name="BUTTON_RELEASED" />
+	</acceptedEvents>
+	<acceptedEvents action="TXEX_CameraLower">
+		<event name="BUTTON_PRESSED" />
+		<event name="BUTTON_RELEASED" />
+	</acceptedEvents>
+	<acceptedEvents action="TXEX_CameraZoomIn">
+		<event name="BUTTON_PRESSED" />
+		<event name="BUTTON_RELEASED" />
+	</acceptedEvents>
+	<acceptedEvents action="TXEX_CameraZoomOut">
+		<event name="BUTTON_PRESSED" />
+		<event name="BUTTON_RELEASED" />
+	</acceptedEvents>
+	<acceptedEvents action="TXEX_CameraReset">
+		<event name="BUTTON_PRESSED" />
 		<event name="BUTTON_RELEASED" />
 	</acceptedEvents>
 </bindings>

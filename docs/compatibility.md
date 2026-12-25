@@ -29,6 +29,10 @@ The feature reads `IsNudityAllowed()` at readiness and main-menu character creat
 
 ### December 25 H10 toilet camera handoff
 
+The 12:56 H10 capture confirmed all seven standard camera hints. The trace confirms the camera held its original position through workspot entry and accepted its first game action at 12:55:27. The capture shows the resulting out-of-room view while the seated prompt remains active. The camera now steps scalar controls through RED4ext, builds the world position from the original aim point, and rejects collapsed or discontinuous positions. The original shot remains available on Home. Live movement and reset still need a retest.
+
+The 12:21 launch confirmed that the front view survives the toilet workspot handoff. The capture still showed blocky rendering around V's head, and the player reported that camera keys still had no effect. The new module uses Input Loader actions in the stock Exploration and InteractionActions contexts and sends the same action names to the standard HUD input-hint manager. The independent camera uses the default world render layer and reasserts the engine's third-person representation at workspot entry. Immersive Third Person 2.0.2 uses the same engine render-layer API when entering its own camera. The artifact's cause, HUD rendering, and live action delivery are unverified. [Input Loader 2.51 release](https://github.com/jackhumbert/cyberpunk2077-input-loader/releases/tag/v0.2.7)
+
 The 11:49 launch on 2.51 confirmed the external camera before each of three toilet workspots. After each owned workspot started, the active camera moved about one meter toward the seated player and TransmogEX released the external view. The shower retained its external view. Earlier builds used Immersive Third Person's workspot exemption to preserve perspective through this transition. TransmogEX now reasserts its own front-facing camera during the first second of toilet entry if the workspot takes over, and checks the active transform again before marking the shot ready. Live camera ownership and controls still need a check.
 
 ### December 24 H10 runtime check

@@ -103,7 +103,7 @@ public native func TXEX_LocationKeys(owner: CName, group: CName) -> array<CName>
 public native func TXEX_LogToiletTrace(trace: String) -> Void;
 
 @addMethod(ScriptableSystem)
-public native func TXEX_ReadCameraInput(out input: Vector4) -> Bool;
+public native func TXEX_AdvanceInteractionCamera(axis: Int32, current: Float, direction: Float, elapsed: Float) -> Float;
 
 @addMethod(ScriptableSystem)
 public native func TXEX_RegisterLocation(owner: CName, group: CName, key: CName, kind: Int32,

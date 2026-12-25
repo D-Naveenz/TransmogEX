@@ -42,7 +42,7 @@ if(NOT imported_dlls)
   message(FATAL_ERROR "DUMPBIN did not list any imported DLLs: ${PLUGIN}")
 endif()
 
-# The SDK uses MessageBoxW. Interaction Camera reads its keys only in the foreground game.
+# The SDK uses MessageBoxW.
 foreach(import IN LISTS imported_dlls)
   string(STRIP "${import}" import)
   if(import STREQUAL "user32.dll")
@@ -55,7 +55,7 @@ foreach(import IN LISTS imported_dlls)
     string(REPLACE "\n" ";" user32_imports "${user32_inspection}")
     list(FILTER user32_imports INCLUDE REGEX "^[ \t]+[0-9A-Fa-f]+[ \t]+[A-Za-z_][A-Za-z0-9_]*[ \t]*$")
     foreach(symbol IN LISTS user32_imports)
-      if(NOT symbol MATCHES "^[ \t]+[0-9A-Fa-f]+[ \t]+(MessageBoxW|GetAsyncKeyState|GetForegroundWindow|GetWindowThreadProcessId)[ \t]*$")
+      if(NOT symbol MATCHES "^[ \t]+[0-9A-Fa-f]+[ \t]+MessageBoxW[ \t]*$")
         message(FATAL_ERROR "Unexpected USER32 import ${symbol}: ${PLUGIN}")
       endif()
     endforeach()

@@ -3,6 +3,7 @@
 | Area | Ownership |
 | --- | --- |
 | `native/` | RED4ext API v1 entry points, loader logging, and native preset and location bindings. The catalog, backup codec, and location registry run outside REDengine. |
+| `native/Camera/` | Interaction Camera orbit, height, zoom, and reset. Redscript handles the camera component lifecycle, collision queries, player representation, game actions, and HUD hint events. |
 | `scripts/redscript/Features/Wardrobe/` | Wardrobe panel, editing controls, save confirmation, and Codeware session callbacks in `TransmogEX.Features.Wardrobe`. |
 | `scripts/redscript/Features/Underwear/` | Default underwear suppression, permission checks, equipment hooks, and preview hooks in `TransmogEX.Features.Underwear`. |
 | `scripts/redscript/Wardrobe/` | The save-owned `WardrobeSystem`, persistent catalog records, and public Wardrobe types. Keep their qualified names stable for saves, CET reflection, and callers. |

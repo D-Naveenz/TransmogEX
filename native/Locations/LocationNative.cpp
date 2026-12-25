@@ -6,10 +6,8 @@
 #include <RED4ext/Scripting/Natives/Generated/Quaternion.hpp>
 #include <RED4ext/Scripting/Natives/Generated/game/ScriptableSystem.hpp>
 #include <RED4ext/Scripting/Utils.hpp>
-#include <Windows.h>
 
 #include <initializer_list>
-#include <atomic>
 
 namespace TransmogEX::Locations
 {
@@ -153,34 +151,6 @@ void LogToiletTrace(IScriptable *, CStackFrame *frame, void *, const rtti::IType
 	Utilities::Log::Write(Utilities::LogLevel::Info, "[Toilet] %s", trace.c_str());
 }
 
-void CameraInput(IScriptable *, CStackFrame *frame, bool *result, const rtti::IType *)
-{
-	Vector4 *input{};
-	Read(frame, input);
-	if (!result || !input)
-		return;
-	*result = false;
-	*input = Vector4{0, 0, 0, 0};
-	DWORD foregroundProcess{};
-	GetWindowThreadProcessId(GetForegroundWindow(), &foregroundProcess);
-	static std::atomic_bool reportedForeground{false};
-	static std::atomic_bool reportedKey{false};
-	if (foregroundProcess != GetCurrentProcessId())
-		return;
-	if (!reportedForeground.exchange(true))
-		Utilities::Log::Write(Utilities::LogLevel::Info, "[BathroomCamera] reading keys in foreground Cyberpunk");
-
-	const auto down = [](int key) { return GetAsyncKeyState(key) < 0 ? 1.0f : 0.0f; };
-	*input = Vector4{
-	    down(VK_LEFT) - down(VK_RIGHT),
-	    down(VK_UP) - down(VK_DOWN),
-	    down(VK_NEXT) - down(VK_PRIOR),
-	    down(VK_HOME)};
-	*result = input->X != 0 || input->Y != 0 || input->Z != 0 || input->W != 0;
-	if (*result && !reportedKey.exchange(true))
-		Utilities::Log::Write(Utilities::LogLevel::Info, "[BathroomCamera] native input detected a camera key");
-}
-
 void RegisterMembers()
 {
 	auto *type = CRTTISystem::Get()->GetClass(game::ScriptableSystem::NAME);
@@ -220,11 +190,6 @@ void RegisterMembers()
 	add("TXEX_LocationKeys", Keys, "array:CName", {{"CName", "owner"}, {"CName", "group"}});
 	add("TXEX_RegisterLocation", Add, "Int32", {{"CName", "owner"}, {"CName", "group"}, {"CName", "key"}, {"Int32", "kind"}, {"Vector4", "position"}, {"Quaternion", "orientation"}, {"CName", "node"}, {"CName", "credential"}});
 	add("TXEX_LogToiletTrace", LogToiletTrace, nullptr, {{"String", "trace"}});
-	auto *cameraInput = CClassFunction::Create(type, "TXEX_ReadCameraInput", "TXEX_ReadCameraInput", CameraInput);
-	cameraInput->flags = {.isNative = true};
-	cameraInput->AddParam("Vector4", "input", true);
-	cameraInput->SetReturnType("Bool");
-	type->RegisterFunction(cameraInput);
 }
 } // namespace
 

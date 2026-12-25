@@ -7,6 +7,7 @@
 #include <RED4ext/Api/v1/Version.hpp>
 
 #include "Utilities/Log.hpp"
+#include "Camera/InteractionCamera.hpp"
 #include "Locations/LocationRegistry.hpp"
 #include "Wardrobe/PresetNative.hpp"
 #include "Wardrobe/SaveSource.hpp"
@@ -50,6 +51,7 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(
 		TransmogEX::Wardrobe::RegisterPresetNative();
 		TransmogEX::Wardrobe::RegisterSaveSource(handle, *sdk);
 		TransmogEX::Locations::RegisterLocationNative();
+		TransmogEX::Camera::RegisterInteractionCamera();
 		Log::Write(LogLevel::Info, "TransmogEX initialized");
 	}
 

@@ -4,6 +4,10 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ## Unreleased
 
+- Keep Interaction Camera movement anchored to the original bathroom shot and reject invalid camera positions on input.
+
+- Route Interaction Camera through game input actions and show their keyboard glyphs in the standard HUD. Move orbit, height, and zoom into a RED4ext camera module and reassert V's third-person representation after the workspot handoff.
+
 - Reclaim the front-facing Interaction Camera when the toilet workspot switches to its first-person view during entry.
 
 - Start Interaction Camera behind V in the shower and ahead of V at the toilet. Keep fallback shots on the same side and confirm camera input across the RED4ext binding.

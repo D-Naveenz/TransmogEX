@@ -1014,7 +1014,7 @@ public class ApartmentDevices extends ScriptableSystem {
     if !IsDefined(this.bathroomShot) {
       this.bathroomShot = new BathroomShot();
     }
-    this.bathroomShot.Update(player, true, this.shotForToilet, this.seatRoot, this.seatFacing, this.seatStarted);
+    this.bathroomShot.Update(player, true, this.shotForToilet, this.seatRoot, this.seatFacing, this.seatStarted, this.sitConfirmed);
     this.bathroomShot.TickInput(this);
     return true;
   }
@@ -1064,7 +1064,7 @@ public class ApartmentDevices extends ScriptableSystem {
     }
     this.sitConfirmed = true;
     if IsDefined(this.bathroomShot) {
-      this.bathroomShot.RefreshBody();
+      this.bathroomShot.RefreshBody(true);
     }
     this.TraceSeat("seated and stable");
     this.RefreshPrompt();

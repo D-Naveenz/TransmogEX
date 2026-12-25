@@ -12,9 +12,9 @@ option(TRANSMOGEX_ENABLE_SAVE_RECOVERY "Enable save-specific writes after valida
 if(TRANSMOGEX_ENABLE_SAVE_RECOVERY AND NOT TRANSMOGEX_SAVE_STREAM_PROBE)
   message(FATAL_ERROR "Save recovery requires a verified save-stream adapter.")
 endif()
-add_library(TransmogEX SHARED Plugin.cpp Wardrobe/PresetNative.cpp Wardrobe/SaveSource.cpp Locations/LocationNative.cpp)
+add_library(TransmogEX SHARED Plugin.cpp Wardrobe/PresetNative.cpp Wardrobe/SaveSource.cpp Locations/LocationNative.cpp Camera/InteractionCamera.cpp)
 set_target_properties(TransmogEX PROPERTIES CXX_SCAN_FOR_MODULES OFF)
-target_link_libraries(TransmogEX PRIVATE RED4ext::SDK transmogex_presets transmogex_locations user32)
+target_link_libraries(TransmogEX PRIVATE RED4ext::SDK transmogex_presets transmogex_locations)
 if(TRANSMOGEX_SAVE_STREAM_PROBE)
   target_link_libraries(TransmogEX PRIVATE shell32 ole32)
 endif()
@@ -46,6 +46,11 @@ install(FILES "${sdk_dir}/THIRD_PARTY_LICENSES.md"
   DESTINATION "${plugin_dir}/licenses" RENAME RED4ext.SDK-THIRD_PARTY_LICENSES.md CONFIGURATIONS Release)
 
 if(BUILD_TESTING)
+  add_executable(transmogex_interaction_camera_tests "${PROJECT_SOURCE_DIR}/tests/native/InteractionCamera.cpp")
+  set_target_properties(transmogex_interaction_camera_tests PROPERTIES CXX_SCAN_FOR_MODULES OFF)
+  target_include_directories(transmogex_interaction_camera_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+  add_test(NAME transmogex.interaction_camera COMMAND transmogex_interaction_camera_tests)
+
   add_executable(transmogex_location_tests "${PROJECT_SOURCE_DIR}/tests/native/LocationRegistry.cpp")
   set_target_properties(transmogex_location_tests PROPERTIES CXX_SCAN_FOR_MODULES OFF)
   target_link_libraries(transmogex_location_tests PRIVATE transmogex_locations)
