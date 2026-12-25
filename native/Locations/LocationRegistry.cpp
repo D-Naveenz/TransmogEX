@@ -44,7 +44,7 @@ const auto builtIn = []
 	};
 	// Walk-up points are independent of mesh origins and bench roots.
 	const std::map<std::string, std::array<float, 3>> racks{
-	    {"H10", {-1381.05f, 1275.73f, 124.05f}},
+	    {"H10", {-1381.50f, 1275.73f, 124.05f}},
 	    {"Northside", {-1508.02f, 2225.39f, 23.35f}},
 	    {"Japantown", {-780.49f, 973.28f, 29.55f}},
 	    {"Glen", {-1528.09f, -971.08f, 92.28f}},
@@ -70,6 +70,7 @@ const auto builtIn = []
 			fixture.animation = {AnchorSource::Registry, fixture.position, {0, 0, w, -z}};
 			if (fixture.group == "H10")
 			{
+				fixture.prompt.position = {-1380.42f, 1277.81f, 123.87f};
 				fixture.animation = {AnchorSource::Registry, {-1379.708984f, 1277.796997f, 123.171997f}, Facing(86.943001f)};
 			}
 			if (fixture.group == "Glen")

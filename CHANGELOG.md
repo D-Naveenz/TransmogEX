@@ -4,6 +4,18 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ## Unreleased
 
+- Start Interaction Camera behind V in the shower and ahead of V at the toilet. Keep fallback shots on the same side and confirm camera input across the RED4ext binding.
+
+- Read Interaction Camera keys through RED4ext while Cyberpunk is in the foreground. Hide overlapping stock first-person meshes during the external view and restore them on exit.
+
+- Route Interaction Camera keys through raw input during toilet and shower workspots. Prefer a front or side view and request V's third-person body and head during camera ownership.
+
+- Restore **Use toilet** with the stock bench pose by checking its current animation dependency at startup.
+
+- Use the stock player bench pose for seated toilets after the custom animation deformed V in the live camera. Frame the initial toilet shot from inside the stall when space permits.
+
+- Match the cyan hand markers to the H10 interaction triggers and keep the yellow **Get up** choice focused while seated. Continue toilet entry with a safe gameplay view when Interaction Camera cannot take over.
+
 - Put **Use toilet** before **Flush**, use a dedicated HUD profile for bathroom markers, and prepare Interaction Camera before entering the held toilet pose. Recognize manually used H10 showers for the cinematic transition.
 
 - Give presets an opt-in physical wardrobe prompt and a separate HUD title. The built-in Nude preset appears as **Take off clothes**.

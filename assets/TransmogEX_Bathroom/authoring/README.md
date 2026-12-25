@@ -1,6 +1,6 @@
 # Toilet animation source
 
-`toilet.blend` contains the sit, seated loop, and rise actions for both player rigs. The two GLBs are the WolvenKit animation inputs with the clip metadata attached. The project packs the CR2W JSON exported from these animations under `source/raw/transmogex/bathroom/`.
+`toilet.blend` contains the sit, seated loop, and rise actions for both player rigs. The two GLBs are the WolvenKit animation inputs with the clip metadata attached. The cooked CR2W JSON exports are kept in `authoring/cooked/` for analysis. The runtime seat holds the stock Q103 player bench pose through a TransmogEX workspot. It references the original animation set from the game depot.
 
 The supplied composition samples these stock resources from the Cyberpunk 2077 depot.
 

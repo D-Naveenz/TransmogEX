@@ -80,6 +80,10 @@ protected func UpdateIcon() -> Void {
       inkImageRef.SetAtlasResource(this.iconWidget, icon.AtlasResourcePath());
       inkImageRef.SetTexturePart(this.iconWidget, icon.AtlasPartName());
     }
+    let widget = inkWidgetRef.Get(this.iconWidget);
+    if IsDefined(widget) {
+      widget.BindProperty(n"tintColor", n"MainColors.Blue");
+    }
   }
 }
 
@@ -267,7 +271,7 @@ public class ApartmentDevices extends ScriptableSystem {
   private func CheckSeatAssets() -> Bool {
     let depot = GameInstance.GetResourceDepot();
     for path in [ApartmentDevices.SeatMarker(), r"transmogex\\bathroom\\seat.workspot",
-      r"transmogex\\bathroom\\toilet_female.anims", r"transmogex\\bathroom\\toilet_male.anims"] {
+      r"base\\animations\\quest\\main_quests\\part1\\q103\\q103_03_rogue\\body\\q103_03_rogue__player_male.anims"] {
       if !depot.ResourceExists(path) {
         if !this.reportedMissingSeatAssets {
           Info("Toilet", s"missing bathroom asset \(path)");
@@ -465,14 +469,21 @@ public class ApartmentDevices extends ScriptableSystem {
 
   public func RenderPrompt(data: DialogChoiceHubs) -> DialogChoiceHubs {
     let standing = this.ShowStandChoice();
-    this.promptRendered = ArraySize(data.choiceHubs) == 0 && !this.NativePromptActive()
-      && (standing || IsDefined(this.focused) && ArraySize(this.hub.choices) > 0);
+    if this.HasPendingSeat() {
+      ArrayClear(data.choiceHubs);
+    }
+    this.promptRendered = standing || ArraySize(data.choiceHubs) == 0 && !this.NativePromptActive()
+      && IsDefined(this.focused) && ArraySize(this.hub.choices) > 0;
     if this.promptRendered {
       let hub = this.hub;
       if standing {
         let stand: ListChoiceData;
         stand.localizedName = "Get up";
         ChoiceTypeWrapper.SetType(stand.type, gameinteractionsChoiceType.QuestImportant);
+        let icon = TweakDBInterface.GetChoiceCaptionIconPartRecord(ApartmentDevices.ToiletIcon());
+        if IsDefined(icon) {
+          InteractionChoiceCaption.AddPartFromRecord(stand.captionParts, icon);
+        }
         hub.title = "Toilet";
         hub.activityState = EVisualizerActivityState.Active;
         hub.choices = [stand];
@@ -535,7 +546,8 @@ public class ApartmentDevices extends ScriptableSystem {
   }
 
   private func RecoverPromptFocus() {
-    if (!this.ShowStandChoice() && (!IsDefined(this.focused) || ArraySize(this.hub.choices) == 0)) || this.NativePromptActive() {
+    let standing = this.ShowStandChoice();
+    if !standing && (!IsDefined(this.focused) || ArraySize(this.hub.choices) == 0 || this.NativePromptActive()) {
       return;
     }
     let board = this.Board();
@@ -544,14 +556,14 @@ public class ApartmentDevices extends ScriptableSystem {
     }
     let defs = GetAllBlackboardDefs().UIInteractions;
     let raw = FromVariant<DialogChoiceHubs>(board.GetVariant(defs.DialogChoiceHubs));
-    if ArraySize(raw.choiceHubs) == 0
+    if (standing || ArraySize(raw.choiceHubs) == 0)
       && (board.GetInt(defs.ActiveChoiceHubID) != this.hub.id || board.GetInt(defs.SelectedIndex) != this.cursor) {
       this.RefreshPrompt();
     }
   }
 
   public func OwnsPromptSelection() -> Bool {
-    if !this.promptRendered || (!this.ShowStandChoice() && !IsDefined(this.focused)) || this.NativePromptActive() {
+    if !this.promptRendered {
       return false;
     }
     let board = this.Board();
@@ -559,6 +571,12 @@ public class ApartmentDevices extends ScriptableSystem {
       return false;
     }
     let defs = GetAllBlackboardDefs().UIInteractions;
+    if this.ShowStandChoice() {
+      return board.GetInt(defs.ActiveChoiceHubID) == this.hub.id;
+    }
+    if !IsDefined(this.focused) || this.NativePromptActive() {
+      return false;
+    }
     let raw = FromVariant<DialogChoiceHubs>(board.GetVariant(defs.DialogChoiceHubs));
     return ArraySize(raw.choiceHubs) == 0;
   }
@@ -639,7 +657,7 @@ public class ApartmentDevices extends ScriptableSystem {
       this.hub.title = NameToString(this.focused.key);
       if Equals(this.focused.owner, n"TXEX") && this.focused.kind == 3 && this.CanOfferSeat() {
         this.hub.title = "Toilet";
-        this.AddPromptRow("Use toilet", ApartmentDevices.ToiletIcon(), false, true);
+        this.AddPromptRow("Use toilet", ApartmentDevices.ToiletIcon());
         let target = this.FindFlushTarget(this.focused.group);
         if IsDefined(target) {
           this.AddPromptRow("Flush", t"ChoiceCaptionParts.UseIcon", target.used);
@@ -748,6 +766,7 @@ public class ApartmentDevices extends ScriptableSystem {
     this.sitConfirmed = false;
     this.exitRequested = false;
     this.focused = null;
+    this.hub.id = -72031;
     this.cursor = 0;
     this.BuildPrompt();
     player.RegisterInputListener(this, n"TXEX_LeaveToilet");
@@ -801,11 +820,6 @@ public class ApartmentDevices extends ScriptableSystem {
     if !this.BathroomViewReady() {
       return;
     }
-    if this.bathroomShot.Failed() {
-      this.TraceSeat("entry cancelled because the interaction view could not start");
-      this.ClearSeat();
-      return;
-    }
     this.PlaySeat(device);
   }
 
@@ -830,7 +844,7 @@ public class ApartmentDevices extends ScriptableSystem {
     this.seatStableAt = 0.0;
     this.seatTraceNext = this.seatPhaseAt;
     this.seatTraceSamples = 5;
-    this.TraceSeat("interaction view ready; binding held toilet pose");
+    this.TraceSeat("binding held toilet pose after camera setup");
     GameInstance.GetWorkspotSystem(this.GetGameInstance()).PlayInDeviceSimple(
       device, this.seatedPlayer, true, n"TXEX_Seat", n"TXEX_Seat", n"", 0.0, WorkspotSlidingBehaviour.PlayAtResourcePosition);
   }
@@ -1001,6 +1015,7 @@ public class ApartmentDevices extends ScriptableSystem {
       this.bathroomShot = new BathroomShot();
     }
     this.bathroomShot.Update(player, true, this.shotForToilet, this.seatRoot, this.seatFacing);
+    this.bathroomShot.TickInput(this);
     return true;
   }
 
@@ -1048,6 +1063,9 @@ public class ApartmentDevices extends ScriptableSystem {
       return false;
     }
     this.sitConfirmed = true;
+    if IsDefined(this.bathroomShot) {
+      this.bathroomShot.RefreshBody();
+    }
     this.TraceSeat("seated and stable");
     this.RefreshPrompt();
     return true;
@@ -1086,6 +1104,12 @@ public class ApartmentDevices extends ScriptableSystem {
     let camera = GameInstance.GetCameraSystem(game);
     let hasView = IsDefined(camera) && camera.GetActiveCameraWorldTransform(view);
     let cameraPosition = Transform.GetPosition(view);
+    if this.seatOwnedWorkspot && hasView && IsDefined(this.bathroomShot) && this.bathroomShot.Failed()
+      && Vector4.Distance(position, cameraPosition) > 10.0 {
+      this.TraceSeat("ending the workspot because its gameplay view is outside the bathroom");
+      this.ClearSeat(true);
+      return;
+    }
     if this.seatTraceSamples > 0 && now >= this.seatTraceNext {
       this.seatTraceSamples -= 1;
       this.seatTraceNext = now + 0.30;

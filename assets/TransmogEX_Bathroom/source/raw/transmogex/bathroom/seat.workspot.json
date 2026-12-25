@@ -260,7 +260,7 @@
                       "DepotPath": {
                         "$type": "ResourcePath",
                         "$storage": "string",
-                        "$value": "transmogex\\bathroom\\toilet_male.anims"
+                        "$value": "base\\animations\\quest\\main_quests\\part1\\q103\\q103_03_rogue\\body\\q103_03_rogue__player_male.anims"
                       },
                       "Flags": "Default"
                     },
@@ -269,14 +269,14 @@
                   }
                 ],
                 "gameplay": [],
-                "hash": "0"
+                "hash": "7856272300405188161"
               },
               "loadingHandles": [
                 {
                   "DepotPath": {
                     "$type": "ResourcePath",
                     "$storage": "string",
-                    "$value": "transmogex\\bathroom\\toilet_male.anims"
+                    "$value": "base\\animations\\quest\\main_quests\\part1\\q103\\q103_03_rogue\\body\\q103_03_rogue__player_male.anims"
                   },
                   "Flags": "Default"
                 }
@@ -301,7 +301,7 @@
                       "DepotPath": {
                         "$type": "ResourcePath",
                         "$storage": "string",
-                        "$value": "transmogex\\bathroom\\toilet_female.anims"
+                        "$value": "base\\animations\\quest\\main_quests\\part1\\q103\\q103_03_rogue\\body\\q103_03_rogue__player_male.anims"
                       },
                       "Flags": "Default"
                     },
@@ -310,14 +310,14 @@
                   }
                 ],
                 "gameplay": [],
-                "hash": "0"
+                "hash": "7856272300405188161"
               },
               "loadingHandles": [
                 {
                   "DepotPath": {
                     "$type": "ResourcePath",
                     "$storage": "string",
-                    "$value": "transmogex\\bathroom\\toilet_female.anims"
+                    "$value": "base\\animations\\quest\\main_quests\\part1\\q103\\q103_03_rogue\\body\\q103_03_rogue__player_male.anims"
                   },
                   "Flags": "Default"
                 }
@@ -356,7 +356,7 @@
               "idleAnim": {
                 "$type": "CName",
                 "$storage": "string",
-                "$value": "txex_toilet_idle"
+                "$value": "sit_bench_lean180__2h_on_lap__01"
               },
               "list": [
                 {
@@ -366,7 +366,7 @@
                     "animName": {
                       "$type": "CName",
                       "$storage": "string",
-                      "$value": "txex_toilet_idle"
+                      "$value": "sit_bench_lean180__2h_on_lap__01"
                     },
                     "blendOutTime": 0.349999994,
                     "flags": 2,

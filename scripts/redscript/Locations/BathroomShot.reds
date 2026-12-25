@@ -14,7 +14,11 @@ private class BathroomShot {
   private let requestedAt: Float;
   private let viewHeading: Vector4;
   private let representation: wref<TakeOverControlSystem>;
+  private let previousHead: ItemID;
+  private let cameraHead: ItemID;
+  private let suppliedHead: Bool;
   private let running: Bool;
+  private let viewConfirmed: Bool;
   private let declined: Bool;
   private let reclaimed: Bool;
   private let startOffset: Vector4;
@@ -23,6 +27,9 @@ private class BathroomShot {
   private let zoom: Float;
   private let hint: ref<inkText>;
   private let hintLayer: wref<inkCompoundWidget>;
+  private let lastInputAt: Float;
+  private let loggedInput: Bool;
+  private let loggedObstruction: Bool;
 
   public func Update(player: ref<PlayerPuppet>, enabled: Bool, toilet: Bool, opt seatRoot: Vector4, opt seatFacing: Quaternion) {
     if !enabled || !IsDefined(player) || player.IsDead() || player.IsInCombat() {
@@ -51,7 +58,7 @@ private class BathroomShot {
     let activePosition = Transform.GetPosition(active);
     let entities = GameInstance.GetDynamicEntitySystem();
     if !EntityID.IsDefined(this.entityID) {
-      let forward = toilet ? Quaternion.GetForward(seatFacing) : GameInstance.GetCameraSystem(this.game).GetActiveCameraForward();
+      let forward = toilet ? Quaternion.GetForward(seatFacing) : player.GetWorldForward();
       forward.Z = 0.0;
       forward.W = 0.0;
       this.viewHeading = Vector4.Length(forward) > 0.05 ? Vector4.Normalize(forward) : player.GetWorldForward();
@@ -83,22 +90,31 @@ private class BathroomShot {
       }
     }
     if this.running {
-      if now >= this.visibleAfter && Vector4.Distance(this.lastPosition, activePosition) > 0.38 {
-        if toilet && !this.reclaimed && Vector4.Distance(target, activePosition) > 10.0 {
+      let componentPosition = Matrix.GetTranslation(this.camera.GetLocalToWorld());
+      if this.ViewDistance(componentPosition, activePosition) <= 0.55
+        || this.ViewDistance(this.lastPosition, activePosition) <= 0.55 {
+        if !this.viewConfirmed {
+          this.viewConfirmed = true;
+          this.RefreshBody();
+          this.ShowHints();
+          Info("BathroomCamera", "interaction view confirmed");
+        }
+      } else if now >= this.visibleAfter {
+        if !this.reclaimed && (!this.viewConfirmed || toilet && this.ViewDistance(target, activePosition) > 10.0) {
           this.reclaimed = true;
-          this.camera.Activate(0.0, false);
-          this.visibleAfter = now + 0.15;
-          Info("BathroomCamera", "reclaimed the view after an out-of-bounds workspot camera");
+          this.camera.Activate(0.0, true);
+          this.visibleAfter = now + 0.35;
+          Info("BathroomCamera", "retrying the interaction camera cut");
         } else {
-          this.Decline("another camera became active");
+          this.Decline(s"view mismatch; active (\(activePosition.X), \(activePosition.Y), \(activePosition.Z)), component (\(componentPosition.X), \(componentPosition.Y), \(componentPosition.Z))");
         }
       }
       return;
     }
     let position: Vector4;
-    let back = this.viewHeading * -1.0;
-    let right = new Vector4(this.viewHeading.Y, -this.viewHeading.X, 0.0, 0.0);
-    if !this.FindShot(target, back, right, position) {
+    let facing = toilet ? this.viewHeading : this.viewHeading * -1.0;
+    let right = new Vector4(facing.Y, -facing.X, 0.0, 0.0);
+    if !this.FindShot(target, facing, right, toilet, position) {
       this.Decline("no clear camera position");
       return;
     }
@@ -110,6 +126,9 @@ private class BathroomShot {
         return;
       }
       this.representation.EnablePlayerTPPRepresenation(true);
+      player.QueueEvent(new ActivateTPPRepresentationEvent());
+      this.SetBodyFeature(player, true);
+      this.EnsureHead(player);
     }
     this.lastPosition = position;
     this.startOffset = position - target;
@@ -118,15 +137,14 @@ private class BathroomShot {
     this.lift = 0.0;
     this.zoom = 1.0;
     this.ApplyShot(position, target);
-    this.camera.Activate(0.35, false);
+    this.camera.Activate(0.0, true);
     this.running = true;
-    this.visibleAfter = now + 0.50;
-    for action in [n"TXEX_OrbitLeft", n"TXEX_OrbitRight", n"TXEX_CameraUp", n"TXEX_CameraDown",
-      n"TXEX_ZoomIn", n"TXEX_ZoomOut", n"TXEX_ResetCamera"] {
-      player.RegisterInputListener(this, action);
-    }
-    this.ShowHints();
-    Info("BathroomCamera", "interaction camera activated");
+    this.viewConfirmed = false;
+    this.visibleAfter = now + 0.35;
+    this.lastInputAt = now;
+    this.loggedInput = false;
+    this.loggedObstruction = false;
+    Info("BathroomCamera", "interaction camera cut requested");
   }
 
   private func ApplyShot(position: Vector4, target: Vector4) {
@@ -138,39 +156,105 @@ private class BathroomShot {
     this.camera.SetFOV(61.0);
   }
 
-  protected cb func OnAction(action: ListenerAction, consumer: ListenerActionConsumer) -> Bool {
-    if !this.running || !IsDefined(this.owner) || !IsDefined(this.camera) ||
-      NotEquals(ListenerAction.GetType(action), gameinputActionType.BUTTON_PRESSED) {
-      return false;
+  public func TickInput(devices: ref<ApartmentDevices>) {
+    if !this.running || !this.viewConfirmed || !IsDefined(this.owner) || !IsDefined(this.camera) {
+      return;
     }
-    let orbit = this.orbit;
-    let lift = this.lift;
-    let zoom = this.zoom;
-    switch ListenerAction.GetName(action) {
-      case n"TXEX_OrbitLeft": orbit += 0.15; break;
-      case n"TXEX_OrbitRight": orbit -= 0.15; break;
-      case n"TXEX_CameraUp": lift = MinF(lift + 0.10, 0.55); break;
-      case n"TXEX_CameraDown": lift = MaxF(lift - 0.10, -0.30); break;
-      case n"TXEX_ZoomIn": zoom = MaxF(zoom - 0.09, 0.60); break;
-      case n"TXEX_ZoomOut": zoom = MinF(zoom + 0.09, 1.80); break;
-      case n"TXEX_ResetCamera": orbit = 0.0; lift = 0.0; zoom = 1.0; break;
-      default: return false;
+    let now = this.Now();
+    let elapsed = ClampF(now - this.lastInputAt, 0.008, 0.05);
+    this.lastInputAt = now;
+    let input: Vector4;
+    if !devices.TXEX_ReadCameraInput(input) {
+      return;
     }
+    if !this.loggedInput {
+      this.loggedInput = true;
+      Info("BathroomCamera", "received foreground camera input");
+    }
+    if GameInstance.GetSystemRequestsHandler().IsGamePaused() {
+      return;
+    }
+    let reset = input.W > 0.0;
+    let orbit = reset ? 0.0 : this.orbit + input.X * elapsed * 2.0;
+    let lift = reset ? 0.0 : ClampF(this.lift + input.Y * elapsed * 0.8, -0.30, 0.55);
+    let zoom = reset ? 1.0 : ClampF(this.zoom + input.Z * elapsed * 0.8, 0.75, 1.80);
     let target = this.origin;
     let offset = this.startOffset;
     let direction = new Vector4(offset.X * CosF(orbit) - offset.Y * SinF(orbit),
       offset.X * SinF(orbit) + offset.Y * CosF(orbit), offset.Z, 0.0);
     let position = target + direction * zoom + new Vector4(0.0, 0.0, lift, 0.0);
     let side = Vector4.Normalize(new Vector4(direction.Y, -direction.X, 0.0, 0.0));
-    if this.HasClearView(target, side, position) {
+    if reset || this.HasClearView(target, side, position) {
       this.orbit = orbit;
       this.lift = lift;
       this.zoom = zoom;
       this.ApplyShot(position, target);
-      this.visibleAfter = this.Now() + 0.12;
+      this.visibleAfter = now + 0.12;
+    } else if !this.loggedObstruction {
+      this.loggedObstruction = true;
+      Info("BathroomCamera", "camera movement stopped by room geometry");
     }
-    ListenerActionConsumer.Consume(consumer);
-    return true;
+  }
+
+  private func SetBodyFeature(player: ref<PlayerPuppet>, enabled: Bool) {
+    let feature = new gameAnimFeature_TPPRepresentation();
+    feature.IsActive = enabled;
+    AnimationControllerComponent.ApplyFeature(player, n"TPPRepresentation", feature);
+  }
+
+  public func RefreshBody() {
+    if this.running && IsDefined(this.owner) && IsDefined(this.representation) {
+      this.SetBodyFeature(this.owner, true);
+    }
+  }
+
+  private func EnsureHead(player: ref<PlayerPuppet>) {
+    let tx = GameInstance.GetTransactionSystem(this.game);
+    let slot = t"AttachmentSlots.TppHead";
+    let current = tx.GetItemInSlot(player, slot);
+    if IsDefined(current) {
+      if NotEquals(ItemID.GetTDBID(current.GetItemID()), t"Items.PlayerFppHead") {
+        return;
+      }
+      this.previousHead = current.GetItemID();
+    }
+    let record = Equals(player.GetResolvedGenderName(), n"Male") ? t"Items.PlayerMaTppHead" : t"Items.PlayerWaTppHead";
+    let head = ItemID.CreateQuery(record);
+    let supplied = !tx.HasItem(player, head);
+    if supplied {
+      tx.GiveItem(player, head, 1);
+      if !tx.HasItem(player, head) {
+        return;
+      }
+    }
+    this.cameraHead = head;
+    this.suppliedHead = supplied;
+    if IsDefined(current) && !tx.RemoveItemFromSlot(player, slot) {
+      return;
+    }
+    if !tx.AddItemToSlot(player, slot, head) {
+      this.RestoreHead(player);
+      this.cameraHead = new ItemID();
+    }
+  }
+
+  private func RestoreHead(player: ref<PlayerPuppet>) {
+    if !ItemID.IsValid(this.cameraHead) {
+      return;
+    }
+    let tx = GameInstance.GetTransactionSystem(this.game);
+    let slot = t"AttachmentSlots.TppHead";
+    let current = tx.GetItemInSlot(player, slot);
+    if IsDefined(current) && Equals(ItemID.GetTDBID(current.GetItemID()), ItemID.GetTDBID(this.cameraHead)) {
+      tx.RemoveItemFromSlot(player, slot);
+      current = tx.GetItemInSlot(player, slot);
+    }
+    if !IsDefined(current) && ItemID.IsValid(this.previousHead) && tx.HasItem(player, this.previousHead) {
+      tx.AddItemToSlot(player, slot, this.previousHead);
+    }
+    if this.suppliedHead && (!IsDefined(current) || NotEquals(ItemID.GetTDBID(current.GetItemID()), ItemID.GetTDBID(this.cameraHead))) {
+      tx.RemoveItem(player, this.cameraHead, 1);
+    }
   }
 
   private func ShowHints() {
@@ -197,22 +281,24 @@ private class BathroomShot {
 
   public func HasEntity() -> Bool = EntityID.IsDefined(this.entityID);
 
-  public func Ready() -> Bool = this.declined || this.running && this.Now() >= this.visibleAfter;
+  public func Ready() -> Bool = this.declined || this.running && this.viewConfirmed;
 
   public func Failed() -> Bool = this.declined;
 
-  private func Position(target: Vector4, forward: Vector4, right: Vector4, distance: Float, side: Float) -> Vector4 =
-    target + forward * distance + right * side + new Vector4(0.0, 0.0, distance * 0.27, 0.0);
+  private func ViewDistance(first: Vector4, second: Vector4) -> Float {
+    let delta = first - second;
+    delta.W = 0.0;
+    return Vector4.Length(delta);
+  }
 
-  private func FindShot(target: Vector4, forward: Vector4, right: Vector4, out position: Vector4) -> Bool {
-    for distance in [1.25, 0.90, 0.65] {
-      for side in [0.0, 0.42, -0.42] {
-        position = this.Position(target, forward, right, distance, side);
-        if this.HasClearView(target, right, position) {
-          return true;
-        }
-        position = this.Position(target, forward * -1.0, right, distance, side);
-        if this.HasClearView(target, right, position) {
+  private func FindShot(target: Vector4, forward: Vector4, right: Vector4, toilet: Bool, out position: Vector4) -> Bool {
+    let distances = toilet ? [0.80, 0.65, 1.00, 1.25] : [1.25, 0.95, 0.80, 0.65];
+    for angle in [0.0, 0.14, -0.14, 0.28, -0.28] {
+      let direction = forward * CosF(angle) + right * SinF(angle);
+      let shoulder = new Vector4(direction.Y, -direction.X, 0.0, 0.0);
+      for distance in distances {
+        position = target + direction * distance + new Vector4(0.0, 0.0, distance * 0.27, 0.0);
+        if this.HasClearView(target, shoulder, position) {
           return true;
         }
       }
@@ -237,9 +323,6 @@ private class BathroomShot {
   }
 
   public func Close(immediate: Bool) {
-    if this.running && IsDefined(this.owner) {
-      this.owner.UnregisterInputListener(this);
-    }
     if IsDefined(this.hint) && IsDefined(this.hintLayer) {
       this.hintLayer.RemoveChild(this.hint);
       this.hint = null;
@@ -250,6 +333,7 @@ private class BathroomShot {
       Info("BathroomCamera", "standalone bathroom view released");
     }
     this.running = false;
+    this.viewConfirmed = false;
     if EntityID.IsDefined(this.entityID) && (immediate || this.deleteAt == 0.0 || this.Now() >= this.deleteAt) {
       if IsDefined(this.representation) {
         let active: Transform;
@@ -260,6 +344,10 @@ private class BathroomShot {
         if !IsDefined(thirdPerson) || !GameInstance.GetCameraSystem(this.game).GetActiveCameraWorldTransform(active)
           || Vector4.Distance(Matrix.GetTranslation(thirdPerson.GetLocalToWorld()), Transform.GetPosition(active)) > 0.38 {
           this.representation.EnablePlayerTPPRepresenation(false);
+          if IsDefined(this.owner) {
+            this.SetBodyFeature(this.owner, false);
+            this.RestoreHead(this.owner);
+          }
         }
         this.representation = null;
       }
@@ -268,6 +356,9 @@ private class BathroomShot {
       this.deleteAt = 0.0;
       this.owner = null;
       this.camera = null;
+      this.cameraHead = new ItemID();
+      this.previousHead = new ItemID();
+      this.suppliedHead = false;
     }
   }
 }

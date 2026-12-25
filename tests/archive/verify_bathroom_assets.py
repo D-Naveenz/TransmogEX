@@ -44,8 +44,8 @@ def verify(variant):
                 assert all(abs(dot(a, b)) >= math.cos(math.radians(35) / 2)
                            for a, b in zip(rotations, rotations[1:])), (variant, joint, "roll jump at 30 fps")
 
-    raw = PROJECT / "source" / "raw" / "transmogex" / "bathroom"
-    cooked = json.loads((raw / f"toilet_{variant}.anims.json").read_bytes())["Data"]["RootChunk"]
+    cooked_path = PROJECT / "authoring" / "cooked" / f"toilet_{variant}.anims.json"
+    cooked = json.loads(cooked_path.read_bytes())["Data"]["RootChunk"]
     clips = [entry["Data"]["animation"]["Data"] for entry in cooked["animations"]]
     assert [clip["name"]["$value"] for clip in clips] == ["txex_toilet_sit", "txex_toilet_idle", "txex_toilet_rise"]
     for clip in clips:
@@ -103,5 +103,19 @@ for body in ("female", "male"):
 workspot = PROJECT / "source" / "raw" / "transmogex" / "bathroom" / "seat.workspot.json"
 tree = json.loads(workspot.read_bytes())["Data"]["RootChunk"]["workspotTree"]["Data"]
 root = tree["rootEntry"]["Data"]
-assert root["loopInfinitely"] == 1 and root["idleAnim"]["$value"] == "txex_toilet_idle"
-assert [entry["Data"]["animName"]["$value"] for entry in root["list"]] == ["txex_toilet_idle"]
+assert root["loopInfinitely"] == 1 and root["idleAnim"]["$value"] == "sit_bench_lean180__2h_on_lap__01"
+assert [entry["Data"]["animName"]["$value"] for entry in root["list"]] == [root["idleAnim"]["$value"]]
+rigs = {entry["rig"]["DepotPath"]["$value"].split("\\")[-1] for entry in tree["finalAnimsets"]}
+assert rigs == {"player_man_skeleton.rig", "player_woman_skeleton.rig"}
+assert all(
+    setup["animSet"]["DepotPath"]["$value"].endswith("q103_03_rogue__player_male.anims")
+    for entry in tree["finalAnimsets"] for setup in entry["animations"]["cinematics"]
+)
+seat_check = APARTMENTS.read_text().split("private func CheckSeatAssets()", 1)[1].split("private func", 1)[0]
+checked = {path.replace(r"\\", "/") for path in re.findall(r'r"([^"]+)"', seat_check)}
+expected = {"transmogex/bathroom/seat.workspot"}
+expected.update(
+    handle["DepotPath"]["$value"].replace("\\", "/")
+    for entry in tree["finalAnimsets"] for handle in entry["loadingHandles"]
+)
+assert checked == expected, "Seat availability must check the currently referenced animation sets"
