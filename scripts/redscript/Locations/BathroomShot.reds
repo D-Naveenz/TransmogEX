@@ -21,6 +21,7 @@ private class BathroomShot {
   private let viewConfirmed: Bool;
   private let declined: Bool;
   private let reclaimed: Bool;
+  private let seatHandoffUntil: Float;
   private let startOffset: Vector4;
   private let orbit: Float;
   private let lift: Float;
@@ -31,7 +32,7 @@ private class BathroomShot {
   private let loggedInput: Bool;
   private let loggedObstruction: Bool;
 
-  public func Update(player: ref<PlayerPuppet>, enabled: Bool, toilet: Bool, opt seatRoot: Vector4, opt seatFacing: Quaternion) {
+  public func Update(player: ref<PlayerPuppet>, enabled: Bool, toilet: Bool, opt seatRoot: Vector4, opt seatFacing: Quaternion, opt seatStarted: Bool) {
     if !enabled || !IsDefined(player) || player.IsDead() || player.IsInCombat() {
       this.Close(false);
       this.declined = false;
@@ -90,6 +91,10 @@ private class BathroomShot {
       }
     }
     if this.running {
+      if toilet && seatStarted && this.seatHandoffUntil == 0.0 {
+        this.seatHandoffUntil = now + 1.0;
+        this.visibleAfter = now;
+      }
       let componentPosition = Matrix.GetTranslation(this.camera.GetLocalToWorld());
       if this.ViewDistance(componentPosition, activePosition) <= 0.55
         || this.ViewDistance(this.lastPosition, activePosition) <= 0.55 {
@@ -99,8 +104,17 @@ private class BathroomShot {
           this.ShowHints();
           Info("BathroomCamera", "interaction view confirmed");
         }
+      } else if now < this.seatHandoffUntil {
+        this.viewConfirmed = false;
+        if now >= this.visibleAfter {
+          // The workspot can switch the active view while this component is still enabled.
+          this.camera.Deactivate(0.0, false);
+          this.camera.Activate(0.0, true);
+          this.visibleAfter = now + 0.18;
+          Info("BathroomCamera", "reasserting the front view after toilet workspot camera takeover");
+        }
       } else if now >= this.visibleAfter {
-        if !this.reclaimed && (!this.viewConfirmed || toilet && this.ViewDistance(target, activePosition) > 10.0) {
+        if this.seatHandoffUntil == 0.0 && !this.reclaimed && !this.viewConfirmed {
           this.reclaimed = true;
           this.camera.Activate(0.0, true);
           this.visibleAfter = now + 0.35;
@@ -133,6 +147,7 @@ private class BathroomShot {
     this.lastPosition = position;
     this.startOffset = position - target;
     this.reclaimed = false;
+    this.seatHandoffUntil = 0.0;
     this.orbit = 0.0;
     this.lift = 0.0;
     this.zoom = 1.0;
@@ -258,6 +273,9 @@ private class BathroomShot {
   }
 
   private func ShowHints() {
+    if IsDefined(this.hint) {
+      return;
+    }
     let layer = GameInstance.GetInkSystem().GetLayer(n"inkHUDLayer");
     if !IsDefined(layer) {
       return;

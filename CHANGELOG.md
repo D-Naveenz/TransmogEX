@@ -4,6 +4,8 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ## Unreleased
 
+- Reclaim the front-facing Interaction Camera when the toilet workspot switches to its first-person view during entry.
+
 - Start Interaction Camera behind V in the shower and ahead of V at the toilet. Keep fallback shots on the same side and confirm camera input across the RED4ext binding.
 
 - Read Interaction Camera keys through RED4ext while Cyberpunk is in the foreground. Hide overlapping stock first-person meshes during the external view and restore them on exit.

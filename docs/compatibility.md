@@ -27,6 +27,10 @@ The feature reads `IsNudityAllowed()` at readiness and main-menu character creat
 
 ## Apartment fixture evidence
 
+### December 25 H10 toilet camera handoff
+
+The 11:49 launch on 2.51 confirmed the external camera before each of three toilet workspots. After each owned workspot started, the active camera moved about one meter toward the seated player and TransmogEX released the external view. The shower retained its external view. Earlier builds used Immersive Third Person's workspot exemption to preserve perspective through this transition. TransmogEX now reasserts its own front-facing camera during the first second of toilet entry if the workspot takes over, and checks the active transform again before marking the shot ready. Live camera ownership and controls still need a check.
+
 ### December 24 H10 runtime check
 
 The 16:48 launch confirmed that both toilet choices display and that the towel rack restored the earlier outfit. At 16:51:18, V was still at the H10 seat root when the workspot camera moved roughly 23 km. The entry guard ended the workspot before the camera mode could activate. The new sequence acquires the independent camera under the fade and enters a single held pose. The old turn now happens while the screen is dark.
