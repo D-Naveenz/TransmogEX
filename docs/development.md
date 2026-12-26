@@ -1,6 +1,6 @@
 # Development guide
 
-Install Visual Studio 2026 with the Desktop development with C++ workload, MSVC 14.52 or newer, the Windows SDK, Git, CMake 4.2 or newer, Ninja, Rust 1.101, LLVM with libclang, and uv. Start an x64 Developer PowerShell and run commands from the repository root. Select the LLVM DLL directory with `LIBCLANG_PATH` if bindgen cannot locate it.
+Install Visual Studio 2026 with the Desktop development with C++ workload, MSVC 14.52 or newer, the Windows SDK, Git, CMake 4.2 or newer, Ninja, and uv. Install Rust via rustup so it can select the 1.101.0 toolchain pinned by the repository. Start an x64 Developer PowerShell and run commands from the repository root. Choose the libclang DLL directory with `LIBCLANG_PATH` if bindgen cannot locate it. Libclang 22.1.8 was verified with the 14.52 headers. [Pinned Windows libclang package](https://www.nuget.org/packages/libclang.runtime.win-x64/22.1.8)
 
 ## Cargo workspace and uv CLI
 
@@ -12,7 +12,9 @@ uv run --project tooling --locked transmogex build --profile release
 uv run --project tooling --locked transmogex stage
 ```
 
-The workspace builds `TransmogEX.dll` and `ImmersiveWashroom.dll`. The stage merges `mod/TransmogEX/` and `mod/ImmersiveWashroom/` and copies each tree under `reds/` to the matching plugin's `Scripts/` directory. The development stage uses conventional `archive/pc/mod/` placement while plugin-adjacent archive registration is being verified. Use `--probe` on a development build to observe source fingerprints without enabling save recovery.
+The workspace builds `TransmogEX.dll` and `ImmersiveWashroom.dll`. The stage merges `mod/TransmogEX/` and `mod/ImmersiveWashroom/` and copies each tree under `reds/` to the matching plugin's `Scripts/` directory. Use `--plugin-archives` to test ArchiveXL registration from each DLL's directory. The default stage uses `archive/pc/mod/`. Use `--probe` on a development build to observe source fingerprints with save recovery disabled.
+
+`transmogex package` builds the ZIP from a fresh Release stage with its SHA-256 sidecar. Update `VERSION` and the Cargo workspace version together when preparing a version PR. Keep the matching Release PDBs from the Cargo output directory alongside the test artifacts.
 
 ## CMake comparison build
 

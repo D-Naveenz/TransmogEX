@@ -86,7 +86,10 @@ def verify_dll(dll: Path, *, symbols: bool) -> None:
     headers = dumpbin("/headers", dll)
     if not re.search(r"\b8664 machine \(x64\)", headers, re.IGNORECASE):
         raise ValueError(f"Expected a Windows x64 DLL: {dll}")
-    names = set(re.findall(r"^\s*\d+\s+[0-9A-F]+\s+[0-9A-F]+\s+(\w+)\s*$", dumpbin("/exports", dll), re.M))
+    names = set(re.findall(
+        r"^[ \t]*\d+[ \t]+[0-9A-F]+[ \t]+[0-9A-F]+[ \t]+(\w+)(?:[ \t]+=[^\n]+)?[ \t]*$",
+        dumpbin("/exports", dll), re.I | re.M,
+    ))
     if missing := REQUIRED_EXPORTS - names:
         raise ValueError(f"{dll.name} is missing RED4ext exports: {', '.join(sorted(missing))}")
     imports = re.findall(r"^\s+([^\s]+\.dll)\s*$", dumpbin("/dependents", dll), re.I | re.M)
@@ -111,7 +114,10 @@ def add_file(source: Path, destination: Path, claimed: set[str], stage: Path) ->
     claimed.add(key)
 
 
-def stage(binaries: Path, destination: Path, wolvenkit: Path, *, symbols: bool = True) -> Path:
+def stage(
+    binaries: Path, destination: Path, wolvenkit: Path, *, symbols: bool = True,
+    plugin_archives: bool = False,
+) -> Path:
     """Create a fresh stage and combine the independently owned mod inputs."""
     version()
     destination = destination.resolve()
@@ -137,10 +143,14 @@ def stage(binaries: Path, destination: Path, wolvenkit: Path, *, symbols: bool =
             for file in sorted(mirror.rglob("*")):
                 if file.is_file():
                     add_file(file, game / file.relative_to(mirror), claimed, game)
-            for file in sorted(scripts.rglob("*.reds")):
+            declarations = sorted(scripts.rglob("*.reds"))
+            if not declarations:
+                raise ValueError(f"The staging input has no redscript files for {name}")
+            for file in declarations:
                 add_file(file, plugin / "Scripts" / file.relative_to(scripts), claimed, game)
             add_file(binaries / f"{name}.dll", plugin / f"{name}.dll", claimed, game)
-            add_file(archive, game / "archive" / "pc" / "mod" / archive.name, claimed, game)
+            archive_dir = plugin if plugin_archives else game / "archive" / "pc" / "mod"
+            add_file(archive, archive_dir / archive.name, claimed, game)
             licenses = {
                 "LICENSE.txt": ROOT / "LICENSE.txt",
                 "red4ext-rs-LICENSE": ROOT / "vendor" / "red4ext-rs" / "LICENSE",
@@ -181,10 +191,19 @@ def package(staged: Path, destination: Path, *, expected_version: str | None = N
         with archive.open("rb") as file:
             digest = hashlib.file_digest(file, "sha256").hexdigest()
         digest_file.write_text(f"{digest}  {published.name}\n", encoding="ascii")
-        os.link(archive, published)
+        publish(archive, published)
         try:
-            os.link(digest_file, checksum)
+            publish(digest_file, checksum)
         except OSError:
             published.unlink()
             raise
     return published
+
+
+def publish(source: Path, destination: Path) -> None:
+    # Windows rename is exclusive. On POSIX a hard link provides the same
+    # no-clobber behavior for an already completed file on this volume.
+    if os.name == "nt":
+        source.rename(destination)
+    else:
+        os.link(source, destination)

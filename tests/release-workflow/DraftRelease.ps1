@@ -58,7 +58,7 @@ function gh {
     }
 }
 
-$draft = Join-Path $repo 'scripts/ci/New-DraftRelease.ps1'
+$draft = Join-Path $repo 'infrastructure/ci/New-DraftRelease.ps1'
 Set-Content -LiteralPath $archivePath -Value 'Original ZIP bytes'
 Set-Content -LiteralPath $checksumPath -Value 'Incorrect checksum'
 try {

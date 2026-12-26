@@ -19,7 +19,13 @@ The rebuild passed the native, offline script, and direct-install fixture checks
 
 ## Equipment-EX and session lifecycle
 
-Resolve `OutfitSystem.GetInstance(game)` after `Session/Ready`. `GetOutfits()`, `HasOutfit(name)`, and `GetOutfitParts(name)` read the live outfit list. `EquipItem`, `LoadOutfit`, and `SaveOutfit` apply or save clothing and can decline a request. The package overlays the 1.3.3 main and global scripts. Equipment-EX supplies localization. See the [architecture](architecture.md) and [public APIs](../scripts/redscript/README.md). [Equipment-EX source](https://github.com/psiberx/cp2077-equipment-ex)
+Resolve `OutfitSystem.GetInstance(game)` after `Session/Ready`. `GetOutfits()`, `HasOutfit(name)`, and `GetOutfitParts(name)` read the live outfit list. `EquipItem`, `LoadOutfit`, and `SaveOutfit` apply or save clothing and can decline a request. The package overlays the 1.3.3 main and global scripts. Equipment-EX supplies localization. See the [architecture](architecture.md) and [public APIs](scripting-api.md). [Equipment-EX source](https://github.com/psiberx/cp2077-equipment-ex)
+
+## Rust cutover
+
+The workspace uses the `red4ext-rs` fork at `6f3141eae55d` and its nested SDK at `a34f0ad0a9e4`. The comparison build uses SDK `f9b8e142ef2c`. The two SDK headers use different source types for the unused fourth native-handler argument, so the build uses each header's matching signature. The SDK comparison and offline script assembly are verified. Runtime callback delivery and detach ordering need the user-launched probe.
+
+Installed ArchiveXL 1.29.4 logged the successful mount of `red4ext/plugins/mod_settings/ModSettings.archive` on December 26, 2026. Its pinned registration API supports an explicit file beside a plugin. The uv stage can exercise that layout for both DLLs. Verify both project mounts and resource availability in the same launch before choosing it for the public package. [ArchiveXL registration support](https://github.com/psiberx/cp2077-archive-xl/blob/v1.29.4/support/red4ext/ArchiveXL.hpp)
 
 ## Default underwear removal
 

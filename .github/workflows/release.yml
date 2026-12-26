@@ -40,7 +40,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_PR: ${{ inputs.pull_request }}
-        run: ./scripts/ci/Resolve-ReleaseVersion.ps1 -PullRequest $env:RELEASE_PR
+        run: ./infrastructure/ci/Resolve-ReleaseVersion.ps1 -PullRequest $env:RELEASE_PR
 
   package:
     needs: version
@@ -92,4 +92,4 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RELEASE_VERSION: ${{ needs.version.outputs.version }}
           RELEASE_COMMIT: ${{ needs.version.outputs.commit }}
-        run: ./scripts/ci/New-DraftRelease.ps1 -Version $env:RELEASE_VERSION -Commit $env:RELEASE_COMMIT -Assets out/release-assets
+        run: ./infrastructure/ci/New-DraftRelease.ps1 -Version $env:RELEASE_VERSION -Commit $env:RELEASE_COMMIT -Assets out/release-assets

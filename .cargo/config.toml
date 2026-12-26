@@ -2,4 +2,5 @@
 rustflags = ["-C", "target-feature=+crt-static"]
 
 [env]
+CMAKE_GENERATOR = "Ninja"
 CMAKE_TOOLCHAIN_FILE = { value = "tooling/cmake/redsdk-msvc.cmake", relative = true }

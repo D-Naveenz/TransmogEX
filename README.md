@@ -57,7 +57,7 @@ The stage command prints the path to a fresh game-layout directory. See the [dev
 
 Start at the [documentation index](https://github.com/D-Naveenz/TransmogEX/blob/master/docs/README.md) for architecture, compatibility, testing, and release procedures.
 
-Other mods can look up apartment locations, register custom runtime locations and reserved outfits, and request interaction clothing changes. [TransmogEX APIs](https://github.com/D-Naveenz/TransmogEX/blob/master/scripts/redscript/README.md)
+Other mods can look up apartment locations, register custom runtime locations and reserved outfits, and request interaction clothing changes. [TransmogEX APIs](docs/scripting-api.md)
 
 ## Credits
 

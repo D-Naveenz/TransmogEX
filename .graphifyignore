@@ -4,6 +4,9 @@
 /LICENSE.txt
 
 /out/
+/target/
+/dist/
+/tooling/.venv/
 
 /assets/TransmogEX_Bathroom/reference/
 /assets/TransmogEX_Bathroom/source/archive/

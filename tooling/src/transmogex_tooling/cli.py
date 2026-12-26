@@ -4,7 +4,7 @@ import argparse
 from pathlib import Path
 import subprocess
 
-from . import archives, atlas, authoring, release
+from . import archives, atlas, authoring, deployment, release
 
 
 def main() -> None:
@@ -30,11 +30,21 @@ def main() -> None:
     build.add_argument("--probe", action="store_true", help="Observe save provenance in a test build")
     check = commands.add_parser("check", help="Run repository tests that do not launch the game")
     check.add_argument("--lua", type=Path)
+    backup = commands.add_parser("backup-stock", help="Back up the two verified Equipment-EX scripts")
+    backup.add_argument("game_root", type=Path)
+    deploy = commands.add_parser("deploy-probe", help="Install an agreed probe and back up replaced files")
+    deploy.add_argument("stage", type=Path)
+    deploy.add_argument("game_root", type=Path)
+    deploy.add_argument("--rollback", type=Path, required=True)
+    restore = commands.add_parser("restore-probe", help="Restore the files replaced for a probe")
+    restore.add_argument("rollback", type=Path)
+    restore.add_argument("game_root", type=Path)
     for command in ("stage", "package"):
         output = commands.add_parser(command, help=f"{command.title()} both mods")
         output.add_argument("--binaries", type=Path, default=release.artifact_directory("release"))
         output.add_argument("--wolvenkit", type=Path, default=archives.DEFAULT_CLI)
         output.add_argument("--stage-dir", type=Path, default=release.ROOT / "dist" / "staging")
+        output.add_argument("--plugin-archives", action="store_true", help="Stage archives beside the DLLs for the ArchiveXL check")
         if command == "package":
             output.add_argument("--output", type=Path, default=release.ROOT / "dist" / "releases")
             output.add_argument("--expected-version")
@@ -58,10 +68,20 @@ def main() -> None:
             print(release.build(args.profile, probe=args.probe))
         elif args.command == "check":
             release.check(args.lua)
+        elif args.command == "backup-stock":
+            for backup in deployment.backup_stock(args.game_root):
+                print(backup)
+        elif args.command == "deploy-probe":
+            print(deployment.deploy_probe(args.stage, args.game_root, args.rollback))
+        elif args.command == "restore-probe":
+            deployment.restore_probe(args.rollback, args.game_root)
         else:
+            if args.command == "package":
+                release.version(args.expected_version)
             staged = release.stage(
                 args.binaries.resolve(), args.stage_dir, args.wolvenkit,
                 symbols=not getattr(args, "debug", False),
+                plugin_archives=args.plugin_archives,
             )
             if args.command == "package":
                 print(release.package(staged, args.output, expected_version=args.expected_version))

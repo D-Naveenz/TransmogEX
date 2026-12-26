@@ -16,11 +16,6 @@
 #include <mutex>
 #include <ShlObj.h>
 
-#if defined(TRANSMOGEX_RUST_FRAMEWORK)
-extern "C" std::uint64_t txex_begin_save_source();
-extern "C" bool txex_complete_save_source(std::uint64_t attempt, bool succeeded, const char *hash, std::size_t length);
-extern "C" bool txex_take_save_source(bool ready, bool restored, std::uint64_t *attempt, char *hash);
-#endif
 #endif
 
 namespace TransmogEX::Wardrobe
@@ -32,17 +27,19 @@ using Utilities::Log;
 using Utilities::LogLevel;
 std::mutex sourceMutex;
 #if defined(TRANSMOGEX_RUST_FRAMEWORK)
+SaveSourceCallbacks sourceCallbacks{};
+
 // Rust owns the attempt state for the Cargo build. The SDK adapter keeps the
 // engine string, file lookup, and detour ABI on this side of the boundary.
 class SourceAdapter
 {
   public:
-	std::uint64_t Begin() { return txex_begin_save_source(); }
+	std::uint64_t Begin() { return sourceCallbacks.begin(); }
 
 	bool Complete(std::uint64_t attempt, bool success, const std::optional<std::string> &fingerprint)
 	{
-		return txex_complete_save_source(attempt, success, fingerprint ? fingerprint->data() : nullptr,
-		                                 fingerprint ? fingerprint->size() : 0);
+		return sourceCallbacks.complete(attempt, success, fingerprint ? fingerprint->data() : nullptr,
+		                                fingerprint ? fingerprint->size() : 0);
 	}
 
 	SaveSourceObservation End() { return Take(false, false); }
@@ -53,7 +50,7 @@ class SourceAdapter
 	{
 		SaveSourceObservation observed;
 		std::array<char, 64> hash{};
-		if (txex_take_save_source(ready, restored, &observed.attempt, hash.data()))
+		if (sourceCallbacks.take(ready, restored, &observed.attempt, hash.data()))
 			observed.fingerprint.emplace(hash.data(), hash.size());
 		return observed;
 	}
@@ -156,6 +153,13 @@ void OnLoad(RED4ext::game::IGameSystem *system, const RED4ext::JobGroup &jobs, b
 
 #endif
 } // namespace
+
+#if defined(TRANSMOGEX_RUST_FRAMEWORK) && TRANSMOGEX_SAVE_STREAM_PROBE
+void SetSaveSourceCallbacks(const SaveSourceCallbacks &callbacks)
+{
+	sourceCallbacks = callbacks;
+}
+#endif
 
 void RegisterSaveSource(RED4ext::v1::PluginHandle handle, const RED4ext::v1::Sdk &sdk)
 {

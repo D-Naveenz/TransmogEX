@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <numbers>
 
 namespace TransmogEX::Camera
@@ -34,4 +35,8 @@ inline float Advance(Axis axis, float current, float direction, float elapsed)
 }
 
 void RegisterInteractionCamera();
+#if defined(TRANSMOGEX_RUST_WASHROOM)
+using CameraStep = float (*)(std::int32_t, float, float, float);
+void SetCameraStep(CameraStep step);
+#endif
 } // namespace TransmogEX::Camera

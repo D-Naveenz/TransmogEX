@@ -2,6 +2,10 @@
 
 use red4ext_rs::{Plugin, SdkEnv, SemVer, U16CStr, internal, wcstr};
 
+use crate::save_source::{self, SaveSourceCallbacks};
+
+#[path = "../../support/archive.rs"]
+mod archive;
 #[path = "../../support/loader.rs"]
 mod loader;
 
@@ -18,7 +22,11 @@ impl Plugin for Framework {
 }
 
 unsafe extern "C" {
-    fn txex_register_framework(handle: internal::PluginHandle, sdk: *const internal::Sdk);
+    fn txex_register_framework(
+        handle: internal::PluginHandle,
+        sdk: *const internal::Sdk,
+        save_source: *const SaveSourceCallbacks,
+    );
 }
 
 #[unsafe(no_mangle)]
@@ -36,7 +44,8 @@ unsafe extern "C" fn Main(
     // stock receiver's RTTI callbacks before script compilation.
     unsafe {
         loader::main::<Framework>(handle, reason, sdk, |api| {
-            txex_register_framework(handle, api);
+            txex_register_framework(handle, api, save_source::callbacks());
+            archive::queue::<Framework>(handle);
         })
     }
 }

@@ -7,15 +7,15 @@
 #include <RED4ext/Scripting/Natives/Generated/game/ScriptableSystem.hpp>
 #include <RED4ext/Scripting/Utils.hpp>
 
-#if defined(TRANSMOGEX_RUST_WASHROOM)
-extern "C" float txex_advance_camera(std::int32_t axis, float current, float direction, float elapsed);
-#endif
-
 namespace TransmogEX::Camera
 {
 namespace
 {
 using namespace RED4ext;
+
+#if defined(TRANSMOGEX_RUST_WASHROOM)
+CameraStep cameraStep{};
+#endif
 
 void AdvanceView(IScriptable *, CStackFrame *frame, float *result, Utilities::NativeCallContext)
 {
@@ -28,7 +28,7 @@ void AdvanceView(IScriptable *, CStackFrame *frame, float *result, Utilities::Na
 	++frame->code;
 	if (result)
 #if defined(TRANSMOGEX_RUST_WASHROOM)
-		*result = txex_advance_camera(axis, current, direction, elapsed);
+		*result = cameraStep(axis, current, direction, elapsed);
 #else
 		*result = Advance(static_cast<Axis>(axis), current, direction, elapsed);
 #endif
@@ -53,6 +53,13 @@ void RegisterMembers()
 	type->RegisterFunction(advance);
 }
 } // namespace
+
+#if defined(TRANSMOGEX_RUST_WASHROOM)
+void SetCameraStep(CameraStep step)
+{
+	cameraStep = step;
+}
+#endif
 
 void RegisterInteractionCamera()
 {

@@ -1,5 +1,16 @@
 # Deployment and releases
 
+## Two-plugin probe deployment
+
+Build and stage the Rust probe with the commands in the [development guide](development.md#cargo-workspace-and-uv-cli). For an agreed runtime test, close the game and pass the staged game-root directory and an unused rollback path to the uv CLI. The probe installer operates on the two mods' runtime paths. It requires the installed Equipment-EX overlays to match byte for byte and preserves edited NIF calibration and CET data.
+
+```powershell
+uv run --project tooling --locked transmogex deploy-probe $stage $gameRoot --rollback out/rollback/rust-probe
+uv run --project tooling --locked transmogex restore-probe out/rollback/rust-probe $gameRoot
+```
+
+Use the restore command with the game closed to roll back the probe. The manifest records the previous version of each changed file and the digest installed by the probe. Restore checks those digests before applying the backup. Use the [runtime checks](testing.md#two-plugin-rust-probe) to compare the callbacks and verify the archive mounts.
+
 ## Create a local stage
 
 Use the same game-root layout for local testing and release. The stage contains the bathroom archive under `archive/pc/mod/`, the DLL and adjacent scripts under `red4ext/plugins/TransmogEX/`, and the CET adapter under `bin/`. The `r6/` directory contains the input XML, TweakXL prompt catalog, and mandatory Equipment-EX replacements. Install using the [Vortex or manual instructions](../README.md#install).
@@ -17,7 +28,7 @@ If Vortex managed the previous TransmogEX installation, replace that version. If
 With stock Equipment-EX 1.3.3 deployed, run the checkout-only backup command with `$gameRoot` set to the development installation or a fixture.
 
 ```powershell
-./scripts/Backup-EquipmentEx.ps1 -GameRoot $gameRoot
+uv run --project tooling --locked transmogex backup-stock $gameRoot
 ```
 
 The command checks both originals against the stock hashes and creates `EquipmentEx.transmogex-stock.bak` and `EquipmentEx.Global.transmogex-stock.bak` beside them. It reuses matching backups and stops if a backup conflicts.

@@ -18,7 +18,7 @@ $check = 'out/redscript-check'
 New-Item -ItemType Directory -Force -Path "$check/Codeware" | Out-Null
 Copy-Item -LiteralPath "$game/r6/cache/final.redscripts" -Destination "$check/final.redscripts"
 Copy-Item -Path "$game/red4ext/plugins/Codeware/Scripts/*.reds" -Destination "$check/Codeware/"
-redscript-cli compile -b "$check/final.redscripts" -o "$check/missing-equipment-ex.redscripts" -s "$check/Codeware" -s scripts/redscript -s tests/redscript
+redscript-cli compile -b "$check/final.redscripts" -o "$check/missing-equipment-ex.redscripts" -s "$check/Codeware" -s reds/TransmogEX -s reds/ImmersiveWashroom -s tests/redscript
 ```
 
 Expect an unresolved `EquipmentEx` import from the dependency check.
@@ -28,6 +28,14 @@ For the shipping scripts, copy the installed compiler and its sibling DLL into t
 Run the stock diagnostic with Equipment-EX 1.3.3 and omit `PresetMigration.reds` and the catalog consumer from that input list. For the shipping pass, substitute the two packaged replacements at the same positions in the list as their stock Equipment-EX counterparts. Keep stock localization. Include the packaged `PresetMigration.reds` plus a copy of `EquipmentExCatalogConsumer.reds.in` renamed to `EquipmentExCatalogConsumer.reds`. Keeping the game path order lets SCC resolve wrappers from mods such as StreetSense and VFocus after it sees the Equipment-EX methods they wrap. [SCC command shape](https://github.com/wopss/RED4ext/issues/165)
 
 ## Manual runtime smoke test
+
+### Two-plugin Rust probe
+
+Build a probe with `transmogex build --profile release --probe` and stage it with `transmogex stage --plugin-archives` from the uv environment. Use an isolated deployment and disposable saves. A replacement must clear the old loose TransmogEX scripts or retire the old mod-manager deployment so only the staged declarations are compiled.
+
+Confirm the game's RED4ext log records both DLLs, the redscript log records successful compilation, and ArchiveXL reports both project archives when testing adjacent placement. Load one disposable save, Quickload or directly switch to another save, and then return to the main menu. Compare the native candidate `wardrobe_detach_candidate` with `session_ending` and the next save-stream attempt in the same launch. The candidate must fire once for the outgoing Wardrobe, and the next restored session must retain the corresponding fingerprint. The probe observes provenance with recovery disabled.
+
+### Game feature coverage
 
 For the CET window and apartment registry, use a disposable save with all five apartments accessible.
 

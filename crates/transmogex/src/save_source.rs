@@ -101,6 +101,26 @@ impl SaveSource {
     }
 }
 
+#[cfg(all(windows, feature = "game", not(test)))]
+#[repr(C)]
+pub(crate) struct SaveSourceCallbacks {
+    begin: extern "C" fn() -> u64,
+    complete: unsafe extern "C" fn(u64, bool, *const u8, usize) -> bool,
+    take: unsafe extern "C" fn(bool, bool, &mut u64, &mut [u8; 64]) -> bool,
+}
+
+#[cfg(all(windows, feature = "game", not(test)))]
+pub(crate) fn callbacks() -> *const SaveSourceCallbacks {
+    #[cfg(feature = "save-stream-probe")]
+    {
+        &adapter::CALLBACKS
+    }
+    #[cfg(not(feature = "save-stream-probe"))]
+    {
+        std::ptr::null()
+    }
+}
+
 #[cfg(all(windows, feature = "save-stream-probe", not(test)))]
 mod adapter {
     use super::*;
@@ -109,8 +129,13 @@ mod adapter {
     const FINGERPRINT_LENGTH: usize = 64;
     static SOURCE: Mutex<SaveSource> = Mutex::new(SaveSource::new());
 
-    #[unsafe(no_mangle)]
-    extern "C" fn txex_begin_save_source() -> u64 {
+    pub(super) static CALLBACKS: SaveSourceCallbacks = SaveSourceCallbacks {
+        begin,
+        complete,
+        take,
+    };
+
+    extern "C" fn begin() -> u64 {
         SOURCE
             .lock()
             .unwrap_or_else(|error| error.into_inner())
@@ -120,8 +145,7 @@ mod adapter {
 
     /// # Safety
     /// A non-null hash must point to `length` readable bytes for the call.
-    #[unsafe(no_mangle)]
-    unsafe extern "C" fn txex_complete_save_source(
+    unsafe extern "C" fn complete(
         attempt: u64,
         succeeded: bool,
         hash: *const u8,
@@ -144,8 +168,7 @@ mod adapter {
     ///
     /// # Safety
     /// `attempt` must be writable and `hash` must provide 64 writable bytes.
-    #[unsafe(no_mangle)]
-    unsafe extern "C" fn txex_take_save_source(
+    unsafe extern "C" fn take(
         ready: bool,
         restored: bool,
         attempt: &mut u64,

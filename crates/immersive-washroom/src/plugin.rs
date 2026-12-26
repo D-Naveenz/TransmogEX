@@ -2,6 +2,8 @@
 
 use red4ext_rs::{Plugin, SdkEnv, SemVer, U16CStr, internal, wcstr};
 
+#[path = "../../support/archive.rs"]
+mod archive;
 #[path = "../../support/loader.rs"]
 mod loader;
 
@@ -18,7 +20,11 @@ impl Plugin for Washroom {
 }
 
 unsafe extern "C" {
-    fn txex_register_washroom(handle: internal::PluginHandle, sdk: *const internal::Sdk);
+    fn txex_register_washroom(
+        handle: internal::PluginHandle,
+        sdk: *const internal::Sdk,
+        step: extern "C" fn(i32, f32, f32, f32) -> f32,
+    );
 }
 
 #[unsafe(no_mangle)]
@@ -34,7 +40,8 @@ unsafe extern "C" fn Main(
 ) -> bool {
     unsafe {
         loader::main::<Washroom>(handle, reason, sdk, |api| {
-            txex_register_washroom(handle, api);
+            txex_register_washroom(handle, api, advance_camera);
+            archive::queue::<Washroom>(handle);
         })
     }
 }
@@ -46,7 +53,6 @@ extern "C" fn Supports() -> u32 {
 
 // The C++ VM adapter owns the stack and passes only scalar arguments. Keeping
 // that ABI boundary here allows the camera stepping rules to run in Rust tests.
-#[unsafe(no_mangle)]
-extern "C" fn txex_advance_camera(axis: i32, current: f32, direction: f32, elapsed: f32) -> f32 {
+extern "C" fn advance_camera(axis: i32, current: f32, direction: f32, elapsed: f32) -> f32 {
     crate::camera::advance(axis, current, direction, elapsed)
 }
