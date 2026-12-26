@@ -218,6 +218,7 @@ end
 
 local function drawSettings(ctx, censor)
     checkbox(ctx, "hideInventoryWardrobe", "Hide wardrobe in the inventory window")
+    checkbox(ctx, "debugPrompts", "Show prompt trigger markers")
     ImGui.Separator()
     ImGui.Text("Nudity censorship")
     if button(censor and "Turn censorship off" or "Turn censorship on", censor ~= nil) then

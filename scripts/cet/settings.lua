@@ -4,6 +4,7 @@ local M = {}
 function M.defaults()
     local defaults = clothing.defaults()
     defaults.hideInventoryWardrobe = false
+    defaults.debugPrompts = false
     return defaults
 end
 

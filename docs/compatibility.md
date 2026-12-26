@@ -27,6 +27,10 @@ The feature reads `IsNudityAllowed()` at readiness and main-menu character creat
 
 ## Apartment fixture evidence
 
+### Apartment device icons
+
+The bathroom archive supplies a single atlas with toilet, towel rack, and preset sprites. TweakXL loads namespaced UI icon and caption records. TransmogEX uses the existing cyan world marker controller for its own pins. The first device range uses 16 m on approach and 17.5 m on departure. The optional trigger hand retains the 5.5 m and 6 m thresholds. The marker code registers only TransmogEX toilet and towel rack device pins. Doorway visibility, layering around the stock toilet, and both wardrobe HUD paths still need an in-game check.
+
 ### December 25 H10 toilet camera handoff
 
 The 12:56 H10 capture confirmed all seven standard camera hints. The trace confirms the camera held its original position through workspot entry and accepted its first game action at 12:55:27. The capture shows the resulting out-of-room view while the seated prompt remains active. The camera now steps scalar controls through RED4ext, builds the world position from the original aim point, and rejects collapsed or discontinuous positions. The original shot remains available on Home. Live movement and reset still need a retest.

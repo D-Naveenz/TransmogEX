@@ -32,6 +32,8 @@ python -m venv .venv
 
 Extract [WolvenKit Console 10.0.0-beta.1](https://github.com/WolvenKit/WolvenKit/releases/tag/10.0.0-beta.1) into `tools/WolvenKit.Console-10.0.0-beta.1`. It requires the .NET 10 runtime. Use `-WolvenKit` and `-ArchivePython` with `Build.ps1` to choose different executable paths. Stage and Package build the archive through CMake and install it at `archive/pc/mod/TransmogEX_Bathroom.archive`. CI downloads the same verified tool. The release build consumes project files using the pinned Console and can run without the game.
 
+The bathroom build also packs the PNGs in `assets/icons/` into a tintable texture and Ink atlas. It uses Windows PowerShell and System.Drawing to crop transparent margins, center the glyphs on padded tiles, and preserve their alpha. Use lowercase hyphenated filenames to name atlas parts. Preview the raw atlas and texture with `./.venv/Scripts/python.exe assets/TransmogEX_Bathroom/icon_atlas.py assets/icons out/icon-preview`. WolvenKit cooks both resources during the regular archive build. [Atlas layout reference](https://github.com/DoctorPresto/Cyberpunk-Helper-Scripts/blob/main/generate_inkatlas.py)
+
 Use the `extract` subcommand with an explicit game or mod archive and a depot wildcard. It writes reference resources and JSON into the project's ignored `reference/` directory. To include an edited resource in the mod, give it a TransmogEX depot path, update its dependencies, and save its CR2W JSON under `source/raw`.
 
 ## Choosing an implementation layer

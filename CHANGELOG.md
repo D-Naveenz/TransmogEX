@@ -4,6 +4,9 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ## Unreleased
 
+- Add longer-range toilet and towel rack icons at their fixtures. Show the short-range hand at the prompt trigger only when **Show prompt trigger markers** is enabled in CET.
+- Use the changing-room icon for physical wardrobe preset rows, including **Take off clothes**. Build all three icons into the bathroom archive from the source PNGs.
+
 - Keep Interaction Camera movement anchored to the original bathroom shot and reject invalid camera positions on input.
 
 - Route Interaction Camera through game input actions and show their keyboard glyphs in the standard HUD. Move orbit, height, and zoom into a RED4ext camera module and reassert V's third-person representation after the workspot handoff.

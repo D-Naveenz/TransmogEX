@@ -97,7 +97,7 @@ private class ApartmentWardrobeChoices extends ScriptableService {
             while slot < 9 {
               let tag = ApartmentWardrobeChoices.Tag(slot);
               if !IsDefined(TweakDBInterface.GetChoiceCaptionIconPartRecord(tag)) {
-                TweakDBManager.CloneRecord(tag, ApartmentDevices.OutfitIcon());
+                TweakDBManager.CloneRecord(tag, ApartmentDevices.PresetIcon());
               }
               let option = template;
               option.screenplayOptionId.id = nextId;

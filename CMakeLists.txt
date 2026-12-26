@@ -73,11 +73,13 @@ set(TRANSMOGEX_ARCHIVE_PYTHON "${CMAKE_CURRENT_SOURCE_DIR}/.venv/Scripts/python.
   CACHE FILEPATH "Python interpreter for the bathroom archive builder")
 if(EXISTS "${TRANSMOGEX_WOLVENKIT}" AND EXISTS "${TRANSMOGEX_ARCHIVE_PYTHON}")
   file(GLOB_RECURSE bathroom_sources CONFIGURE_DEPENDS "${bathroom_project}/source/raw/*.json")
-  file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/bathroom-sources.txt" CONTENT "${bathroom_sources}\n")
+  file(GLOB apartment_icon_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/icons/*.png")
+  file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/bathroom-sources.txt" CONTENT "${bathroom_sources};${apartment_icon_sources}\n")
   add_custom_command(OUTPUT "${bathroom_archive}"
     COMMAND "${TRANSMOGEX_ARCHIVE_PYTHON}" "${bathroom_project}/build.py"
       --wolvenkit "${TRANSMOGEX_WOLVENKIT}" build --output "${bathroom_archive}"
-    DEPENDS "${bathroom_project}/build.py" "${CMAKE_CURRENT_BINARY_DIR}/bathroom-sources.txt" ${bathroom_sources}
+    DEPENDS "${bathroom_project}/build.py" "${bathroom_project}/icon_atlas.py" "${bathroom_project}/render_icon_atlas.ps1"
+      "${CMAKE_CURRENT_BINARY_DIR}/bathroom-sources.txt" ${bathroom_sources} ${apartment_icon_sources}
     VERBATIM)
   add_custom_target(transmogex_bathroom_archive DEPENDS "${bathroom_archive}")
 endif()
@@ -91,6 +93,8 @@ if(BUILD_TESTING)
   if(EXISTS "${TRANSMOGEX_ARCHIVE_PYTHON}")
     add_test(NAME transmogex.bathroom_assets
       COMMAND "${TRANSMOGEX_ARCHIVE_PYTHON}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/archive/verify_bathroom_assets.py")
+    add_test(NAME transmogex.icon_atlas
+      COMMAND "${TRANSMOGEX_ARCHIVE_PYTHON}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/archive/verify_icon_atlas.py")
   endif()
   find_program(TRANSMOGEX_LUA NAMES lua lua5.4 luajit)
   if(TRANSMOGEX_LUA)

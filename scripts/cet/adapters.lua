@@ -268,12 +268,12 @@ function M.frameCamera()
     if IsDefined(devices) then devices:TickBathroomFade() end
 end
 
-local function updateApartmentDevices(player)
+local function updateApartmentDevices(player, debugPrompts)
     local devices = locations.devices()
     if not IsDefined(devices) then return false end
     if devices:TakeRedressRequest() then clothing.redress() end
     devices:SetRedressAvailable(clothing.canRedress())
-    devices:EnsureNearby(player)
+    devices:EnsureNearby(player, debugPrompts == true)
     if not devices:HasPendingSeat() then
         M.watchToilet()
         return false
@@ -323,7 +323,7 @@ function M.reset()
     if IsDefined(devices) then devices:Reset() end
 end
 
-function M.update(elapsed, player, bridge)
+function M.update(elapsed, player, bridge, debugPrompts)
     clock = clock + elapsed
     local workspots = Game.GetWorkspotSystem()
     if showcaseActor and clock > showcaseSeen + 0.6 then
@@ -334,7 +334,7 @@ function M.update(elapsed, player, bridge)
         end
     end
     clothing.check()
-    if updateApartmentDevices(player) then return end
+    if updateApartmentDevices(player, debugPrompts) then return end
     updateImmersive(workspots)
     updatePlayer(player, bridge, workspots)
 end

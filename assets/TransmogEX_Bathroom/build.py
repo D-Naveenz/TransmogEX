@@ -7,6 +7,8 @@ import shutil
 import subprocess
 import tempfile
 
+from icon_atlas import DEPOT as ICON_DEPOT, generate as generate_icons
+
 
 PROJECT = Path(__file__).resolve().parent
 ARCHIVE_NAME = PROJECT.name
@@ -58,6 +60,11 @@ def build(cli, destination):
             run(cli, "convert", "deserialize", source, "-o", target.parent)
             if not target.is_file() or target.stat().st_size == 0:
                 raise RuntimeError(f"WolvenKit did not produce {path}")
+        atlas, texture = generate_icons(REPOSITORY / "assets" / "icons", scratch / "icon-source")
+        icon_dir = depot / ICON_DEPOT.parent
+        icon_dir.mkdir(parents=True, exist_ok=True)
+        run(cli, "convert", "deserialize", atlas, "-o", icon_dir)
+        run(cli, "import", texture, "-o", icon_dir)
         run(cli, "pack", depot, "-o", scratch)
         archive = scratch / f"{ARCHIVE_NAME}.archive"
         if not archive.is_file():
@@ -65,9 +72,10 @@ def build(cli, destination):
         listing = run(cli, "archiveinfo", archive, "-l")
         paths = (line.strip().replace("\\", "/").lower() for line in listing.splitlines())
         packed = {path for path in paths if path.startswith("transmogex/")}
-        if packed != resources.keys():
-            missing = ", ".join(sorted(resources.keys() - packed))
-            unexpected = ", ".join(sorted(packed - resources.keys()))
+        expected = resources.keys() | {ICON_DEPOT.with_suffix(ext).as_posix() for ext in (".inkatlas", ".xbm")}
+        if packed != expected:
+            missing = ", ".join(sorted(expected - packed))
+            unexpected = ", ".join(sorted(packed - expected))
             raise RuntimeError(f"Archive resource mismatch. Missing: {missing or 'none'}. Unexpected: {unexpected or 'none'}.")
         archive.replace(destination)
     print(destination)
@@ -113,7 +121,7 @@ def main():
             build(cli, args.output.resolve())
         else:
             extract(cli, args.archive.resolve(strict=True), args.pattern)
-    except (OSError, RuntimeError, ValueError, KeyError) as error:
+    except (OSError, RuntimeError, ValueError, KeyError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"{error}\n")
 
 

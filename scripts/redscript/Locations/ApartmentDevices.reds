@@ -20,7 +20,7 @@ public class TXEX_ApartmentAction extends ActionBool {
     this.interactionChoice.caption = label;
     InteractionChoiceCaption.Clear(this.interactionChoice.captionParts);
     InteractionChoiceCaption.AddTextPart(this.interactionChoice.captionParts, label);
-    let icon = TweakDBInterface.GetChoiceCaptionIconPartRecord(ApartmentDevices.OutfitIcon());
+    let icon = TweakDBInterface.GetChoiceCaptionIconPartRecord(kind == 4 ? ApartmentDevices.PresetIcon() : ApartmentDevices.OutfitIcon());
     if IsDefined(icon) {
       InteractionChoiceCaption.AddPartFromRecord(this.interactionChoice.captionParts, icon);
     }
@@ -55,17 +55,26 @@ private class ApartmentFlushTarget {
 
 private class ApartmentUseMarker {
   public let fixture: ref<LocationInfo>;
+  public let position: Vector4;
+  public let debug: Bool;
   public let id: NewMappinID;
 }
 
-private class ApartmentUseMarkerData extends MappinScriptData {}
+private class ApartmentUseMarkerData extends MappinScriptData {
+  public let icon: TweakDBID;
+  public let debug: Bool;
+}
 
 @wrapMethod(WorldMappinsContainerController)
 public func CreateMappinUIProfile(mappin: wref<IMappin>, mappinVariant: gamedataMappinVariant,
     customData: ref<MappinControllerCustomData>) -> MappinUIProfile {
-  if IsDefined(mappin) && IsDefined(mappin.GetScriptData() as ApartmentUseMarkerData) {
-    return MappinUIProfile.Create(r"base\\gameplay\\gui\\widgets\\mappins\\quest\\default_mappin.inkwidget",
-      t"MappinUISpawnProfile.MediumRange", t"WorldMappinUIProfile.TransmogEX");
+  if IsDefined(mappin) {
+    let data = mappin.GetScriptData() as ApartmentUseMarkerData;
+    if IsDefined(data) {
+      let spawn = data.debug ? t"MappinUISpawnProfile.MediumRange" : t"MappinUISpawnProfile.TransmogEXDevice";
+      return MappinUIProfile.Create(r"base\\gameplay\\gui\\widgets\\mappins\\quest\\default_mappin.inkwidget",
+        spawn, t"WorldMappinUIProfile.TransmogEX");
+    }
   }
   return wrappedMethod(mappin, mappinVariant, customData);
 }
@@ -74,8 +83,12 @@ public func CreateMappinUIProfile(mappin: wref<IMappin>, mappinVariant: gamedata
 protected func UpdateIcon() -> Void {
   wrappedMethod();
   let mappin = this.GetMappin();
-  if IsDefined(mappin) && IsDefined(mappin.GetScriptData() as ApartmentUseMarkerData) {
-    let icon = TweakDBInterface.GetUIIconRecord(t"ChoiceIcons.UseIcon");
+  if IsDefined(mappin) {
+    let data = mappin.GetScriptData() as ApartmentUseMarkerData;
+    if !IsDefined(data) {
+      return;
+    }
+    let icon = TweakDBInterface.GetUIIconRecord(data.icon);
     if IsDefined(icon) {
       inkImageRef.SetAtlasResource(this.iconWidget, icon.AtlasResourcePath());
       inkImageRef.SetTexturePart(this.iconWidget, icon.AtlasPartName());
@@ -150,6 +163,13 @@ public class ApartmentDevices extends ScriptableSystem {
       ? clothing : t"ChoiceCaptionParts.UseIcon";
   }
 
+  public static func PresetIcon() -> TweakDBID {
+    let icon = TweakDBInterface.GetUIIconRecord(t"TransmogEX.UIIcon.Preset");
+    return IsDefined(icon) && GameInstance.GetResourceDepot().ResourceExists(icon.AtlasResourcePath())
+      && IsDefined(TweakDBInterface.GetChoiceCaptionIconPartRecord(t"TransmogEX.ChoiceCaption.Preset"))
+      ? t"TransmogEX.ChoiceCaption.Preset" : ApartmentDevices.OutfitIcon();
+  }
+
   public static func ToiletIcon() -> TweakDBID {
     let toilet = t"ChoiceCaptionParts.ToiletIcon";
     return IsDefined(TweakDBInterface.GetChoiceCaptionIconPartRecord(toilet))
@@ -200,7 +220,7 @@ public class ApartmentDevices extends ScriptableSystem {
   private static func SeatTag(apartment: CName) -> CName =
     StringToName("TXEX_Bench_" + NameToString(apartment));
 
-  public func EnsureNearby(player: ref<PlayerPuppet>) {
+  public func EnsureNearby(player: ref<PlayerPuppet>, opt debugPrompts: Bool) {
     let game = this.GetGameInstance();
     let entities = GameInstance.GetDynamicEntitySystem();
     let locations = LocationSystem.Get(game);
@@ -245,7 +265,7 @@ public class ApartmentDevices extends ScriptableSystem {
       player.RegisterInputListener(this, n"ChoiceScrollUp");
     }
     let position = player.GetWorldPosition();
-    this.UpdateUseMarkers(position, !player.IsDead() && !player.IsInCombat());
+    this.UpdateUseMarkers(position, !player.IsDead() && !player.IsInCombat(), debugPrompts);
     if this.toiletsEnabled {
       for fixture in this.fixtures {
         if Equals(fixture.owner, n"TXEX") && fixture.kind == 3 && Vector4.Distance(position, fixture.position) < 15.0 {
@@ -301,12 +321,13 @@ public class ApartmentDevices extends ScriptableSystem {
     return false;
   }
 
-  private func UpdateUseMarkers(position: Vector4, enabled: Bool) {
+  private func UpdateUseMarkers(position: Vector4, enabled: Bool, debugPrompts: Bool) {
     let mappins = GameInstance.GetMappinSystem(this.GetGameInstance());
     let i = ArraySize(this.useMarkers) - 1;
     while i >= 0 {
       let marker = this.useMarkers[i];
-      if !enabled || Vector4.Distance(position, marker.fixture.prompt.position) > 6.0 {
+      if !enabled || marker.debug && !debugPrompts
+        || Vector4.Distance(position, marker.position) > (marker.debug ? 6.0 : 17.5) {
         mappins.UnregisterMappin(marker.id);
         ArrayErase(this.useMarkers, i);
       }
@@ -316,29 +337,49 @@ public class ApartmentDevices extends ScriptableSystem {
       return;
     }
     for fixture in this.fixtures {
-      if (Equals(fixture.owner, n"TXEX") && (fixture.kind == 4 || fixture.kind == 3 && this.toiletsEnabled)
-        || !Equals(fixture.owner, n"TXEX") && this.HasConfiguredRows(fixture))
+      let builtIn = Equals(fixture.owner, n"TXEX");
+      let device = builtIn && (fixture.kind == 4 || fixture.kind == 3 && this.toiletsEnabled);
+      if device {
+        let anchor = fixture.position;
+        if fixture.kind == 3 {
+          anchor.Z += 0.68;
+        }
+        if Vector4.Distance(position, anchor) < 16.0 {
+          let icon = fixture.kind == 3 ? t"TransmogEX.UIIcon.Toilet" : t"TransmogEX.UIIcon.TowelRack";
+          this.EnsureUseMarker(mappins, fixture, anchor, icon, false);
+        }
+      }
+      if debugPrompts && (device || this.HasConfiguredRows(fixture))
         && Vector4.Distance(position, fixture.prompt.position) < 5.5 {
-        this.EnsureUseMarker(mappins, fixture);
+        this.EnsureUseMarker(mappins, fixture, fixture.prompt.position, t"ChoiceIcons.UseIcon", true);
       }
     }
   }
 
-  private func EnsureUseMarker(mappins: ref<MappinSystem>, fixture: ref<LocationInfo>) {
+  private func EnsureUseMarker(mappins: ref<MappinSystem>, fixture: ref<LocationInfo>, position: Vector4, icon: TweakDBID, debug: Bool) {
     for marker in this.useMarkers {
-      if marker.fixture == fixture {
+      if marker.fixture == fixture && Equals(marker.debug, debug) {
         return;
       }
+    }
+    let record = TweakDBInterface.GetUIIconRecord(icon);
+    if !IsDefined(record) || !GameInstance.GetResourceDepot().ResourceExists(record.AtlasResourcePath()) {
+      return;
     }
     let pin: MappinData;
     pin.mappinType = t"Mappins.DefaultStaticMappin";
     pin.variant = gamedataMappinVariant.UseVariant;
     pin.active = true;
     pin.visibleThroughWalls = false;
-    pin.scriptData = new ApartmentUseMarkerData();
+    let data = new ApartmentUseMarkerData();
+    data.icon = icon;
+    data.debug = debug;
+    pin.scriptData = data;
     let marker = new ApartmentUseMarker();
     marker.fixture = fixture;
-    marker.id = mappins.RegisterMappin(pin, fixture.prompt.position);
+    marker.position = position;
+    marker.debug = debug;
+    marker.id = mappins.RegisterMappin(pin, position);
     ArrayPush(this.useMarkers, marker);
   }
 

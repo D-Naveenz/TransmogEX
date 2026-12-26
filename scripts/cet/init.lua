@@ -132,7 +132,7 @@ local function update(elapsed)
         end
     end
     nextSeed = nextSeed - elapsed
-    if adaptersReady and not report(pcall(adapters.update, elapsed, player, bridge)) then
+    if adaptersReady and not report(pcall(adapters.update, elapsed, player, bridge, settings.debugPrompts)) then
         report(pcall(adapters.reset))
     end
     if command then runCommand(bridge) end
