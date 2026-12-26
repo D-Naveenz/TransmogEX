@@ -52,6 +52,18 @@ int main()
 		return 1;
 	}
 
+	// The native callback completed, then world restore failed before a session callback.
+	const auto abandoned = state.Begin();
+	state.Complete(abandoned, true, "abandoned");
+	const auto retry = state.Begin();
+	const auto retryCompleted = state.Complete(retry, true, "retry");
+	const auto retryReady = state.Ready(true);
+	if (!retryCompleted || retryReady.attempt != retry || retryReady.fingerprint != "retry")
+	{
+		std::cerr << "A retry after a failed world restore did not supply its own fingerprint.\n";
+		return 1;
+	}
+
 	const auto ending = state.Begin();
 	if (state.End().attempt != ending || state.Complete(ending, true, "ended") || state.Ready(true).fingerprint)
 	{
@@ -67,10 +79,14 @@ int main()
 		return 1;
 	}
 
+	const auto abandonedAgain = state.Begin();
+	state.Complete(abandonedAgain, true, "abandoned");
 	const auto late = state.Begin();
-	if (state.Ready(true).fingerprint || state.Complete(late, true, "late") || state.Ready(true).fingerprint)
+	const auto earlyReady = state.Ready(true);
+	if (earlyReady.attempt != late || earlyReady.fingerprint || state.Complete(late, true, "late") ||
+	    state.Ready(true).fingerprint)
 	{
-		std::cerr << "A callback completed after Session/Ready and became usable.\n";
+		std::cerr << "Session/Ready accepted an abandoned or late fingerprint during a retry.\n";
 		return 1;
 	}
 }

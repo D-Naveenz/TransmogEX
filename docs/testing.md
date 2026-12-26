@@ -83,12 +83,12 @@ Get-FileHash -LiteralPath (Join-Path $saveRoot "$slot\sav.dat") -Algorithm SHA25
 | --- | --- |
 | Explicit **Load Game** | Select an older manual save from the list. Record its slot and hash and capture the matching attempt through `restored=1`. |
 | Title-screen **Continue** | Return to the title with a different, uniquely newest eligible save. Record that slot and hash before clicking **Continue** and capture the matching attempt through `restored=1`. |
-| **Quickload** in gameplay | Make a quicksave that is the newest eligible save. Record its `QuickSave-*` slot and hash, then use the bound quickload control. Capture the matching attempt through `restored=1`. |
+| **Quickload** in gameplay | Press **F5** in free roam to make the newest eligible save. Record its `QuickSave-*` slot and hash, then use **F9** or the configured **Quickload** key. Capture the matching attempt through `restored=1`. |
 | **Last Checkpoint** after death | Choose a disposable encounter with a known recent checkpoint. Record the checkpoint's `AutoSave-*` slot and hash and use **Last Checkpoint** on the death screen. Capture the matching attempt through `restored=1`. If the expected checkpoint is ambiguous, include the death-menu choice and candidate auto-save timestamps and hashes. |
-| Return to title → new game | Capture `phase=session_ending` for leaving the restored session and `phase=session_ready restored=0 ... fingerprint=none` for the new game. Keep the preceding successful attempt in the excerpt. |
-| Failed load → next successful load | Use a disposable slot that the game rejects. Record the failure or dialog and all probe lines around it. A failure before the callback can produce no `load_begin`. A failure inside the callback can show `local_success=0 pending=0`; a later failure can show `local_success=1` without a restored Ready for that attempt. Then load a different known-good slot and capture its own attempt and hash through `restored=1`. If the rejection happened before `load_begin`, record that the post-callback failure case still awaits a test. |
+| Return to title → new game | Return to the main menu and select **New Game** there. Capture `phase=session_ending` for leaving the restored session and `phase=session_ready restored=0 ... fingerprint=none` for the new game. Keep the preceding successful attempt in the excerpt. |
+| Early rejection → next successful load | Use a disposable slot that the game rejects before the native callback. Record the error and check for the absence of `load_begin` for that slot. Load a different known-good slot in the same process and capture its own attempt and hash through `restored=1`. |
 
-For each successful route, match `attempt=N` across `phase=load_begin`, `phase=stream ... slot=... fingerprint=...`, `phase=load_return ... local_success=1 pending=1 current=1`, and `phase=session_ready restored=1 ... fingerprint=...`. Both logged fingerprints must match the independent `Get-FileHash` result. Include any `session_ending`, stream errors, missing Ready, or extra attempts in the excerpt. `phase=recovery_gate result=save_identity_unavailable` is expected for restored sessions with recovery off.
+Selecting an autosave or quicksave from **Load Game** exercises explicit load. Use the action in each row to cover its entry point. For each successful route, match `attempt=N` across `phase=load_begin`, `phase=stream ... slot=... fingerprint=...`, `phase=load_return ... local_success=1 pending=1 current=1`, and `phase=session_ready restored=1 ... fingerprint=...`. Both logged fingerprints must match the independent `Get-FileHash` result. Include any `session_ending`, stream errors, missing Ready, or extra attempts in the excerpt. `phase=recovery_gate result=save_identity_unavailable` is expected for restored sessions with recovery off.
 
 ```powershell
 # Set $gameRoot to the Cyberpunk 2077 installation before running this command.
@@ -98,7 +98,7 @@ $log.Name
 Select-String -LiteralPath $log.FullName -Pattern 'preset_source' | ForEach-Object Line
 ```
 
-If a route crashes, record its action and time and preserve the TransmogEX and RED4ext logs from that launch plus the crash report identifier. If `phase=stream_name` contains a Windows user path, redact the account name when sharing the excerpt.
+If a route crashes, record its action and time and preserve the TransmogEX and RED4ext logs from that launch plus the crash report identifier. A `load_return` with `local_success=1` followed by a crash before Session/Ready is evidence of a late failure. The [offline retry check](evidence/2.51-save-stream.md#controlled-retry-check) covers replacement of the pending fingerprint after a simulated late failure. If `phase=stream_name` contains a Windows user path, redact the account name when sharing the excerpt.
 
 ## Verify save-specific preset recovery
 
