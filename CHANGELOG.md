@@ -4,6 +4,8 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ## Unreleased
 
+- Draft prereleases from a merged version PR so release automation works with pull-request-only protection on `master`.
+
 - Fly Interaction Camera with WASD for horizontal movement, left mouse drag for height, and right mouse drag to turn the camera in place.
 
 - Give the custom bathroom icons separate 2160p, 1080p, and 720p textures with the same tile sizes as the stock shower and mirror icons.

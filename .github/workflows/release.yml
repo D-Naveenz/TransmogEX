@@ -1,13 +1,10 @@
 name: Draft prerelease
 
 on:
-  pull_request_target:
-    branches: [master]
-    types: [closed]
   workflow_dispatch:
     inputs:
       pull_request:
-        description: Merged master PR number to retry
+        description: Merged master PR that sets the prerelease VERSION
         required: true
         type: number
 
@@ -20,11 +17,11 @@ concurrency:
 
 jobs:
   version:
-    if: (github.event_name == 'pull_request_target' && github.event.pull_request.merged == true) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master')
+    if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      contents: write
+      contents: read
       pull-requests: read
     outputs:
       commit: ${{ steps.version.outputs.commit }}
@@ -36,14 +33,14 @@ jobs:
           ref: ${{ github.workflow_sha }}
           fetch-depth: 0
           persist-credentials: false
-      - name: Commit the prerelease version to master
+      - name: Verify the merged prerelease version
         id: version
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_PR: ${{ github.event.pull_request.number || inputs.pull_request }}
-        run: ./scripts/ci/Commit-ReleaseVersion.ps1 -PullRequest $env:RELEASE_PR
+          RELEASE_PR: ${{ inputs.pull_request }}
+        run: ./scripts/ci/Resolve-ReleaseVersion.ps1 -PullRequest $env:RELEASE_PR
 
   package:
     needs: version
@@ -88,7 +85,7 @@ jobs:
         with:
           name: transmogex-windows-x64
           path: out/release-assets
-      - name: Tag the version commit and draft the prerelease
+      - name: Tag the merge commit and draft the prerelease
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
