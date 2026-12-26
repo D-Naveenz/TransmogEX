@@ -4,6 +4,10 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ## Unreleased
 
+- Correct the 2.51 save-stream name getter ABI in the opt-in probe and trace each load attempt through Session/Ready. Save-specific recovery remains gated.
+
+## 0.3.0-alpha.1 (2026-12-26)
+
 - Draft prereleases from a merged version PR so release automation works with pull-request-only protection on `master`.
 
 - Fly Interaction Camera with WASD for horizontal movement, left mouse drag for height, and right mouse drag to turn the camera in place.

@@ -62,6 +62,11 @@ if(BUILD_TESTING)
   add_test(NAME transmogex.preset_catalog COMMAND transmogex_preset_catalog_tests
     "${CMAKE_CURRENT_BINARY_DIR}/preset-test-$<CONFIG>")
 
+  add_executable(transmogex_save_source_tests "${PROJECT_SOURCE_DIR}/tests/native/SaveSource.cpp")
+  set_target_properties(transmogex_save_source_tests PROPERTIES CXX_SCAN_FOR_MODULES OFF)
+  target_include_directories(transmogex_save_source_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+  add_test(NAME transmogex.save_source COMMAND transmogex_save_source_tests)
+
   get_filename_component(msvc_bin_dir "${CMAKE_CXX_COMPILER}" DIRECTORY)
   find_program(TRANSMOGEX_DUMPBIN NAMES dumpbin HINTS "${msvc_bin_dir}" REQUIRED)
   add_test(NAME transmogex.plugin_binary

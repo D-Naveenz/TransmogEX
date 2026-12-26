@@ -26,7 +26,7 @@ For a stock comparison, follow the [uninstall procedure](../README.md#uninstall)
 
 ## Release pipeline
 
-PRs into `development` or `master` run Debug and Release checks on Windows. For a prerelease, set the full version in `VERSION` in a PR to `master`, for example `0.3.0-alpha.1`. Use the next available alpha number when preparing a later prerelease. CMake uses that version for the DLL metadata and package name.
+PRs into `development` or `master` run Debug and Release checks on Windows. For a prerelease, set the full version in `VERSION` in a version PR to `master`. Use the next available alpha number, for example `0.3.0-alpha.2` after `0.3.0-alpha.1`. CMake uses that version for the DLL metadata and package name.
 
 After merging the version PR, open **Draft prerelease** in Actions, select `master` under **Run workflow**, and enter that PR number. The workflow checks the merged PR, builds and tests its merge commit, then creates a tag and a GitHub draft with the ZIP and SHA-256. Download the matching Release PDB from the separate symbols workflow artifact. Review the draft and move the appropriate changelog entries from Unreleased when publishing. [GitHub Actions runs](https://github.com/D-Naveenz/TransmogEX/actions)
 

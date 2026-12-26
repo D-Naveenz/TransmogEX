@@ -335,7 +335,7 @@ namespace TransmogEX::Wardrobe
 			}
 			saveFingerprint = ConsumeSaveFingerprint(restored);
 			if (restored && !saveFingerprint)
-				Log::Write(LogLevel::Info, "preset_source phase=session_ready result=save_identity_unavailable");
+				Log::Write(LogLevel::Info, "preset_source phase=recovery_gate result=save_identity_unavailable");
 		}
 
 		void HasPresetSource(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* result, const RED4ext::rtti::IType*)

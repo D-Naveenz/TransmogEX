@@ -65,9 +65,44 @@ To test uninstall preparation, use a separate disposable migrated save. Equip a 
 9. Confirm the input loader merged `TXEX_EditOutfit` into the UI menu context. Use the loader log under `red4ext/plugins/input_loader/` and inspect its generated context and mapping files from the same launch. With Z or Y/Triangle, check that **Edit** changes to **Save**, that **Cancel Editing** appears, and that both hints stay visible over the clothing grid. Check that only the split controls are visible in the action row. Use **Close** and repeat the shortcut on the same preset. Repeat with **Z → Esc → Z** without changing clothing. Confirm the draft reopens with the saved appearance. Test saving by shortcut. Test Back with a popup open, with search focused, and during a draft opened at a physical wardrobe, including a queued CET edit. After a successful cancellation, the next Back should close Wardrobe. If the installed loader fails on 2.51, use Input Loader 0.2.7 through the mod manager. [Input Loader 0.2.7](https://www.nexusmods.com/cyberpunk2077/mods/4575?tab=files)
 10. For the 2.51 preview deformation comparison, launch the currently deployed build with the full All The Rigs – Fem V package disabled in Vortex. Compare Inventory and Wardrobe on the same save before installing the staged UI build. If deformation persists, repeat with TransmogEX and any dependents disabled and record the results in the compatibility notes.
 
+## Trace save load routes
+
+Use the [isolated 2.51 probe](development.md#save-identity-and-preset-recovery) and disposable saves. The native log for the launch must contain `phase=probe recovery=0` and `phase=hook installed=1 target_rva=0x21228A0`. Keep the run in one game process where possible so that successive attempts can expose stale state.
+
+Before each action, note the local time, route, expected slot directory and its SHA-256. Use distinct saves or distinct hashes where possible. Resolve the slot independently from the game UI and save timestamps. If Windows redirects Saved Games, use its actual folder from Explorer (`shell:SavedGames`).
+
+```powershell
+$saveRoot = Join-Path $env:USERPROFILE 'Saved Games\CD Projekt Red\Cyberpunk 2077'
+$slot = 'ManualSave-12'  # Replace with the slot identified before the action.
+Get-Item -LiteralPath (Join-Path $saveRoot "$slot\sav.dat") |
+  Select-Object DirectoryName, LastWriteTime, Length
+Get-FileHash -LiteralPath (Join-Path $saveRoot "$slot\sav.dat") -Algorithm SHA256
+```
+
+| Route or lifecycle check | Action and evidence to capture |
+| --- | --- |
+| Explicit **Load Game** | Select an older manual save from the list. Record its slot and hash and capture the matching attempt through `restored=1`. |
+| Title-screen **Continue** | Return to the title with a different, uniquely newest eligible save. Record that slot and hash before clicking **Continue** and capture the matching attempt through `restored=1`. |
+| **Quickload** in gameplay | Make a quicksave that is the newest eligible save. Record its `QuickSave-*` slot and hash, then use the bound quickload control. Capture the matching attempt through `restored=1`. |
+| **Last Checkpoint** after death | Choose a disposable encounter with a known recent checkpoint. Record the checkpoint's `AutoSave-*` slot and hash and use **Last Checkpoint** on the death screen. Capture the matching attempt through `restored=1`. If the expected checkpoint is ambiguous, include the death-menu choice and candidate auto-save timestamps and hashes. |
+| Return to title → new game | Capture `phase=session_ending` for leaving the restored session and `phase=session_ready restored=0 ... fingerprint=none` for the new game. Keep the preceding successful attempt in the excerpt. |
+| Failed load → next successful load | Use a disposable slot that the game rejects. Record the failure or dialog and all probe lines around it. A failure before the callback can produce no `load_begin`. A failure inside the callback can show `local_success=0 pending=0`; a later failure can show `local_success=1` without a restored Ready for that attempt. Then load a different known-good slot and capture its own attempt and hash through `restored=1`. If the rejection happened before `load_begin`, record that the post-callback failure case still awaits a test. |
+
+For each successful route, match `attempt=N` across `phase=load_begin`, `phase=stream ... slot=... fingerprint=...`, `phase=load_return ... local_success=1 pending=1 current=1`, and `phase=session_ready restored=1 ... fingerprint=...`. Both logged fingerprints must match the independent `Get-FileHash` result. Include any `session_ending`, stream errors, missing Ready, or extra attempts in the excerpt. `phase=recovery_gate result=save_identity_unavailable` is expected for restored sessions with recovery off.
+
+```powershell
+# Set $gameRoot to the Cyberpunk 2077 installation before running this command.
+$log = Get-ChildItem -LiteralPath (Join-Path $gameRoot 'red4ext\logs') -Filter 'transmogex-*.log' |
+  Sort-Object LastWriteTime -Descending | Select-Object -First 1
+$log.Name
+Select-String -LiteralPath $log.FullName -Pattern 'preset_source' | ForEach-Object Line
+```
+
+If a route crashes, record its action and time and preserve the TransmogEX and RED4ext logs from that launch plus the crash report identifier. If `phase=stream_name` contains a Windows user path, redact the account name when sharing the excerpt.
+
 ## Verify save-specific preset recovery
 
-Use disposable saves. Keep recovery off during the [save-stream probe](development.md#save-identity-and-preset-recovery). For explicit load, Continue, quickload, and checkpoint reload, compare the selected slot's `Get-FileHash -Algorithm SHA256` with the fingerprint logged at Session/Ready. Repeat across a return to the title screen, a new game, and an unsuccessful load. A later session must never reuse an earlier load's fingerprint.
+Use disposable saves after the [load-route verification](#trace-save-load-routes).
 
 After verifying the adapter and enabling recovery in the test build, load the same untouched Equipment-EX save twice. Check for one record under `cache/originals/` and compare the save's full-file digest before and after each load. Save through the game and reload the migrated copy. Check that the wardrobe uses the same catalog and creates no new original backup. Repeat with a second save containing different outfits and check that each save has its own record.
 

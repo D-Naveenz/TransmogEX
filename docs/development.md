@@ -54,10 +54,13 @@ The preset backup tests run under CTest. To build the isolated 2.51 trace config
 
 ```powershell
 cmake --preset windows-x64-ninja -B out/build/save-source-probe -DTRANSMOGEX_SAVE_STREAM_PROBE=ON -DTRANSMOGEX_ENABLE_SAVE_RECOVERY=OFF
-cmake --build out/build/save-source-probe --config Release --target TransmogEX
+cmake --build out/build/save-source-probe --config Release --target TransmogEX transmogex_save_source_tests transmogex_preset_catalog_tests transmogex_interaction_camera_tests transmogex_location_tests
+ctest --preset ninja-x64-release --test-dir out/build/save-source-probe
 ```
 
-Both options default to OFF. Verify the save-stream method ABI against the installed 2.51 executable before running the probe. Enable recovery only after all load routes bind the expected fingerprint at Codeware's Session/Ready. When the fingerprint is unavailable, the loaded Equipment-EX catalog stays available and TransmogEX defers migration or mixed-catalog recovery. The adapter reads `sav.dat` and game saves still go through the normal save flow. The original catalog cache uses `red4ext/plugins/TransmogEX/cache/originals/<sha256>.txex`. Older timestamped backups remain readable for manual recovery and are never selected automatically.
+Both options default to OFF. The probe DLL and its PDB are under `out/build/save-source-probe/native/Release/`. Use the DLL with matching TransmogEX scripts. Keep the regular DLL available to restore after the test. The [2.51 binary evidence](evidence/2.51-save-stream.md) records the verified method targets. Follow the [load-route matrix](testing.md#trace-save-load-routes) before considering recovery for a test build.
+
+When the fingerprint is unavailable, the loaded Equipment-EX catalog stays available and TransmogEX defers migration or mixed-catalog recovery. The adapter reads `sav.dat` and game saves still go through the normal save flow. The original catalog cache uses `red4ext/plugins/TransmogEX/cache/originals/<sha256>.txex`. Older timestamped backups remain readable for manual recovery and are never selected automatically.
 
 ## Refresh the graph
 

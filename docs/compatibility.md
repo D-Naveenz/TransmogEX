@@ -137,7 +137,9 @@ The December 21 21:27 report lists the restored 12,288-byte TransmogEX bathroom 
 
 The player reproduced the save-load failure after removing mods and verifying the game files in Steam. A new game started successfully. Preset recovery runs after Codeware's Session/Ready and therefore cannot repair saves that fail during world restore. [Codeware lifecycle](https://github.com/psiberx/cp2077-codeware/wiki)
 
-The build contains a disabled diagnostic adapter for the native save stream. The published stream method layout is reverse-engineered, and its ABI and load-route coverage on Cyberpunk 2077 2.51 still require verification. Explicit load, Continue, quickload, checkpoint reload, and pending-identity cleanup each await a live test. Save-specific original backup creation and automatic mixed-catalog recovery stay off in the default build. [Native save-stream reference](https://github.com/alphanin9/CyberpunkNewGamePlus/issues/4)
+### December 26 save-stream probe
+
+Static inspection of the installed Windows 2.51 executable (`3.0.88.65183`) confirmed the container load slot `+0x148` and load-stream name slot `+0x58`. The name getter constructs a `CString` result in caller-provided storage and returns the same pointer. The opt-in probe checks the mapped container vtable entry before attaching during RED4ext plugin loading and validates the concrete stream vtable before calling the getter. Explicit load, Continue, quickload, checkpoint reload, and pending-identity cleanup await live verification. Save-specific original backup creation and automatic mixed-catalog recovery stay off in the diagnostic build. [Binary evidence](evidence/2.51-save-stream.md) · [Load-route matrix](testing.md#trace-save-load-routes)
 
 ### December 23 bathroom camera
 
