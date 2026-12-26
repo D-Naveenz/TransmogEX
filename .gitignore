@@ -592,6 +592,7 @@ FodyWeavers.xsd
 [Oo]ut/
 /graphify-out/
 /CMakeUserPresets.json
+/Rust/
 
 /tools/WolvenKit.Console-10.0.0-beta.1/
 /assets/TransmogEX_Bathroom/.projectFiles/
@@ -599,3 +600,4 @@ FodyWeavers.xsd
 /assets/TransmogEX_Bathroom/packed/
 /assets/TransmogEX_Bathroom/reference/
 /assets/TransmogEX_Bathroom/source/archive/
+/assets/TransmogEX_Bathroom/source/raw
