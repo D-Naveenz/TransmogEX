@@ -1,4 +1,6 @@
-module TransmogEX.Wardrobe
+module TransmogEX.Features.Wardrobe
+
+import TransmogEX.Wardrobe.{GetTransmogWardrobeSystem, PresetInfo, WardrobeOutfitSnapshot, WardrobeSystem}
 
 import EquipmentEx.OutfitSystem
 
@@ -56,6 +58,25 @@ public class WardrobePresetPanel {
 
   public func CanDelete(id: CName) -> Bool = !this.service.GetPresetInfo(id).isReserved;
 
+  private func CanEditSelected() -> Bool =
+    NotEquals(this.selected, n"") && !this.service.GetPresetInfo(this.selected).isLocked;
+
+  public func BeginManagedEdit(id: CName) -> Bool {
+    let info = this.service.GetPresetInfo(id);
+    if this.IsEditing() || !info.isManaged || info.isLocked || this.system.IsBlocked() {
+      return false;
+    }
+    let before = this.service.CaptureLiveAppearance(this.system);
+    if !this.system.LoadOutfit(id) {
+      return false;
+    }
+    this.selected = id;
+    this.draft = before;
+    this.Sync();
+    this.controls.RequestPanelUpdate();
+    return true;
+  }
+
   public func Select(id: CName) {
     if this.IsEditing() {
       return;
@@ -76,7 +97,7 @@ public class WardrobePresetPanel {
 
   public func Sync() {
     let editing = this.IsEditing();
-    let selected = NotEquals(this.selected, n"");
+    let selected = this.CanEditSelected();
     this.controls.SetState(selected, editing, this.selected);
     if !IsDefined(this.hints) {
       return;
@@ -104,7 +125,7 @@ public class WardrobePresetPanel {
   }
 
   public func ActionHint() -> String {
-    return this.controls.UsesStockDraftRow() ? "Save Outfit" : !this.IsEditing() && NotEquals(this.selected, n"") && this.controls.IsReady() ? "Edit Outfit" : "";
+    return this.controls.UsesStockDraftRow() ? "Save Outfit" : !this.IsEditing() && this.CanEditSelected() && this.controls.IsReady() ? "Edit Outfit" : "";
   }
 
   public func Update() -> Bool {
@@ -118,6 +139,7 @@ public class WardrobePresetPanel {
     if command
       == 1
       && !this.IsEditing()
+      && this.CanEditSelected()
       && !this.service.HasPendingWardrobeRestore()
       && !this.system.IsBlocked() {
       this.CheckSelection();

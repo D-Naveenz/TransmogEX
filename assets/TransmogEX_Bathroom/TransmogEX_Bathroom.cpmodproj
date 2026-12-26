@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CP77Mod xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <Name>TransmogEX_Bathroom</Name>
+  <ModName>TransmogEX_Bathroom</ModName>
+  <Author>XerDuke</Author>
+  <Email />
+  <Description />
+  <Version>0.3.0</Version>
+  <ModIoId>-1</ModIoId>
+  <ModIoLogo />
+</CP77Mod>

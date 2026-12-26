@@ -1,3 +1,9 @@
 [submodule "vendor/RED4ext.SDK"]
 	path = vendor/RED4ext.SDK
-	url = https://github.com/D-Naveenz/RED4ext.SDK.git
+	url = https://github.com/wopss/RED4ext.SDK.git
+[submodule "vendor/red4ext-rs"]
+	path = vendor/red4ext-rs
+	url = https://github.com/D-Naveenz/red4ext-rs.git
+[submodule "vendor/red-lib"]
+	path = vendor/red-lib
+	url = https://github.com/psiberx/cp2077-red-lib.git

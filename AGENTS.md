@@ -10,6 +10,7 @@ Keep development and staging inside this repository. Use the CMake presets and C
 
 ## Architecture and dependencies
 
+- Evaluate implementation layers in this order: Archive → ArchiveXL and TweakXL → RED4ext → redscript → CET. Use assets or tweaks when they safely cover the feature. Put standalone features and the shared TransmogEX framework in RED4ext when the engine interfaces support them. Prefer a small native implementation when it can remove a weak framework dependency. Use redscript and CET for integrations, compatibility, and UI that depend on those environments.
 - `native/` contains the RED4ext plugin. Keep logic that can run outside the game independent of REDengine objects, and use the loader's logger for native startup diagnostics.
 - `scripts/redscript/` is for Equipment-EX and other redscript integrations. `scripts/cet/` is for features that need CET Lua. Use Codeware through its documented scripting interfaces. Check availability at the relevant game or session lifecycle stage.
 - `vendor/RED4ext.SDK` is the pinned Git submodule. Build it and the plugin in production C++23 mode and use the SDK's static CMake target. Statically link third-party C++ libraries and the MSVC runtime. When a package is needed, add a pinned vcpkg manifest with `x64-windows-static`. Keep vendor and reference mods out of the runtime package.
@@ -20,6 +21,7 @@ Keep development and staging inside this repository. Use the CMake presets and C
 - Update [CHANGELOG.md](CHANGELOG.md) in the same change as user-visible features, fixes, or changes to compatibility, build requirements, or installation. Add entries under `Unreleased`. Move those entries to a dated version heading when that release is published.
 - Update [the development guide](docs/development.md) when build commands, architecture, staged output, or the smoke-test procedure change.
 - Update [compatibility notes](docs/compatibility.md) when you verify an installed version, upstream interface, lifecycle behavior, or runtime result. Record the source, version or commit where available, and verification status. Keep useful paths and small interface references, and avoid copying installed mod source or whole logs into the repository.
+- Use the [documentation index](docs/README.md) to place architecture, deployment, tests, troubleshooting, and dated evidence. Preserve qualified names for save data and documented scripting APIs during source moves.
 
 ## Graphify
 

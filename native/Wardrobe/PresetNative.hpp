@@ -2,5 +2,5 @@
 
 namespace TransmogEX::Wardrobe
 {
-void RegisterPresetNative();
+	void RegisterPresetNative();
 }

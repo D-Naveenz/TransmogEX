@@ -23,10 +23,14 @@ if(NOT inspection MATCHES "[\n]File Type: DLL[\n]" OR NOT inspection MATCHES "86
   message(FATAL_ERROR "Expected an x64 DLL: ${PLUGIN}")
 endif()
 
+if(RELEASE_PDB AND (NOT EXISTS "${RELEASE_PDB}" OR NOT inspection MATCHES "RSDS,[^\n]*, TransmogEX\\.pdb"))
+  message(FATAL_ERROR "Release DLL must reference its separate TransmogEX.pdb by filename.")
+endif()
+
 foreach(entry IN ITEMS Main Query Supports)
-  # Debug exports can include DUMPBIN's annotation for an incremental-link thunk.
-  set(export_name "${entry}([ \t]+=[ \t]+@ILT\\+[0-9]+\\(${entry}\\))?")
-  set(export_row "[\n][ \t]+[0-9]+[ \t]+[0-9A-Fa-f]+[ \t]+[0-9A-Fa-f]+[ \t]+${export_name}[ \t]*[\n]")
+  # With symbols loaded, DUMPBIN appends the name at the RVA after the export.
+  # It can be a Debug thunk or another symbol folded into the same Release RVA.
+  set(export_row "[\n][ \t]+[0-9]+[ \t]+[0-9A-Fa-f]+[ \t]+[0-9A-Fa-f]+[ \t]+${entry}([ \t]+=[ \t]+[^\n]+)?[ \t]*[\n]")
   if(NOT inspection MATCHES "${export_row}")
     message(FATAL_ERROR "Missing RED4ext export ${entry}: ${PLUGIN}")
   endif()
@@ -38,7 +42,7 @@ if(NOT imported_dlls)
   message(FATAL_ERROR "DUMPBIN did not list any imported DLLs: ${PLUGIN}")
 endif()
 
-# The SDK's RTTI relocation error handler uses MessageBoxW.
+# The SDK uses MessageBoxW.
 foreach(import IN LISTS imported_dlls)
   string(STRIP "${import}" import)
   if(import STREQUAL "user32.dll")
@@ -50,10 +54,12 @@ foreach(import IN LISTS imported_dlls)
     string(REPLACE "\r\n" "\n" user32_inspection "${user32_inspection}")
     string(REPLACE "\n" ";" user32_imports "${user32_inspection}")
     list(FILTER user32_imports INCLUDE REGEX "^[ \t]+[0-9A-Fa-f]+[ \t]+[A-Za-z_][A-Za-z0-9_]*[ \t]*$")
-    if(NOT user32_imports MATCHES "^[ \t]+[0-9A-Fa-f]+[ \t]+MessageBoxW[ \t]*$")
-      message(FATAL_ERROR "Unexpected USER32 import(s) ${user32_imports}: ${PLUGIN}")
-    endif()
-  elseif(NOT import STREQUAL "kernel32.dll")
+    foreach(symbol IN LISTS user32_imports)
+      if(NOT symbol MATCHES "^[ \t]+[0-9A-Fa-f]+[ \t]+MessageBoxW[ \t]*$")
+        message(FATAL_ERROR "Unexpected USER32 import ${symbol}: ${PLUGIN}")
+      endif()
+    endforeach()
+  elseif(NOT import MATCHES "^(kernel32|bcrypt|shell32|ole32)\\.dll$")
     message(FATAL_ERROR "Unexpected DLL import ${import}: ${PLUGIN}")
   endif()
 endforeach()

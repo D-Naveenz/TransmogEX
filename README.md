@@ -2,57 +2,62 @@
 
 TransmogEX (Transmog Extended) is a Cyberpunk 2077 mod for wardrobe editing and temporary outfit changes during showers and seated toilet interactions.
 
-The first core feature suppresses V's built-in default underwear when **Nudity Censor** is off. It uses the game's setting and leaves custom garments and the original item records available. The [compatibility notes](docs/compatibility.md#default-underwear-removal) track in-game verification by view and mod.
+The first core feature suppresses V's built-in default underwear when **Nudity Censor** is off. It uses the game's setting and leaves custom garments and the original item records available. The [compatibility notes](https://github.com/D-Naveenz/TransmogEX/blob/master/docs/compatibility.md#default-underwear-removal) track in-game verification by view and mod.
 
 ## Install
 
-**TransmogEX 0.2.0-alpha.1** targets Cyberpunk 2077 2.51 (`3.0.88.65183`). Install Equipment-EX 1.3.3 and its dependencies, RED4ext 1.32.1, redscript 0.5.32, Codeware 1.22.1, Cyber Engine Tweaks 1.39.2, and an Input Loader build for 2.51. These are the versions used for verification. [Input Loader 0.2.7](https://www.nexusmods.com/cyberpunk2077/mods/4575?tab=files)
+**TransmogEX** targets Cyberpunk 2077 2.51 (`3.0.88.65183`). Install Equipment-EX 1.3.3 and its dependencies, RED4ext 1.32.1, redscript 0.5.32, Codeware 1.22.1, Cyber Engine Tweaks 1.39.2, and an Input Loader build for 2.51. Third-party YAML prompt catalogs use TweakXL. [Input Loader 0.2.7](https://www.nexusmods.com/cyberpunk2077/mods/4575?tab=files)
 
-1. Quit Cyberpunk 2077 and extract the ZIP outside the game folder.
-2. If upgrading from an old TransmogEX package, remove its loose `r6/scripts/TransmogEX/` scripts. If using a previous development compatibility patch, restore both original Equipment-EX scripts before running the packaged installer.
-3. Run this command in PowerShell 7 from the extracted folder.
+The ZIP includes the two mandatory Equipment-EX replacements under `r6/scripts/EquipmentEx/`. Install Equipment-EX 1.3.3 first for its remaining files, including localization. Quit Cyberpunk 2077 before installing or upgrading.
 
-```powershell
-./compatibility/EquipmentEx/Deploy-EquipmentExCompatibility.ps1 -GameRoot 'C:/Program Files (x86)/Steam/steamapps/common/Cyberpunk 2077'
-```
+- **Vortex** Install the ZIP as a mod. When Vortex detects the two file conflicts, set TransmogEX to **Load After** Equipment-EX and deploy. TransmogEX should win both conflicts. [Vortex conflict rules](https://forums.nexusmods.com/topic/8789598-question-about-file-conflicts/)
+- **Manual** Extract the ZIP and copy its `archive/`, `bin/`, `r6/`, and `red4ext/` folders into the Cyberpunk 2077 root. Accept replacement of `EquipmentEx.reds` and `EquipmentEx.Global.reds`. [Cyberpunk manual installation](https://wiki.redmodding.org/cyberpunk-2077-modding/for-mod-users/users-modding-cyberpunk-2077)
 
-Use your own game path if it differs. The installer verifies both Equipment-EX 1.3.3 scripts and backs them up before replacement. Keep the backup under `red4ext/transmogex-backups/equipment-ex-deployments/`. If your mod manager later restores the original Equipment-EX scripts, run the TransmogEX installer again.
+If upgrading a build installed with the old PowerShell deployer or by hand, save a copy of your preset backups, then remove the old TransmogEX plugin directory, CET mod directory, input XML, and any legacy `r6/scripts/TransmogEX/` folder. Reinstall Equipment-EX 1.3.3 before installing the ZIP. [Upgrade instructions](https://github.com/D-Naveenz/TransmogEX/blob/master/docs/deployment.md#upgrade-from-an-older-layout)
 
 ## Wardrobe and bathroom settings
 
-With the Equipment-EX compatibility build installed, TransmogEX migrates eligible presets automatically when loading a save. It verifies an original backup before making changes. The next successful game save records the catalog ID and schema, and the original backup stays under `red4ext/plugins/TransmogEX/cache/`.
+TransmogEX migrates eligible presets automatically when loading a save. It verifies a catalog backup before making changes. The next successful game save records the catalog ID and schema, and the backup stays under `red4ext/plugins/TransmogEX/cache/`.
 
-Select a saved outfit and click **Edit Outfit** above the preset list or press **Z** (**Y** on Xbox, **Triangle** on PlayStation). Make changes in the clothing grid, then press the same shortcut to save or choose **Save** or **Close** when the split controls are available. During an edit, Esc or controller Back cancels the draft and keeps Wardrobe open. Reserved outfits have a yellow label. The **Nude** preset starts empty and can include any Equipment-EX clothing or accessories you want to keep during showers. A regular **Nude** outfit and the reserved **Nude** preset can coexist.
+Select a saved outfit and click **Edit Outfit** above the preset list or press **Z** (**Y** on Xbox, **Triangle** on PlayStation). Make changes in the clothing grid, then press the same shortcut to save or choose **Save** or **Close** when the split controls are available. During an edit, Esc or controller Back cancels the draft and keeps Wardrobe open. Reserved outfits have a yellow label. The built-in **Nude** preset is locked and empty. To keep clothing or accessories during a shower, use **Add** in the CET **Presets** tab to capture a different outfit.
 
-The **TransmogEX** CET overlay shows **Preset: Nude** when the reserved outfit is available. If it reports **Preset unavailable**, TransmogEX skips the shower outfit change. The toilet controls default to legwear. These settings apply to supported apartment and scripted showers, Native Interactions Framework showers, Flushing Etiquette seated toilets, and The Immersive Way shower and toilet scenes including Lizzie's variants. Use the existing hygiene add-on for hygiene and relief. Disable Immersive Striptease's toilet clothing option and other shower outfit switching while testing these features.
+Open **Features** in the TransmogEX CET window to choose a shower preset and toggle which clothing V hides while seated. Showers default to **Nude** and keep the resulting appearance. Toilets default to hiding legwear and restoring the previous appearance. Manage presets under **Presets**. **Edit** opens the draft the next time V uses a physical wardrobe. **Display in physical wardrobes** adds a direct outfit choice at apartment wardrobes and towel racks. Open **Settings** to change the game's nudity censorship setting. Underwear Removal follows the change on the next save load or new game.
+
+**Hide wardrobe in the inventory window** is off by default. Open Inventory again after changing it to refresh the Equipment-EX shortcuts.
+
+At a toilet, choose **Use toilet**, then **Stand Up** or press **Back** to get up. With Immersive Third Person 2.0.1, TransmogEX can keep and reframe an active third-person view during the toilet interaction or a supported shower. Start in third person to use this integration and allow requests for TransmogEX under the camera mod’s API permissions.
+
+### Optional bathroom calibration
+
+Native Interactions Framework 1.1.5 can edit bathroom anchors for all five apartments. In the CET mods directory, copy `TransmogEX/nif/transmogex_calibration.lua` to `nativeInteractions/modules/classes/interactions/`. Copy `TransmogEX/nif/TransmogEX.json` to `nativeInteractions/projects/` for the initial setup. Keep the edited JSON when updating TransmogEX.
+
+In the NIF editor, use **Icon Position** to adjust a freestanding prompt and **Workspot Position** and **Workspot Orientation** to adjust the animation. At H10 and Japantown, the **Toilet** menu also offers the game’s original **Flush** action. TransmogEX ships default placement for games without NIF.
 
 ## Uninstall
 
-Close Wardrobe, open the TransmogEX CET overlay, and choose **Prepare for Uninstall**. Make a manual save and wait for **Ready to remove**. Prepare each save you want to keep playing that still has reserved presets.
+Close Wardrobe, open **Settings** in the TransmogEX CET window, and choose **Prepare for Uninstall**. Make a manual save and wait for **Ready to remove**. Prepare each save you want to keep playing that still has reserved presets.
 
-Exit the game, then run the installer command again with `-StockTest` to restore both original Equipment-EX scripts and disable TransmogEX. Remove TransmogEX and any mods that require it before continuing from the prepared save. Keep the preset and script backups separately if you delete the TransmogEX plugin folder.
+Exit the game and disable any mods that require TransmogEX. In Vortex, disable TransmogEX and redeploy with Equipment-EX enabled. For manual removal, save a copy of the preset backups, remove the TransmogEX plugin directory, its CET mod directory, `r6/input/TransmogEX.xml`, `r6/tweaks/TransmogEX/TransmogEX.PromptV1.yaml`, and `archive/pc/mod/TransmogEX_Bathroom.archive`, then reinstall Equipment-EX 1.3.3 to restore its stock scripts. Continue from the prepared save.
 
 See the [changelog](CHANGELOG.md) for project changes.
 
 ## Build
 
-Use Visual Studio 2026 with the Desktop development with C++ workload, MSVC 14.52 or later for C++23, and CMake 4.2 or later. Run these commands from the repository root in a Developer PowerShell for Visual Studio.
+Use Visual Studio 2026 or newer with the Desktop development with C++ workload, MSVC 14.52 or newer, CMake 4.2 or newer, and PowerShell 7. Run these commands from the repository root in Developer PowerShell for Visual Studio.
 
 ```powershell
 git submodule update --init --recursive
-cmake --preset windows-x64
-cmake --build --preset x64-release
-ctest --preset x64-release
-cmake --install out/build/windows-x64 --config Release
+./scripts/Build.ps1 -Task Check
+$stage = ./scripts/Build.ps1 -Task Stage
 ```
 
-The resulting DLL, REDscript modules, CET adapter, and license notices are staged under `out/stage/`. See the [development guide](docs/development.md) for Debug builds, script compilation, and runtime tests.
+The stage command prints the path to a fresh game-layout directory. See the [development guide](https://github.com/D-Naveenz/TransmogEX/blob/master/docs/development.md) and the [deployment and release guide](https://github.com/D-Naveenz/TransmogEX/blob/master/docs/deployment.md).
 
 ## Contributing
 
-Read the [development guide](docs/development.md) and the [compatibility notes](docs/compatibility.md) before making changes to the plugin or script integrations.
+Start at the [documentation index](https://github.com/D-Naveenz/TransmogEX/blob/master/docs/README.md) for architecture, compatibility, testing, and release procedures.
 
-Other mods can register reserved outfits and apply temporary interaction clothing through the [TransmogEX APIs](scripts/redscript/README.md).
+Other mods can look up apartment locations, register custom runtime locations and reserved outfits, and request interaction clothing changes. [TransmogEX APIs](https://github.com/D-Naveenz/TransmogEX/blob/master/scripts/redscript/README.md)
 
 ## Credits
 

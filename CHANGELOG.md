@@ -4,6 +4,90 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ## Unreleased
 
+- Fly Interaction Camera with WASD for horizontal movement, left mouse drag for height, and right mouse drag to turn the camera in place.
+
+- Give the custom bathroom icons separate 2160p, 1080p, and 720p textures with the same tile sizes as the stock shower and mirror icons.
+
+- Scale down custom glyphs, place the toilet pin over the seat, and let device pins show through nearby apartment walls. Keep a device pin visible while browsing its prompt and hide it when an action starts.
+
+- Add longer-range toilet and towel rack icons at their fixtures. Show the short-range hand at the prompt trigger only when **Show prompt trigger markers** is enabled in CET.
+- Use the changing-room icon for physical wardrobe preset rows, including **Take off clothes**. Build all three icons into the bathroom archive from the source PNGs.
+
+- Keep Interaction Camera movement anchored to the original bathroom shot and reject invalid camera positions on input.
+
+- Route Interaction Camera through game input actions and show their keyboard glyphs in the standard HUD. Move orbit, height, and zoom into a RED4ext camera module and reassert V's third-person representation after the workspot handoff.
+
+- Reclaim the front-facing Interaction Camera when the toilet workspot switches to its first-person view during entry.
+
+- Start Interaction Camera behind V in the shower and ahead of V at the toilet. Keep fallback shots on the same side and confirm camera input across the RED4ext binding.
+
+- Read Interaction Camera keys through RED4ext while Cyberpunk is in the foreground. Hide overlapping stock first-person meshes during the external view and restore them on exit.
+
+- Route Interaction Camera keys through raw input during toilet and shower workspots. Prefer a front or side view and request V's third-person body and head during camera ownership.
+
+- Restore **Use toilet** with the stock bench pose by checking its current animation dependency at startup.
+
+- Use the stock player bench pose for seated toilets after the custom animation deformed V in the live camera. Frame the initial toilet shot from inside the stall when space permits.
+
+- Match the cyan hand markers to the H10 interaction triggers and keep the yellow **Get up** choice focused while seated. Continue toilet entry with a safe gameplay view when Interaction Camera cannot take over.
+
+- Put **Use toilet** before **Flush**, use a dedicated HUD profile for bathroom markers, and prepare Interaction Camera before entering the held toilet pose. Recognize manually used H10 showers for the cinematic transition.
+
+- Give presets an opt-in physical wardrobe prompt and a separate HUD title. The built-in Nude preset appears as **Take off clothes**.
+- Add world use indicators to apartment toilets and towel racks. Put stock **Flush** first where TransmogEX replaces it. Show **Wear clothes** at a towel rack when the current bathroom outfit has an earlier appearance to restore.
+- Fade at apartment bathroom transitions and open Interaction Camera for the seated or bathing view. Add camera orbit, height, zoom, and reset controls, with optional Immersive Third Person perspective coordination.
+- Let third-party mods define world prompt choices in TweakXL YAML and link choices to a registered location or a world node.
+
+- Rebuild toilet sit and stand on both player rigs with palms facing down during the thigh brace. Share wrist roll with the forearms and keep the seated and standing transitions aligned.
+
+- Include the stock player camera rig tracks in the custom toilet animations for both body rigs.
+
+- Keep the gameplay camera during toilet interactions while the standalone toilet view is being validated. Remove the seated first-person yaw override and log player and camera positions separately.
+
+- Keep one bathroom camera owner per interaction so repeated CET lookups no longer release and recreate the camera during toilet entry or a shower.
+
+- Validate restored preset catalogs and recognize matching Equipment-EX mirrors. Vanilla sessions and healthy migrated saves skip original backup creation. Save-specific backups and automatic mixed-catalog recovery remain gated pending validation of the 2.51 load routes.
+
+- Build the bathroom archive from the editable WolvenKit project during staging and packaging.
+
+- Use one toilet workspot for sitting, the forward-leaning seated pose, and an uncrossed rise. Derive the standing point from the animation and seed H10 and The Glen from the Immersive Way placements.
+
+- Open a standalone external camera during toilet use and confirmed apartment showers. The camera restores control on exit and leaves story views to the game.
+
+- Route the seated **Stand Up** choice to the toilet workspot even after fixture focus clears. Keep Back available and retry an exit that stalls.
+
+- Start toilet seating from a grounded approach point and offer **Stand Up** once V is seated.
+
+- Recover focus in the toilet and towel-rack menus when the HUD drops it.
+
+- Show the interaction button hint only on the selected toilet or towel-rack menu row.
+
+- Ground apartment toilet workspots against the bathroom floor, allow free look during the sit, and recover to V's approach point if the animation moves V out of bounds.
+
+- Use a dedicated **Toilet** menu at apartment fixtures. At H10 and Japantown, its **Flush** row runs the original game action and replaces the standalone prompt.
+
+- Label the apartment outfit rack **Towel Rack**. Offer **Use toilet** as soon as the stock flush trigger is available, then wait for the bench workspot to load. Move the H10 seat anchor from the fixture origin over the bowl.
+
+- Restore Equipment-EX Inventory wardrobe access by default, with a CET setting to hide it. Queued preset edits still open at physical wardrobes.
+- Use a dark teal CET theme and save toilet clothing toggles once per click.
+- Add direct outfit choices after **Open Wardrobe** and at dedicated towel-rack prompts. Append **Use toilet** to supported vanilla flush actions and use standalone prompts for the other apartment toilets.
+- Separate fixture, prompt, and bench-workspot anchors. Include an optional Native Interactions Framework 1.1.5 project for editing bathroom placement without changing save data.
+- Enforce preset ownership in the shipped Equipment-EX scripts, cache the CET preset list by catalog revision, and return each native location snapshot in one call.
+
+- Add a tabbed CET window for feature status, bathroom outfit settings, preset management, and uninstall preparation.
+- Create and manage save-owned presets from CET. Keep the built-in **Nude** preset empty and allow player-created presets to appear in apartment wardrobes and towel racks.
+- Add the apartment location API for wardrobes, showers, toilets, and towel racks. Add standalone seated toilet and towel-rack interactions and use the registry to match supported bathroom scenes.
+
+- Ship the mandatory Equipment-EX replacements and preset migration adapter in a direct-install ZIP for Vortex and manual copying, with the runtime folders, README, changelog, and license.
+
+- Validate pull requests before merge. On a merge into master, commit the next alpha version, build that commit, and draft its GitHub prerelease.
+- Optimize Release builds with MSVC link-time optimization and retain matching PDBs separately from the game package.
+- Add opt-in C++ formatting, build cleanup, and VS Code debugging configurations.
+
+- Build against the RED4ext SDK update for Cyberpunk 2077 2.51 and adapt the Wardrobe native callbacks to its revised signature.
+- Organize redscript features and public modules by namespace. The Equipment-EX installer backs up and removes retired alpha.1 script copies during an upgrade.
+- Add a PowerShell build and packaging command, Windows CI, and draft GitHub releases for matching version tags.
+
 ## 0.2.0-alpha.1 (2026-12-17)
 
 First public prerelease for Cyberpunk 2077 2.51 and Equipment-EX 1.3.3.

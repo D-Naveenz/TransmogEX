@@ -1,3 +1,4 @@
+module TransmogEX.Features.Wardrobe
 
 import TransmogEX.Wardrobe.WardrobeSystem
 

@@ -1,0 +1,34 @@
+# Third-party files extend this array with !append-once.
+TransmogEX.PromptV1.rows: [t"TransmogEX.PromptV1"]
+
+WorldMappinUIProfile.TransmogEX:
+  $base: WorldMappinUIProfile.Default
+  visibleInTier: [true, true, true, false, false]
+
+MappinUISpawnProfile.TransmogEXDevice:
+  $base: MappinUISpawnProfile.MediumRange
+  spawnDistance: 11.0
+  despawnDistance: 12.5
+
+TransmogEX.UIIcon.Toilet:
+  $type: gamedataUIIcon_Record
+  atlasResourcePath: transmogex\ui\apartment_icons.inkatlas
+  atlasPartName: toilet
+
+TransmogEX.UIIcon.TowelRack:
+  $type: gamedataUIIcon_Record
+  atlasResourcePath: transmogex\ui\apartment_icons.inkatlas
+  atlasPartName: towel
+
+TransmogEX.UIIcon.Preset:
+  $type: gamedataUIIcon_Record
+  atlasResourcePath: transmogex\ui\apartment_icons.inkatlas
+  atlasPartName: changing-room
+
+TransmogEX.ChoiceCaption.Preset:
+  $type: gamedataChoiceCaptionIconPart_Record
+  comment: ''
+  enumName: TransmogEXPreset
+  mappinVariant: Mappins.InvalidVariant
+  partType: ChoiceCaptionPartType.Icon
+  texturePartID: TransmogEX.UIIcon.Preset

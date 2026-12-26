@@ -2,7 +2,8 @@ module EquipmentEx
 
 // EquipmentEx 1.3.3
 // TransmogEX compatibility replacement. See LICENSE for upstream attribution.
-import TransmogEX.Wardrobe.{DrawEquipmentPresetRow, PresetCatalogSink, SavedPreset, SavedPresetPart, WardrobeEditControls, WardrobePanelUpdate, WardrobePresetPanel}
+import TransmogEX.Wardrobe.{CanMutatePreset, DrawEquipmentPresetRow, IsOpeningPhysicalWardrobe, IsReservedPreset, PresetCatalogSink, SavedPreset, SavedPresetPart, TakeManagedEditRequest}
+import TransmogEX.Features.Wardrobe.{WardrobeEditControls, WardrobePanelUpdate, WardrobePresetPanel}
 import Codeware.UI.*
 
 public abstract class CompatibilityManager {
@@ -586,10 +587,9 @@ public class TXEX_StockOutfit {
     }
     let index = 0;
     while index < ArraySize(left) {
-      if !IsDefined(left[index])
-        || !IsDefined(right[index])
-        || NotEquals(left[index].GetItemID(), right[index].GetItemID())
-        || NotEquals(left[index].GetSlotID(), right[index].GetSlotID()) {
+      if NotEquals(IsDefined(left[index]), IsDefined(right[index]))
+        || IsDefined(left[index]) && (NotEquals(left[index].GetItemID(), right[index].GetItemID())
+          || NotEquals(left[index].GetSlotID(), right[index].GetSlotID())) {
         return false;
       }
       index += 1;
@@ -611,6 +611,7 @@ public class TXEX_StockOutfit {
 
 public class TXEX_StockCatalog {
   public let outfits: array<ref<TXEX_StockOutfit>>;
+  public let importedVanilla: Bool;
   public let active: Bool;
   public let activeMatchesPreset: Bool;
   public let activeOutfit: ref<TXEX_StockOutfit>;
@@ -640,14 +641,29 @@ class OutfitSet {
   }
 
   public func SetName(name: CName) {
-    this.m_name = name;
+    if !IsReservedPreset(this.m_name) && !IsReservedPreset(name) {
+      this.m_name = name;
+    }
   }
 
   public func GetParts() -> array<ref<OutfitPart>> {
-    return this.m_parts;
+    if !IsReservedPreset(this.m_name) {
+      return this.m_parts;
+    }
+    let copies: array<ref<OutfitPart>>;
+    for part in this.m_parts {
+      ArrayPush(copies, OutfitPart.Clone(part));
+    }
+    return copies;
   }
 
   public func SetParts(parts: array<ref<OutfitPart>>) {
+    if CanMutatePreset(this.m_name, true) {
+      this.AssignParts(parts);
+    }
+  }
+
+  private func AssignParts(parts: array<ref<OutfitPart>>) {
     ArrayResize(this.m_parts, ArraySize(parts));
     let i = 0;
     for part in parts {
@@ -669,7 +685,7 @@ class OutfitSet {
     let instance = new OutfitSet();
     instance.m_name = name;
     instance.m_timestamp = timestamp;
-    instance.SetParts(parts);
+    instance.AssignParts(parts);
     return instance;
   }
 
@@ -683,18 +699,23 @@ class OutfitSet {
     }
     let items: array<Uint64>;
     for part in parts {
-      let item = part.GetItemHash();
-      let left = 0;
-      let right = ArraySize(items);
-      while left < right {
-        let middle = left + (right - left) / 2;
-        if items[middle] < item {
-          left = middle + 1;
-        } else {
-          right = middle;
+      if IsDefined(part) {
+        let item = part.GetItemHash();
+        let left = 0;
+        let right = ArraySize(items);
+        while left < right {
+          let middle = left + (right - left) / 2;
+          if items[middle] < item {
+            left = middle + 1;
+          } else {
+            right = middle;
+          }
         }
+        ArrayInsert(items, left, item);
       }
-      ArrayInsert(items, left, item);
+    }
+    if ArraySize(items) == 0 {
+      return 0ul;
     }
     let hash = 14695981039346656037ul;
     // 0xcbf29ce484222325
@@ -748,9 +769,11 @@ class OutfitState {
     this.txex_catalogSink.Store(snapshot);
   }
 
-  public func TXEX_ReplaceCatalog(outfits: array<ref<OutfitSet>>) {
+  public func TXEX_ReplaceCatalog(outfits: array<ref<OutfitSet>>, opt quiet: Bool) {
     this.m_outfits = outfits;
-    this.TXEX_PersistCatalog();
+    if !quiet {
+      this.TXEX_PersistCatalog();
+    }
   }
 
   private persistent let m_disabled: Bool;
@@ -790,7 +813,7 @@ class OutfitState {
 
   public func GetPart(itemID: ItemID) -> ref<OutfitPart> {
     for part in this.m_parts {
-      if Equals(part.GetItemID(), itemID) {
+      if IsDefined(part) && Equals(part.GetItemID(), itemID) {
         return part;
       }
     }
@@ -799,7 +822,7 @@ class OutfitState {
 
   public func GetPart(slotID: TweakDBID) -> ref<OutfitPart> {
     for part in this.m_parts {
-      if Equals(part.GetSlotID(), slotID) {
+      if IsDefined(part) && Equals(part.GetSlotID(), slotID) {
         return part;
       }
     }
@@ -809,7 +832,7 @@ class OutfitState {
   public func UpdatePart(itemID: ItemID, slotID: TweakDBID) {
     let updated = false;
     for part in this.m_parts {
-      if Equals(part.GetItemID(), itemID) {
+      if IsDefined(part) && Equals(part.GetItemID(), itemID) {
         if Equals(part.GetSlotID(), slotID) {
           return;
         }
@@ -819,7 +842,7 @@ class OutfitState {
       }
     }
     for part in this.m_parts {
-      if Equals(part.GetSlotID(), slotID) {
+      if IsDefined(part) && Equals(part.GetSlotID(), slotID) {
         if updated {
           if NotEquals(part.GetItemID(), itemID) {
             ArrayRemove(this.m_parts, part);
@@ -839,7 +862,7 @@ class OutfitState {
 
   public func RemovePart(itemID: ItemID) -> Bool {
     for part in this.m_parts {
-      if Equals(part.GetItemID(), itemID) {
+      if IsDefined(part) && Equals(part.GetItemID(), itemID) {
         ArrayRemove(this.m_parts, part);
         this.UpdateHash();
         return true;
@@ -850,7 +873,7 @@ class OutfitState {
 
   public func RemovePart(slotID: TweakDBID) -> Bool {
     for part in this.m_parts {
-      if Equals(part.GetSlotID(), slotID) {
+      if IsDefined(part) && Equals(part.GetSlotID(), slotID) {
         ArrayRemove(this.m_parts, part);
         this.UpdateHash();
         return true;
@@ -870,7 +893,7 @@ class OutfitState {
 
   public func GetOutfit(name: CName) -> ref<OutfitSet> {
     for outfit in this.m_outfits {
-      if Equals(outfit.GetName(), name) {
+      if IsDefined(outfit) && Equals(outfit.GetName(), name) {
         return outfit;
       }
     }
@@ -887,6 +910,9 @@ class OutfitState {
   }
 
   public func SaveOutfit(name: CName, parts: array<ref<OutfitPart>>, overwrite: Bool, timestamp: Float) -> Bool {
+    if !CanMutatePreset(name, true) {
+      return false;
+    }
     let outfit = this.GetOutfit(name);
     if IsDefined(outfit) {
       if !overwrite {
@@ -902,6 +928,9 @@ class OutfitState {
   }
 
   public func CopyOutfit(name: CName, from: CName, timestamp: Float) -> Bool {
+    if IsReservedPreset(name) {
+      return false;
+    }
     let outfit = this.GetOutfit(from);
     if !IsDefined(outfit) {
       return false;
@@ -912,6 +941,9 @@ class OutfitState {
   }
 
   public func DeleteOutfit(name: CName) -> Bool {
+    if !CanMutatePreset(name, false) {
+      return false;
+    }
     let outfit = this.GetOutfit(name);
     if !IsDefined(outfit) {
       return false;
@@ -922,12 +954,19 @@ class OutfitState {
   }
 
   public func DeleteAllOutfits() -> Bool {
-    if ArraySize(this.m_outfits) > 0 {
-      ArrayClear(this.m_outfits);
-      this.TXEX_PersistCatalog();
-      return true;
+    let removed = false;
+    let index = ArraySize(this.m_outfits) - 1;
+    while index >= 0 {
+      if !IsDefined(this.m_outfits[index]) || !IsReservedPreset(this.m_outfits[index].GetName()) {
+        ArrayErase(this.m_outfits, index);
+        removed = true;
+      }
+      index -= 1;
     }
-    return false;
+    if removed {
+      this.TXEX_PersistCatalog();
+    }
+    return removed;
   }
 
   public func IsOutfit(name: CName) -> Bool {
@@ -967,7 +1006,9 @@ class OutfitState {
   public func Restore() {
     this.UpdateHash();
     for outfit in this.m_outfits {
-      outfit.UpdateHash();
+      if IsDefined(outfit) {
+        outfit.UpdateHash();
+      }
     }
   }
 
@@ -990,15 +1031,17 @@ public class OutfitSystem extends ScriptableSystem {
       return null;
     }
     let snapshot = new TXEX_StockCatalog();
+    snapshot.importedVanilla = this.m_firstUse;
     for outfit in this.m_state.GetOutfits() {
       if !IsDefined(outfit) {
-        return null;
+        ArrayPush(snapshot.outfits, null);
+      } else {
+        ArrayPush(
+          snapshot.outfits,
+          TXEX_StockOutfit
+            .Capture(outfit.GetName(), outfit.TXEX_GetTimestamp(), outfit.GetParts())
+        );
       }
-      ArrayPush(
-        snapshot.outfits,
-        TXEX_StockOutfit
-          .Capture(outfit.GetName(), outfit.TXEX_GetTimestamp(), outfit.GetParts())
-      );
     }
     snapshot.active = this.m_state.IsActive();
     snapshot.activeOutfit = TXEX_StockOutfit
@@ -1022,11 +1065,11 @@ public class OutfitSystem extends ScriptableSystem {
     while index < ArraySize(current) {
       let expected = snapshot.outfits[index];
       let actual = current[index];
-      if !IsDefined(expected)
-        || !IsDefined(actual)
-        || NotEquals(expected.name, actual.GetName())
-        || NotEquals(expected.timestamp, actual.TXEX_GetTimestamp())
-        || !TXEX_StockOutfit.SameParts(expected.parts, actual.GetParts()) {
+      if NotEquals(IsDefined(expected), IsDefined(actual))
+        || IsDefined(expected) && (NotEquals(expected.name, actual.GetName())
+          || !(Equals(expected.timestamp, actual.TXEX_GetTimestamp())
+            || NotEquals(expected.timestamp, expected.timestamp) && NotEquals(actual.TXEX_GetTimestamp(), actual.TXEX_GetTimestamp()))
+          || !TXEX_StockOutfit.SameParts(expected.parts, actual.GetParts())) {
         return false;
       }
       index += 1;
@@ -1040,7 +1083,8 @@ public class OutfitSystem extends ScriptableSystem {
     expected: ref<TXEX_StockCatalog>,
     replacement: array<ref<TXEX_StockOutfit>>,
     activeName: CName,
-    opt deactivate: Bool
+    opt deactivate: Bool,
+    opt quiet: Bool
   ) -> Bool {
     if !IsDefined(this.m_state)
       || !IsDefined(this.m_player)
@@ -1071,9 +1115,11 @@ public class OutfitSystem extends ScriptableSystem {
     if deactivate {
       this.Deactivate();
     }
-    this.m_state.TXEX_ReplaceCatalog(next);
+    this.m_state.TXEX_ReplaceCatalog(next, quiet);
     this.SetLastUsedOutfit(activeName);
-    this.TriggerOutfitListEvent();
+    if !quiet {
+      this.TriggerOutfitListEvent();
+    }
     return true;
   }
 
@@ -1125,9 +1171,9 @@ public class OutfitSystem extends ScriptableSystem {
   }
 
   private func InitializeState() {
+    this.m_firstUse = !IsDefined(this.m_state);
     if !IsDefined(this.m_state) {
       this.m_state = new OutfitState();
-      this.m_firstUse = true;
     } else {
       this.m_state.Restore();
     }
@@ -1237,13 +1283,15 @@ public class OutfitSystem extends ScriptableSystem {
 
   private func MigrateState() {
     for part in this.m_state.GetParts() {
-      let itemID = part.GetItemID();
-      let slotID = this.GetItemSlot(itemID);
-      if NotEquals(slotID, part.GetSlotID()) {
-        if this.IsOutfitSlot(slotID) {
-          this.m_state.UpdatePart(itemID, slotID);
-        } else {
-          this.m_state.RemovePart(itemID);
+      if IsDefined(part) {
+        let itemID = part.GetItemID();
+        let slotID = this.GetItemSlot(itemID);
+        if NotEquals(slotID, part.GetSlotID()) {
+          if this.IsOutfitSlot(slotID) {
+            this.m_state.UpdatePart(itemID, slotID);
+          } else {
+            this.m_state.RemovePart(itemID);
+          }
         }
       }
     }
@@ -1275,7 +1323,7 @@ public class OutfitSystem extends ScriptableSystem {
 
   private func AttachAllVisualsToSlots(opt refresh: Bool) {
     for part in this.m_state.GetParts() {
-      if this.IsOutfitSlot(part.GetSlotID()) && this.IsEquippable(part.GetItemID()) {
+      if IsDefined(part) && this.IsOutfitSlot(part.GetSlotID()) && this.IsEquippable(part.GetItemID()) {
         this.AttachVisualToSlot(part.GetItemID(), part.GetSlotID());
         if refresh {
           this.RefreshSlotAttachment(part.GetSlotID());
@@ -1286,7 +1334,7 @@ public class OutfitSystem extends ScriptableSystem {
 
   private func DetachAllVisualsFromSlots(opt refresh: Bool) {
     for part in this.m_state.GetParts() {
-      if this.IsOutfitSlot(part.GetSlotID()) {
+      if IsDefined(part) && this.IsOutfitSlot(part.GetSlotID()) {
         this.DetachVisualFromSlot(part.GetItemID(), part.GetSlotID());
         if refresh {
           this.RefreshSlotAttachment(part.GetSlotID());
@@ -1473,7 +1521,7 @@ public class OutfitSystem extends ScriptableSystem {
     GameInstance.GetUISystem(this.GetGameInstance()).QueueEvent(event);
   }
 
-  private func TriggerOutfitListEvent() {
+  public func TriggerOutfitListEvent() {
     GameInstance
       .GetUISystem(this.GetGameInstance())
       .QueueEvent(new OutfitListUpdated());
@@ -1724,7 +1772,7 @@ public class OutfitSystem extends ScriptableSystem {
     }
     if this.m_state.IsActive() {
       for part in this.m_state.GetParts() {
-        if this.IsOutfitSlot(part.GetSlotID()) {
+        if IsDefined(part) && this.IsOutfitSlot(part.GetSlotID()) {
           this.RemoveItemFromState(part.GetItemID());
           this.DetachVisualFromSlot(part.GetItemID(), part.GetSlotID());
         }
@@ -1820,6 +1868,11 @@ public class OutfitSystem extends ScriptableSystem {
     if !IsDefined(outfit) {
       return false;
     }
+    for part in outfit.GetParts() {
+      if !IsDefined(part) {
+        return false;
+      }
+    }
     this.ActivateWithoutClone();
     let slots = this.GetOutfitSlots();
     for part in outfit.GetParts() {
@@ -1837,11 +1890,54 @@ public class OutfitSystem extends ScriptableSystem {
     return true;
   }
 
+  public func TXEX_CurrentAppearance() -> array<ref<OutfitPart>> {
+    let result: array<ref<OutfitPart>>;
+    let parts = this.IsActive() ? this.m_state.GetParts() : this.GetEquipmentParts();
+    for part in parts {
+      ArrayPush(result, OutfitPart.Clone(part));
+    }
+    return result;
+  }
+
+  public func TXEX_ApplyAppearance(parts: array<ref<OutfitPart>>, name: CName) -> Bool {
+    if this.IsBlocked() {
+      return false;
+    }
+    let slots = this.GetOutfitSlots();
+    let wanted: array<TweakDBID>;
+    for part in parts {
+      let slot = this.GetItemSlot(part.GetItemID());
+      if !this.IsOutfitSlot(slot) || ArrayContains(wanted, slot) {
+        return false;
+      }
+      ArrayPush(wanted, slot);
+    }
+    this.ActivateWithoutClone();
+    for part in parts {
+      let slot = this.GetItemSlot(part.GetItemID());
+      if !this.IsEquipped(part.GetItemID()) && !this.EquipItem(part.GetItemID(), slot) {
+        return false;
+      }
+      ArrayRemove(slots, slot);
+    }
+    for slot in slots {
+      if this.IsOccupied(slot) && !this.UnequipSlot(slot) {
+        return false;
+      }
+    }
+    this.SetLastUsedOutfit(this.IsEquipped(name) ? name : n"");
+    this.TriggerActivationEvent(this.GetLastUsedOutfit());
+    return true;
+  }
+
   public func AddOutfit(name: CName, parts: array<ref<OutfitPart>>, opt overwrite: Bool) -> Bool {
     return this.m_state.SaveOutfit(name, parts, overwrite, this.GetTimestamp());
   }
 
   public func SaveOutfit(name: CName, opt overwrite: Bool) -> Bool {
+    if !CanMutatePreset(name, true) {
+      return false;
+    }
     this.Activate();
     return this.m_state.SaveOutfit(name, overwrite, this.GetTimestamp());
   }
@@ -1863,14 +1959,16 @@ public class OutfitSystem extends ScriptableSystem {
     let names: array<CName>;
     let keys: array<String>;
     for outfit in this.m_state.GetOutfits() {
-      let name = outfit.GetName();
-      let key = NameToString(name);
-      let index = 0;
-      while index < ArraySize(keys) && StrCmp(key, keys[index]) > 0 {
-        index += 1;
+      if IsDefined(outfit) {
+        let name = outfit.GetName();
+        let key = NameToString(name);
+        let index = 0;
+        while index < ArraySize(keys) && StrCmp(key, keys[index]) > 0 {
+          index += 1;
+        }
+        ArrayInsert(names, index, name);
+        ArrayInsert(keys, index, key);
       }
-      ArrayInsert(names, index, name);
-      ArrayInsert(keys, index, key);
     }
     return names;
   }
@@ -4184,6 +4282,9 @@ class OutfitManagerController extends inkLogicController {
     this.m_outfitListDataView.UpdateView();
   }
 
+  public func TXEX_BeginPresetEdit(id: CName) -> Bool =
+    IsDefined(this.m_txexPanel) && this.m_txexPanel.BeginManagedEdit(id);
+
   protected func AppendToList(outfitName: CName, opt updateView: Bool) {
     let outfitEntry = new OutfitListEntryData();
     outfitEntry.Name = outfitName;
@@ -5041,7 +5142,14 @@ public class WardrobeScreenController extends inkPuppetPreviewGameController {
         n"OutfitManager:EquipmentEx.OutfitManagerController"
       )
       .GetController() as OutfitManagerController;
+    let physical = IsOpeningPhysicalWardrobe();
     this.m_outfitManager.Setup(this.m_outfitSystem, this, this.m_buttonHints);
+    if physical {
+      let preset = TakeManagedEditRequest();
+      if NotEquals(preset, n"") {
+        this.m_outfitManager.TXEX_BeginPresetEdit(preset);
+      }
+    }
     this.m_inventoryScrollArea = this
       .GetChildWidgetByPath(n"wrapper/wrapper/vendorPanel/inventoryContainer") as inkCompoundWidget;
     this.m_inventoryScrollController = this.m_inventoryScrollArea.GetController() as inkScrollController;

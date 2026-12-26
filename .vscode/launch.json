@@ -1,0 +1,20 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug preset catalog tests (Ninja)",
+      "type": "cppvsdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/out/build/windows-x64-ninja/native/Debug/transmogex_preset_catalog_tests.exe",
+      "args": ["${workspaceFolder}/out/build/windows-x64-ninja/native/preset-debugger"],
+      "cwd": "${workspaceFolder}"
+    },
+    {
+      "name": "Attach to Cyberpunk 2077",
+      "type": "cppvsdbg",
+      "request": "attach",
+      "processId": "${command:pickProcess}",
+      "symbolSearchPath": "${workspaceFolder}/out/build/windows-x64-ninja/native/Debug;${workspaceFolder}/out/build/windows-x64-ninja/native/Release"
+    }
+  ]
+}

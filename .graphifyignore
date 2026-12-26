@@ -1,5 +1,13 @@
-/vendor/
-/out/
 /.vs/
+/.vscode/
 /graphify-out/
 /LICENSE.txt
+
+/out/
+
+/assets/TransmogEX_Bathroom/reference/
+/assets/TransmogEX_Bathroom/source/archive/
+
+/.venv/
+/vendor/
+/tools/WolvenKit.Console-10.0.0-beta.1/

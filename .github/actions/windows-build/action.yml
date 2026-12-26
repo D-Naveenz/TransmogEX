@@ -1,0 +1,52 @@
+name: Build TransmogEX on Windows
+description: Install verified build tools and run the PowerShell build
+inputs:
+  task:
+    description: Build.ps1 task
+    default: Check
+  expected-version:
+    description: Version that must match the checked-in VERSION file
+    default: ''
+runs:
+  using: composite
+  steps:
+    - name: Install CMake
+      shell: pwsh
+      run: |
+        $tools = Join-Path $PWD 'out/ci/tools'
+        New-Item -ItemType Directory -Force -Path $tools | Out-Null
+        $archive = Join-Path $tools 'cmake-4.3.1-windows-x86_64.zip'
+        Invoke-WebRequest 'https://github.com/Kitware/CMake/releases/download/v4.3.1/cmake-4.3.1-windows-x86_64.zip' -OutFile $archive
+        $expected = '03a610be931546474e46a442d171ef10532f4fc847de9cf76b7a8065bbef6a23'
+        if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $expected) { throw 'CMake checksum mismatch.' }
+        Expand-Archive -LiteralPath $archive -DestinationPath $tools
+    - name: Install bathroom archive build tools
+      shell: pwsh
+      run: |
+        $tag = '10.0.0-beta.1'
+        $tools = Join-Path $PWD 'out/ci/tools'
+        $archive = Join-Path $tools "WolvenKit.Console-$tag.zip"
+        Invoke-WebRequest "https://github.com/WolvenKit/WolvenKit/releases/download/$tag/WolvenKit.Console-$tag.zip" -OutFile $archive
+        $expected = '292185c2f51d1ca85b95e1a7ca63a2d1bc8a3fc5ee387275e9a42ec78103155e'
+        if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $expected) { throw 'WolvenKit checksum mismatch.' }
+        Expand-Archive -LiteralPath $archive -DestinationPath "tools/WolvenKit.Console-$tag"
+        python -m venv .venv
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        ./.venv/Scripts/python.exe -m pip install -r requirements.txt
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    - name: Build and test
+      shell: pwsh
+      env:
+        TRANSMOGEX_TASK: ${{ inputs.task }}
+        TRANSMOGEX_EXPECTED_VERSION: ${{ inputs.expected-version }}
+      run: |
+        $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+        $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+        if (!$vs) { throw 'No Visual Studio installation with MSVC x64 was found.' }
+        & (Join-Path $vs 'Common7/Tools/Launch-VsDevShell.ps1') -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+        $cmake = Join-Path $PWD 'out/ci/tools/cmake-4.3.1-windows-x86_64/bin/cmake.exe'
+        & $cmake -S scripts/ci -B out/ci/lua -G Ninja -DCMAKE_BUILD_TYPE=Release
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        & $cmake --build out/ci/lua
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        ./scripts/Build.ps1 -Task $env:TRANSMOGEX_TASK -Ninja -CMake $cmake -Lua out/ci/lua/lua.exe -ExpectedVersion $env:TRANSMOGEX_EXPECTED_VERSION
