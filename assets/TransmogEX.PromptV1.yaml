@@ -7,8 +7,8 @@ WorldMappinUIProfile.TransmogEX:
 
 MappinUISpawnProfile.TransmogEXDevice:
   $base: MappinUISpawnProfile.MediumRange
-  spawnDistance: 16.0
-  despawnDistance: 17.5
+  spawnDistance: 11.0
+  despawnDistance: 12.5
 
 TransmogEX.UIIcon.Toilet:
   $type: gamedataUIIcon_Record

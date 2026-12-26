@@ -8,7 +8,8 @@ import subprocess
 
 
 CELL = 128
-PADDING = 12
+GLYPH_SIZE = 52
+PADDING = (CELL - GLYPH_SIZE) // 2
 DEPOT = Path("transmogex/ui/apartment_icons")
 
 

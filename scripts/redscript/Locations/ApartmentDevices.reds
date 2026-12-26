@@ -265,7 +265,6 @@ public class ApartmentDevices extends ScriptableSystem {
       player.RegisterInputListener(this, n"ChoiceScrollUp");
     }
     let position = player.GetWorldPosition();
-    this.UpdateUseMarkers(position, !player.IsDead() && !player.IsInCombat(), debugPrompts);
     if this.toiletsEnabled {
       for fixture in this.fixtures {
         if Equals(fixture.owner, n"TXEX") && fixture.kind == 3 && Vector4.Distance(position, fixture.position) < 15.0 {
@@ -280,6 +279,7 @@ public class ApartmentDevices extends ScriptableSystem {
       this.RestoreNativeFlushPrompts();
     }
     this.UpdatePrompt(player);
+    this.UpdateUseMarkers(position, !player.IsDead() && !player.IsInCombat(), debugPrompts);
     let nativeVisible = this.NativePromptActive();
     if NotEquals(nativeVisible, this.nativePromptVisible) {
       this.nativePromptVisible = nativeVisible;
@@ -326,8 +326,8 @@ public class ApartmentDevices extends ScriptableSystem {
     let i = ArraySize(this.useMarkers) - 1;
     while i >= 0 {
       let marker = this.useMarkers[i];
-      if !enabled || marker.debug && !debugPrompts
-        || Vector4.Distance(position, marker.position) > (marker.debug ? 6.0 : 17.5) {
+      let outOfRange = Vector4.Distance(position, marker.position) > (marker.debug ? 6.0 : 12.5);
+      if !enabled || outOfRange || (marker.debug ? !debugPrompts : !this.ShowDeviceMarker(marker.fixture, position)) {
         mappins.UnregisterMappin(marker.id);
         ArrayErase(this.useMarkers, i);
       }
@@ -342,9 +342,11 @@ public class ApartmentDevices extends ScriptableSystem {
       if device {
         let anchor = fixture.position;
         if fixture.kind == 3 {
-          anchor.Z += 0.68;
+          anchor += Quaternion.GetForward(fixture.orientation) * 0.60;
+          anchor.Z = fixture.position.Z + 0.56;
+          anchor.W = 1.0;
         }
-        if Vector4.Distance(position, anchor) < 16.0 {
+        if Vector4.Distance(position, anchor) < 11.0 && this.ShowDeviceMarker(fixture, position) {
           let icon = fixture.kind == 3 ? t"TransmogEX.UIIcon.Toilet" : t"TransmogEX.UIIcon.TowelRack";
           this.EnsureUseMarker(mappins, fixture, anchor, icon, false);
         }
@@ -354,6 +356,45 @@ public class ApartmentDevices extends ScriptableSystem {
         this.EnsureUseMarker(mappins, fixture, fixture.prompt.position, t"ChoiceIcons.UseIcon", true);
       }
     }
+  }
+
+  private func ShowDeviceMarker(fixture: ref<LocationInfo>, position: Vector4) -> Bool {
+    if this.focused == fixture && ArraySize(this.hub.choices) > 0 && !this.NativePromptActive() {
+      return false;
+    }
+    if fixture.kind == 3 {
+      if Equals(this.seatGroup, fixture.group) {
+        return false;
+      }
+      let target = this.FindFlushTarget(fixture.group);
+      if IsDefined(target) {
+        let state = target.toilet.GetDevicePS();
+        if IsDefined(state) && state.TXEX_IsFlushing() {
+          return false;
+        }
+      }
+    }
+    // Limit through-wall pins to the nearby apartment footprint and floor.
+    let minX = fixture.position.X;
+    let maxX = minX;
+    let minY = fixture.position.Y;
+    let maxY = minY;
+    let floor = fixture.position.Z;
+    for other in this.fixtures {
+      if Equals(other.owner, n"TXEX") && Equals(other.group, fixture.group) {
+        minX = MinF(minX, other.position.X);
+        maxX = MaxF(maxX, other.position.X);
+        minY = MinF(minY, other.position.Y);
+        maxY = MaxF(maxY, other.position.Y);
+        if other.kind == 3 {
+          floor = other.position.Z;
+        }
+      }
+    }
+    let margin = 2.0;
+    return position.X >= minX - margin && position.X <= maxX + margin
+      && position.Y >= minY - margin && position.Y <= maxY + margin
+      && position.Z >= floor - 0.8 && position.Z <= floor + 2.0;
   }
 
   private func EnsureUseMarker(mappins: ref<MappinSystem>, fixture: ref<LocationInfo>, position: Vector4, icon: TweakDBID, debug: Bool) {
@@ -370,7 +411,7 @@ public class ApartmentDevices extends ScriptableSystem {
     pin.mappinType = t"Mappins.DefaultStaticMappin";
     pin.variant = gamedataMappinVariant.UseVariant;
     pin.active = true;
-    pin.visibleThroughWalls = false;
+    pin.visibleThroughWalls = !debug;
     let data = new ApartmentUseMarkerData();
     data.icon = icon;
     data.debug = debug;
@@ -1431,6 +1472,9 @@ public func GetActions(out actions: array<ref<DeviceAction>>, context: GetAction
   }
   return result;
 }
+
+@addMethod(ToiletControllerPS)
+public func TXEX_IsFlushing() -> Bool = this.m_isFlushing;
 
 @addMethod(ToiletControllerPS)
 public func TXEX_QueueFlush(player: ref<PlayerPuppet>) -> Bool {
