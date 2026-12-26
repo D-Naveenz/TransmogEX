@@ -30,9 +30,9 @@ runs:
         $expected = '292185c2f51d1ca85b95e1a7ca63a2d1bc8a3fc5ee387275e9a42ec78103155e'
         if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $expected) { throw 'WolvenKit checksum mismatch.' }
         Expand-Archive -LiteralPath $archive -DestinationPath "tools/WolvenKit.Console-$tag"
-        python -m venv .venv
+        python -m pip install uv==0.13.5
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        ./.venv/Scripts/python.exe -m pip install -r requirements.txt
+        uv sync --project tooling --locked
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     - name: Build and test
       shell: pwsh

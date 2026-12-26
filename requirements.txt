@@ -1,1 +1,0 @@
-# The bathroom archive builder uses the Python standard library.

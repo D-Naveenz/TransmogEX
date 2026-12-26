@@ -1,0 +1,75 @@
+"""Command line entry point for repository tooling."""
+
+import argparse
+from pathlib import Path
+import subprocess
+
+from . import archives, atlas, authoring, release
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog="transmogex", description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    icons = commands.add_parser("atlas", help="Build the shared Ink icon atlas")
+    icons.add_argument("source", type=Path)
+    icons.add_argument("output", type=Path)
+    assets = commands.add_parser("assets", help="Build or inspect archives with WolvenKit")
+    assets.add_argument("--wolvenkit", type=Path, default=archives.DEFAULT_CLI)
+    asset_tasks = assets.add_subparsers(dest="asset_task", required=True)
+    cook = asset_tasks.add_parser("build", help="Cook and verify the archive index")
+    cook.add_argument("--output", type=Path, required=True)
+    cook.add_argument("--legacy", action="store_true", help="Build the original combined archive")
+    extract = asset_tasks.add_parser("extract", help="Extract selected authoring references")
+    extract.add_argument("archive", type=Path)
+    extract.add_argument("pattern")
+    compose = asset_tasks.add_parser("compose", help="Compose washroom animation clips")
+    compose.add_argument("exports", type=Path, help="Directory containing the WolvenKit GLB exports")
+    compose.add_argument("--output", type=Path, default=archives.PROJECT / "authoring")
+    build = commands.add_parser("build", help="Build both RED4ext DLLs")
+    build.add_argument("--profile", choices=("debug", "release"), default="release")
+    build.add_argument("--probe", action="store_true", help="Observe save provenance in a test build")
+    check = commands.add_parser("check", help="Run repository tests that do not launch the game")
+    check.add_argument("--lua", type=Path)
+    for command in ("stage", "package"):
+        output = commands.add_parser(command, help=f"{command.title()} both mods")
+        output.add_argument("--binaries", type=Path, default=release.artifact_directory("release"))
+        output.add_argument("--wolvenkit", type=Path, default=archives.DEFAULT_CLI)
+        output.add_argument("--stage-dir", type=Path, default=release.ROOT / "dist" / "staging")
+        if command == "package":
+            output.add_argument("--output", type=Path, default=release.ROOT / "dist" / "releases")
+            output.add_argument("--expected-version")
+        else:
+            output.add_argument("--debug", action="store_true", help="Accept explicitly selected debug DLLs")
+    args = parser.parse_args()
+
+    try:
+        if args.command == "atlas":
+            output, _ = atlas.generate(args.source.resolve(strict=True), args.output.resolve())
+            print(output)
+        elif args.command == "assets":
+            if args.asset_task == "build":
+                for output in archives.build_assets(args.wolvenkit, args.output.resolve(), legacy=args.legacy):
+                    print(output)
+            elif args.asset_task == "extract":
+                archives.extract_reference(args.wolvenkit, args.archive, args.pattern)
+            else:
+                authoring.compose(args.exports.resolve(strict=True), args.output.resolve())
+        elif args.command == "build":
+            print(release.build(args.profile, probe=args.probe))
+        elif args.command == "check":
+            release.check(args.lua)
+        else:
+            staged = release.stage(
+                args.binaries.resolve(), args.stage_dir, args.wolvenkit,
+                symbols=not getattr(args, "debug", False),
+            )
+            if args.command == "package":
+                print(release.package(staged, args.output, expected_version=args.expected_version))
+            else:
+                print(staged)
+    except (OSError, RuntimeError, ValueError, KeyError, subprocess.CalledProcessError) as error:
+        parser.exit(1, f"{error}\n")
+
+
+if __name__ == "__main__":
+    main()

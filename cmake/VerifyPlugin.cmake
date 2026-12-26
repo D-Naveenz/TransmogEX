@@ -1,6 +1,10 @@
 cmake_minimum_required(VERSION 4.2)
 
 file(STRINGS "${NATIVE_SCRIPT}" native_declarations REGEX "public native func TXEX_")
+if(DEFINED ADDITIONAL_NATIVE_SCRIPT)
+  file(STRINGS "${ADDITIONAL_NATIVE_SCRIPT}" additional_native_declarations REGEX "public native func TXEX_")
+  list(APPEND native_declarations ${additional_native_declarations})
+endif()
 if(NOT native_declarations)
   message(FATAL_ERROR "No preset native declarations found in ${NATIVE_SCRIPT}")
 endif()

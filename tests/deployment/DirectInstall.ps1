@@ -46,10 +46,10 @@ if ((Get-FileHash -LiteralPath (Join-Path $expanded $bathroomArchive)).Hash -cne
     throw 'Packaged bathroom archive differs from the build output.'
 }
 foreach ($mapping in @(
-    @{ Source = 'PresetMigration.reds'; Target = 'Scripts/PresetMigration/PresetMigration.reds' }
-    @{ Source = 'LICENSE'; Target = 'licenses/EquipmentEx-LICENSE.txt' }
+    @{ Source = 'reds/TransmogEX/PresetMigration/PresetMigration.reds'; Target = 'Scripts/PresetMigration/PresetMigration.reds' }
+    @{ Source = 'compatibility/EquipmentEx/LICENSE'; Target = 'licenses/EquipmentEx-LICENSE.txt' }
 )) {
-    $source = Join-Path $repo "compatibility/EquipmentEx/$($mapping.Source)"
+    $source = Join-Path $repo $mapping.Source
     $destination = Join-Path $plugin $mapping.Target
     if ((Get-FileHash -LiteralPath $destination).Hash -cne (Get-FileHash -LiteralPath $source).Hash) {
         throw "Packaged file differs from its source: $destination"
@@ -91,7 +91,7 @@ $changed = foreach ($file in Get-ChildItem -LiteralPath $equipment -File) {
 if (Compare-Object $scripts $changed) { throw 'The overlay replaced an unexpected set of Equipment-EX files.' }
 foreach ($name in $scripts) {
     $target = Join-Path $equipment $name
-    $patch = Join-Path $repo "compatibility/EquipmentEx/$name"
+    $patch = Join-Path $repo "mod/TransmogEX/r6/scripts/EquipmentEx/$name"
     $backup = [IO.Path]::ChangeExtension($target, '.transmogex-stock.bak')
     if ((Get-FileHash -LiteralPath $target).Hash -cne (Get-FileHash -LiteralPath $patch).Hash -or
         (Get-FileHash -LiteralPath $backup).Hash -cne $original[$name]) {

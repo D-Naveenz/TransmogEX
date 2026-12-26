@@ -1,9 +1,22 @@
 # Development guide
 
-Install the Visual Studio 2026 or newer Desktop development with C++ workload, MSVC 14.52 or newer, the Windows SDK, Git, CMake 4.2 or newer, and PowerShell 7. Start an x64 Developer PowerShell for Visual Studio and run these commands from the repository root.
+Install Visual Studio 2026 with the Desktop development with C++ workload, MSVC 14.52 or newer, the Windows SDK, Git, CMake 4.2 or newer, Ninja, Rust 1.101, LLVM with libclang, and uv. Start an x64 Developer PowerShell and run commands from the repository root. Select the LLVM DLL directory with `LIBCLANG_PATH` if bindgen cannot locate it.
+
+## Cargo workspace and uv CLI
 
 ```powershell
 git submodule update --init --recursive
+uv sync --project tooling --locked
+uv run --project tooling --locked transmogex check
+uv run --project tooling --locked transmogex build --profile release
+uv run --project tooling --locked transmogex stage
+```
+
+The workspace builds `TransmogEX.dll` and `ImmersiveWashroom.dll`. The stage merges `mod/TransmogEX/` and `mod/ImmersiveWashroom/` and copies each tree under `reds/` to the matching plugin's `Scripts/` directory. The development stage uses conventional `archive/pc/mod/` placement while plugin-adjacent archive registration is being verified. Use `--probe` on a development build to observe source fingerprints without enabling save recovery.
+
+## CMake comparison build
+
+```powershell
 ./scripts/Build.ps1 -Task Check
 $stage = ./scripts/Build.ps1 -Task Stage
 ./scripts/Build.ps1 -Task Package
@@ -25,14 +38,12 @@ The existing `windows-x64` CMake preset and `x64-debug` and `x64-release` build 
 Open `assets/TransmogEX_Bathroom/TransmogEX_Bathroom.cpmodproj` in WolvenKit 10.0.0-beta.1. The editable CR2W JSON is under `source/raw`. Save Blender projects and any other authored inputs inside the WolvenKit project. WolvenKit's `source/archive` contains intermediate resources. The builder produces the release archive from the editable JSON, and all files under `out/` can be regenerated.
 
 ```powershell
-python -m venv .venv
-./.venv/Scripts/python.exe -m pip install -r requirements.txt
-./.venv/Scripts/python.exe assets/TransmogEX_Bathroom/build.py build --output out/bathroom-assets/TransmogEX_Bathroom.archive
+uv run --project tooling --locked transmogex assets build --output out/washroom-assets
 ```
 
 Extract [WolvenKit Console 10.0.0-beta.1](https://github.com/WolvenKit/WolvenKit/releases/tag/10.0.0-beta.1) into `tools/WolvenKit.Console-10.0.0-beta.1`. It requires the .NET 10 runtime. Use `-WolvenKit` and `-ArchivePython` with `Build.ps1` to choose different executable paths. Stage and Package build the archive through CMake and install it at `archive/pc/mod/TransmogEX_Bathroom.archive`. CI downloads the same verified tool. The release build consumes project files using the pinned Console and can run without the game.
 
-The bathroom build also packs the PNGs in `assets/icons/` into a tintable texture and Ink atlas. It uses Windows PowerShell and System.Drawing to crop transparent margins, center the glyphs on padded tiles, and preserve their alpha. Use lowercase hyphenated filenames to name atlas parts. Preview the raw atlas and texture with `./.venv/Scripts/python.exe assets/TransmogEX_Bathroom/icon_atlas.py assets/icons out/icon-preview`. The generator packs separate 2160p, 1080p, and 720p textures with 64, 32, and 22 pixel tiles. WolvenKit cooks the atlas and its three textures during the regular archive build. [Atlas layout reference](https://github.com/DoctorPresto/Cyberpunk-Helper-Scripts/blob/main/generate_inkatlas.py)
+The framework archive packs the PNGs in `assets/icons/` into a tintable texture and Ink atlas. Pillow crops transparent margins, resamples the alpha masks, and centers white glyphs on padded tiles. Use lowercase hyphenated filenames to name atlas parts. Preview the raw atlas and textures with `uv run --project tooling --locked transmogex atlas assets/icons out/icon-preview`. The generator makes 2160p, 1080p, and 720p textures with 64, 32, and 22 pixel tiles. [Atlas layout reference](https://github.com/DoctorPresto/Cyberpunk-Helper-Scripts/blob/main/generate_inkatlas.py)
 
 Use the `extract` subcommand with an explicit game or mod archive and a depot wildcard. It writes reference resources and JSON into the project's ignored `reference/` directory. To include an edited resource in the mod, give it a TransmogEX depot path, update its dependencies, and save its CR2W JSON under `source/raw`.
 

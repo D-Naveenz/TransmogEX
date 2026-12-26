@@ -9,11 +9,18 @@
 #include <RED4ext/CString.hpp>
 #include <RED4ext/Scripting/Natives/gameIGameSystem.hpp>
 #include <cstddef>
+#include <array>
 #include <expected>
 #include <format>
 #include <memory>
 #include <mutex>
 #include <ShlObj.h>
+
+#if defined(TRANSMOGEX_RUST_FRAMEWORK)
+extern "C" std::uint64_t txex_begin_save_source();
+extern "C" bool txex_complete_save_source(std::uint64_t attempt, bool succeeded, const char *hash, std::size_t length);
+extern "C" bool txex_take_save_source(bool ready, bool restored, std::uint64_t *attempt, char *hash);
+#endif
 #endif
 
 namespace TransmogEX::Wardrobe
@@ -24,7 +31,37 @@ namespace
 using Utilities::Log;
 using Utilities::LogLevel;
 std::mutex sourceMutex;
+#if defined(TRANSMOGEX_RUST_FRAMEWORK)
+// Rust owns the attempt state for the Cargo build. The SDK adapter keeps the
+// engine string, file lookup, and detour ABI on this side of the boundary.
+class SourceAdapter
+{
+  public:
+	std::uint64_t Begin() { return txex_begin_save_source(); }
+
+	bool Complete(std::uint64_t attempt, bool success, const std::optional<std::string> &fingerprint)
+	{
+		return txex_complete_save_source(attempt, success, fingerprint ? fingerprint->data() : nullptr,
+		                                 fingerprint ? fingerprint->size() : 0);
+	}
+
+	SaveSourceObservation End() { return Take(false, false); }
+	SaveSourceObservation Ready(bool restored) { return Take(true, restored); }
+
+  private:
+	static SaveSourceObservation Take(bool ready, bool restored)
+	{
+		SaveSourceObservation observed;
+		std::array<char, 64> hash{};
+		if (txex_take_save_source(ready, restored, &observed.attempt, hash.data()))
+			observed.fingerprint.emplace(hash.data(), hash.size());
+		return observed;
+	}
+};
+SourceAdapter source;
+#else
 SaveSourceState source;
+#endif
 
 // RVAs and virtual slots verified against the installed Windows 2.51 executable.
 constexpr auto containerVtableRva = 0x47B22B0;

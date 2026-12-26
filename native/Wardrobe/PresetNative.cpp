@@ -2,6 +2,7 @@
 #include "PresetCatalog.hpp"
 #include "SaveSource.hpp"
 #include "Utilities/Log.hpp"
+#include "Utilities/NativeFrame.hpp"
 
 #include <RED4ext/RED4ext.hpp>
 #include <RED4ext/RTTITypes.hpp>
@@ -81,7 +82,7 @@ namespace TransmogEX::Wardrobe
 		}
 
 		template<CatalogOperation requested>
-		void BeginCatalogSnapshot(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* result, const RED4ext::rtti::IType*)
+		void BeginCatalogSnapshot(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* result, Utilities::NativeCallContext)
 		{
 			bool active{};
 			RED4ext::CName activeName, catalogId;
@@ -130,7 +131,7 @@ namespace TransmogEX::Wardrobe
 			}
 		}
 
-		void AddMigrationOutfit(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, const RED4ext::rtti::IType*)
+		void AddMigrationOutfit(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, Utilities::NativeCallContext)
 		{
 			RED4ext::CName name, title, owner, credential;
 			float timestamp{};
@@ -157,7 +158,7 @@ namespace TransmogEX::Wardrobe
 			}
 		}
 
-		void AddMigrationPart(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, const RED4ext::rtti::IType*)
+		void AddMigrationPart(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, Utilities::NativeCallContext)
 		{
 			bool active{};
 			RED4ext::ItemID item{};
@@ -185,7 +186,7 @@ namespace TransmogEX::Wardrobe
 			}
 		}
 
-		void AddSnapshotAlias(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, const RED4ext::rtti::IType*)
+		void AddSnapshotAlias(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, Utilities::NativeCallContext)
 		{
 			RED4ext::CName alias;
 			ReadArgs(frame, alias);
@@ -206,7 +207,7 @@ namespace TransmogEX::Wardrobe
 		}
 
 		template<CatalogOperation requested>
-		void PrepareCatalogSnapshot(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* result, const RED4ext::rtti::IType*)
+		void PrepareCatalogSnapshot(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* result, Utilities::NativeCallContext)
 		{
 			bool backupOriginal{};
 			if constexpr (requested == CatalogOperation::Migration)
@@ -298,7 +299,7 @@ namespace TransmogEX::Wardrobe
 			}
 		}
 
-		void MigrationName(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, RED4ext::CName* result, const RED4ext::rtti::IType*)
+		void MigrationName(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, RED4ext::CName* result, Utilities::NativeCallContext)
 		{
 			std::int32_t index{};
 			ReadArgs(frame, index);
@@ -313,7 +314,7 @@ namespace TransmogEX::Wardrobe
 				*result = RED4ext::CNamePool::Add(migrationResult->outfits[index].name.c_str());
 		}
 
-		void PreparedCatalogId(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, RED4ext::CName* result, const RED4ext::rtti::IType*)
+		void PreparedCatalogId(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, RED4ext::CName* result, Utilities::NativeCallContext)
 		{
 			++frame->code;
 			if (result)
@@ -321,7 +322,7 @@ namespace TransmogEX::Wardrobe
 				: RED4ext::CName{};
 		}
 
-		void SetPresetSession(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, const RED4ext::rtti::IType*)
+		void SetPresetSession(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, Utilities::NativeCallContext)
 		{
 			bool ready{}, restored{};
 			ReadArgs(frame, ready, restored);
@@ -338,13 +339,13 @@ namespace TransmogEX::Wardrobe
 				Log::Write(LogLevel::Info, "preset_source phase=recovery_gate result=save_identity_unavailable");
 		}
 
-		void HasPresetSource(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* result, const RED4ext::rtti::IType*)
+		void HasPresetSource(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* result, Utilities::NativeCallContext)
 		{
 			++frame->code;
 			if (result) *result = saveFingerprint.has_value();
 		}
 
-		void ClassifyLoad(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, std::int32_t* result, const RED4ext::rtti::IType*)
+		void ClassifyLoad(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, std::int32_t* result, Utilities::NativeCallContext)
 		{
 			std::int32_t stock{}, saved{};
 			bool matches{};
@@ -355,7 +356,7 @@ namespace TransmogEX::Wardrobe
 				PresetLoadAction::Defer);
 		}
 
-		void PreparedSourceKey(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, RED4ext::CName* result, const RED4ext::rtti::IType*)
+		void PreparedSourceKey(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, RED4ext::CName* result, Utilities::NativeCallContext)
 		{
 			++frame->code;
 			if (result)
@@ -363,7 +364,7 @@ namespace TransmogEX::Wardrobe
 					? RED4ext::CNamePool::Add(migrationResult->sourceBackupKey.c_str()) : RED4ext::CName{};
 		}
 
-		void PrepareRecovery(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* result, const RED4ext::rtti::IType*)
+		void PrepareRecovery(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* result, Utilities::NativeCallContext)
 		{
 			RED4ext::CName linked;
 			ReadArgs(frame, linked);
@@ -412,7 +413,7 @@ namespace TransmogEX::Wardrobe
 			}
 		}
 
-		void ReadRecoveredOutfit(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* result, const RED4ext::rtti::IType*)
+		void ReadRecoveredOutfit(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* result, Utilities::NativeCallContext)
 		{
 			std::int32_t index{};
 			RED4ext::CName *name{}, *title{}, *owner{}, *credential{}, *alias{};
@@ -434,7 +435,7 @@ namespace TransmogEX::Wardrobe
 			*result = true;
 		}
 
-		void ReadRecoveredPart(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* result, const RED4ext::rtti::IType*)
+		void ReadRecoveredPart(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* result, Utilities::NativeCallContext)
 		{
 			std::int32_t index{}, partIndex{};
 			RED4ext::ItemID* item{};
@@ -451,7 +452,7 @@ namespace TransmogEX::Wardrobe
 			*result = item->IsValid() && slot->IsValid();
 		}
 
-		void FailPresetRecovery(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, const RED4ext::rtti::IType*)
+		void FailPresetRecovery(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, Utilities::NativeCallContext)
 		{
 			RED4ext::CName stage;
 			std::int32_t schema{}, stock{}, saved{};
@@ -481,7 +482,7 @@ namespace TransmogEX::Wardrobe
 			}, [] { RaiseFailFastException(nullptr, nullptr, 0); });
 		}
 
-		void UninstallDeactivatesOutfit(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* result, const RED4ext::rtti::IType*)
+		void UninstallDeactivatesOutfit(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* result, Utilities::NativeCallContext)
 		{
 			++frame->code;
 			if (result)
@@ -489,7 +490,7 @@ namespace TransmogEX::Wardrobe
 				migrationInput->active && !migrationResult->active;
 		}
 
-		void EndMigration(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, const RED4ext::rtti::IType*)
+		void EndMigration(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, Utilities::NativeCallContext)
 		{
 			bool committed{};
 			ReadArgs(frame, committed);
@@ -503,7 +504,7 @@ namespace TransmogEX::Wardrobe
 			migrationResult.reset();
 		}
 
-		void ValidateModId(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* result, const RED4ext::rtti::IType*)
+		void ValidateModId(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* result, Utilities::NativeCallContext)
 		{
 			RED4ext::CString id;
 			RED4ext::GetParameter(frame, &id);
@@ -513,7 +514,7 @@ namespace TransmogEX::Wardrobe
 		}
 
 		void DeriveReservedPresetName(RED4ext::IScriptable*, RED4ext::CStackFrame* frame,
-			RED4ext::CName* result, const RED4ext::rtti::IType*)
+			RED4ext::CName* result, Utilities::NativeCallContext)
 		{
 			RED4ext::CName owner, title;
 			ReadArgs(frame, owner, title);
@@ -535,7 +536,7 @@ namespace TransmogEX::Wardrobe
 			}
 		}
 
-		void CheckPart(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* result, const RED4ext::rtti::IType*)
+		void CheckPart(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, bool* result, Utilities::NativeCallContext)
 		{
 			RED4ext::ItemID item{};
 			RED4ext::TweakDBID slot{};
@@ -546,7 +547,7 @@ namespace TransmogEX::Wardrobe
 				*result = item.IsValid() && slot.IsValid();
 		}
 
-		void ReportHandoff(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, const RED4ext::rtti::IType*)
+		void ReportHandoff(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, Utilities::NativeCallContext)
 		{
 			std::int32_t count = 0;
 			std::int32_t checked = 0;
@@ -559,7 +560,7 @@ namespace TransmogEX::Wardrobe
 				count, checked, invalid);
 		}
 
-		void ReportSavedCatalog(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, const RED4ext::rtti::IType*)
+		void ReportSavedCatalog(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, Utilities::NativeCallContext)
 		{
 			std::int32_t count{};
 			bool migrated{}, initialized{};
@@ -571,7 +572,7 @@ namespace TransmogEX::Wardrobe
 				nextSession.load(), count, YesNo(migrated), YesNo(initialized), id ? id : "none", schema);
 		}
 
-		void ReportCatalogSession(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, const RED4ext::rtti::IType*)
+		void ReportCatalogSession(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, Utilities::NativeCallContext)
 		{
 			bool restored{};
 			std::int32_t saveVersion{}, gameVersion{};
@@ -584,7 +585,7 @@ namespace TransmogEX::Wardrobe
 				Log::Write(LogLevel::Info, "session=%u event=session_ready source=unreported", session);
 		}
 
-		void LogCatalogStep(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, const RED4ext::rtti::IType*)
+		void LogCatalogStep(RED4ext::IScriptable*, RED4ext::CStackFrame* frame, void*, Utilities::NativeCallContext)
 		{
 			RED4ext::CName event;
 			std::int32_t severity{}, input{}, output{};

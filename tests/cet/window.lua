@@ -1,4 +1,4 @@
-package.path = "scripts/cet/?.lua;" .. package.path
+package.path = "mod/TransmogEX/bin/x64/plugins/cyber_engine_tweaks/mods/TransmogEX/?.lua;" .. package.path
 
 local configuration = require("settings")
 local window = require("window")

@@ -1,0 +1,21 @@
+[package]
+name = "immersive-washroom"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "ImmersiveWashroom"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = ["game"]
+game = ["dep:red4ext-rs", "dep:cc"]
+
+[target.'cfg(windows)'.dependencies]
+red4ext-rs = { workspace = true, optional = true }
+
+[target.'cfg(windows)'.build-dependencies]
+cc = { workspace = true, optional = true }

@@ -1,0 +1,19 @@
+[workspace]
+members = ["crates/transmogex", "crates/immersive-washroom"]
+exclude = ["vendor/red4ext-rs"]
+resolver = "3"
+
+[workspace.package]
+version = "0.3.0-alpha.1"
+edition = "2024"
+rust-version = "1.101"
+license = "GPL-3.0-or-later"
+publish = false
+
+[workspace.dependencies]
+cc = "1.6"
+red4ext-rs = { path = "vendor/red4ext-rs" }
+
+[profile.release]
+lto = "thin"
+debug = "full"

@@ -7,7 +7,7 @@ param(
     [string] $ClangFormat = 'clang-format',
     [string] $Lua,
     [string] $WolvenKit = 'tools/WolvenKit.Console-10.0.0-beta.1/WolvenKit.CLI.exe',
-    [string] $ArchivePython = '.venv/Scripts/python.exe',
+    [string] $ArchivePython = 'tooling/.venv/Scripts/python.exe',
     [switch] $Ninja,
     [string] $ExpectedVersion,
     [string] $ReleaseDirectory = 'out/releases'
@@ -59,7 +59,7 @@ try {
     $hasArchiveTools = (Test-Path -LiteralPath $WolvenKit -PathType Leaf) -and
         (Test-Path -LiteralPath $ArchivePython -PathType Leaf)
     if (!$hasArchiveTools -and $Task -in 'Stage', 'Package') {
-        throw 'Staging the bathroom archive requires WolvenKit Console 10.0.0-beta.1 and the repository Python venv. See docs/development.md.'
+        throw 'Staging the bathroom archive requires WolvenKit Console 10.0.0-beta.1 and uv sync --project tooling --locked. See docs/development.md.'
     }
     if ($hasArchiveTools) {
         $configureOptions += "-DTRANSMOGEX_WOLVENKIT:FILEPATH=$((Resolve-Path -LiteralPath $WolvenKit).Path)"

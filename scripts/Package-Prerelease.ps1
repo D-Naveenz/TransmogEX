@@ -42,10 +42,10 @@ $expected = @(
     "$plugin/licenses/RED4ext.SDK-LICENSE.md"
     "$plugin/licenses/RED4ext.SDK-THIRD_PARTY_LICENSES.md"
     "$plugin/licenses/EquipmentEx-LICENSE.txt"
-    "$plugin/Scripts/PresetMigration/PresetMigration.reds"
     'r6/scripts/EquipmentEx/EquipmentEx.reds'
     'r6/scripts/EquipmentEx/EquipmentEx.Global.reds'
     'r6/input/TransmogEX.xml'
+    'r6/input/ImmersiveWashroom.xml'
     'r6/tweaks/TransmogEX/TransmogEX.PromptV1.yaml'
     'archive/pc/mod/TransmogEX_Bathroom.archive'
     'bin/x64/plugins/cyber_engine_tweaks/mods/TransmogEX/nif/TransmogEX.json'
@@ -54,8 +54,9 @@ $expected = @(
     'LICENSE.txt'
 )
 foreach ($source in @(
-    @{ Root = 'scripts/redscript'; Filter = '*.reds'; Target = "$plugin/Scripts" }
-    @{ Root = 'scripts/cet'; Filter = '*.lua'; Target = 'bin/x64/plugins/cyber_engine_tweaks/mods/TransmogEX' }
+    @{ Root = 'reds/TransmogEX'; Filter = '*.reds'; Target = "$plugin/Scripts" }
+    @{ Root = 'reds/ImmersiveWashroom'; Filter = '*.reds'; Target = "$plugin/Scripts" }
+    @{ Root = 'mod/TransmogEX/bin/x64/plugins/cyber_engine_tweaks/mods/TransmogEX'; Filter = '*.lua'; Target = 'bin/x64/plugins/cyber_engine_tweaks/mods/TransmogEX' }
 )) {
     $root = Join-Path $repository $source.Root
     $expected += Get-ChildItem -LiteralPath $root -File -Recurse -Filter $source.Filter | ForEach-Object {

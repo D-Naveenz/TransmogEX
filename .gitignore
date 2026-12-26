@@ -594,6 +594,10 @@ FodyWeavers.xsd
 /CMakeUserPresets.json
 /Rust/
 
+# The runtime mirrors intentionally include Cyberpunk's bin/x64 directories.
+!/mod/*/bin/
+!/mod/*/bin/x64/
+
 /tools/WolvenKit.Console-10.0.0-beta.1/
 /assets/TransmogEX_Bathroom/.projectFiles/
 /assets/TransmogEX_Bathroom/layout.xml

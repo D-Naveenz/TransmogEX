@@ -59,42 +59,49 @@ add_subdirectory("${sdk_dir}" EXCLUDE_FROM_ALL)
 include(CTest)
 add_subdirectory(native)
 
-install(DIRECTORY scripts/cet/
+set(framework_mod "${CMAKE_CURRENT_SOURCE_DIR}/mod/TransmogEX")
+set(washroom_mod "${CMAKE_CURRENT_SOURCE_DIR}/mod/ImmersiveWashroom")
+install(DIRECTORY "${framework_mod}/bin/x64/plugins/cyber_engine_tweaks/mods/TransmogEX/"
   DESTINATION bin/x64/plugins/cyber_engine_tweaks/mods/TransmogEX
   CONFIGURATIONS Release FILES_MATCHING PATTERN "*.lua" PATTERN "TransmogEX.json")
-install(FILES input/TransmogEX.xml DESTINATION r6/input CONFIGURATIONS Release)
-install(FILES assets/TransmogEX.PromptV1.yaml DESTINATION r6/tweaks/TransmogEX CONFIGURATIONS Release)
+install(FILES "${framework_mod}/r6/input/TransmogEX.xml" "${washroom_mod}/r6/input/ImmersiveWashroom.xml"
+  DESTINATION r6/input CONFIGURATIONS Release)
+install(FILES "${framework_mod}/r6/tweaks/TransmogEX/TransmogEX.PromptV1.yaml"
+  DESTINATION r6/tweaks/TransmogEX CONFIGURATIONS Release)
 set(bathroom_project "${CMAKE_CURRENT_SOURCE_DIR}/assets/TransmogEX_Bathroom")
 set(bathroom_archive "${CMAKE_CURRENT_BINARY_DIR}/bathroom/$<CONFIG>/TransmogEX_Bathroom.archive")
 set(TRANSMOGEX_WOLVENKIT
   "${CMAKE_CURRENT_SOURCE_DIR}/tools/WolvenKit.Console-10.0.0-beta.1/WolvenKit.CLI.exe"
   CACHE FILEPATH "WolvenKit Console executable for rebuilding the bathroom archive")
-set(TRANSMOGEX_ARCHIVE_PYTHON "${CMAKE_CURRENT_SOURCE_DIR}/.venv/Scripts/python.exe"
+set(TRANSMOGEX_ARCHIVE_PYTHON "${CMAKE_CURRENT_SOURCE_DIR}/tooling/.venv/Scripts/python.exe"
   CACHE FILEPATH "Python interpreter for the bathroom archive builder")
 if(EXISTS "${TRANSMOGEX_WOLVENKIT}" AND EXISTS "${TRANSMOGEX_ARCHIVE_PYTHON}")
   file(GLOB_RECURSE bathroom_sources CONFIGURE_DEPENDS "${bathroom_project}/source/raw/transmogex/*.json")
   file(GLOB apartment_icon_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/icons/*.png")
   file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/bathroom-sources.txt" CONTENT "${bathroom_sources};${apartment_icon_sources}\n")
   add_custom_command(OUTPUT "${bathroom_archive}"
-    COMMAND "${TRANSMOGEX_ARCHIVE_PYTHON}" "${bathroom_project}/build.py"
-      --wolvenkit "${TRANSMOGEX_WOLVENKIT}" build --output "${bathroom_archive}"
-    DEPENDS "${bathroom_project}/build.py" "${bathroom_project}/icon_atlas.py" "${bathroom_project}/render_icon_atlas.ps1"
+    COMMAND "${TRANSMOGEX_ARCHIVE_PYTHON}" -m transmogex_tooling.cli assets
+      --wolvenkit "${TRANSMOGEX_WOLVENKIT}" build --legacy
+      --output "${CMAKE_CURRENT_BINARY_DIR}/bathroom/$<CONFIG>"
+    DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/tooling/src/transmogex_tooling/archives.py"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tooling/src/transmogex_tooling/atlas.py"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tooling/uv.lock"
       "${CMAKE_CURRENT_BINARY_DIR}/bathroom-sources.txt" ${bathroom_sources} ${apartment_icon_sources}
     VERBATIM)
   add_custom_target(transmogex_bathroom_archive DEPENDS "${bathroom_archive}")
 endif()
 install(FILES "${bathroom_archive}" DESTINATION archive/pc/mod CONFIGURATIONS Release)
 install(FILES
-  compatibility/EquipmentEx/EquipmentEx.reds
-  compatibility/EquipmentEx/EquipmentEx.Global.reds
+  "${framework_mod}/r6/scripts/EquipmentEx/EquipmentEx.reds"
+  "${framework_mod}/r6/scripts/EquipmentEx/EquipmentEx.Global.reds"
   DESTINATION r6/scripts/EquipmentEx CONFIGURATIONS Release)
 
 if(BUILD_TESTING)
   if(EXISTS "${TRANSMOGEX_ARCHIVE_PYTHON}")
     add_test(NAME transmogex.bathroom_assets
-      COMMAND "${TRANSMOGEX_ARCHIVE_PYTHON}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/archive/verify_bathroom_assets.py")
+      COMMAND "${TRANSMOGEX_ARCHIVE_PYTHON}" "${CMAKE_CURRENT_SOURCE_DIR}/tooling/tests/verify_bathroom_assets.py")
     add_test(NAME transmogex.icon_atlas
-      COMMAND "${TRANSMOGEX_ARCHIVE_PYTHON}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/archive/verify_icon_atlas.py")
+      COMMAND "${TRANSMOGEX_ARCHIVE_PYTHON}" "${CMAKE_CURRENT_SOURCE_DIR}/tooling/tests/test_atlas.py")
   endif()
   find_program(TRANSMOGEX_LUA NAMES lua lua5.4 luajit)
   if(TRANSMOGEX_LUA)

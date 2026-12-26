@@ -1,5 +1,6 @@
 #include "LocationRegistry.hpp"
 #include "Utilities/Log.hpp"
+#include "Utilities/NativeFrame.hpp"
 
 #include <RED4ext/RED4ext.hpp>
 #include <RED4ext/RTTITypes.hpp>
@@ -43,7 +44,7 @@ Anchor ReadAnchor(Vector4 position, Quaternion rotation)
 	return {AnchorSource::Registry, {position.X, position.Y, position.Z}, {rotation.i, rotation.j, rotation.k, rotation.r}};
 }
 
-void Calibrate(IScriptable *, CStackFrame *frame, bool *result, const rtti::IType *)
+void Calibrate(IScriptable *, CStackFrame *frame, bool *result, Utilities::NativeCallContext)
 {
 	CName group, key;
 	bool hasPrompt{}, hasAnimation{};
@@ -65,7 +66,7 @@ void Calibrate(IScriptable *, CStackFrame *frame, bool *result, const rtti::ITyp
 	}
 }
 
-void Lookup(IScriptable *, CStackFrame *frame, bool *result, const rtti::IType *)
+void Lookup(IScriptable *, CStackFrame *frame, bool *result, Utilities::NativeCallContext)
 {
 	CName owner, group, key;
 	std::int32_t *kind{};
@@ -103,7 +104,7 @@ void Lookup(IScriptable *, CStackFrame *frame, bool *result, const rtti::IType *
 	}
 }
 
-void Keys(IScriptable *, CStackFrame *frame, DynArray<CName> *result, const rtti::IType *)
+void Keys(IScriptable *, CStackFrame *frame, DynArray<CName> *result, Utilities::NativeCallContext)
 {
 	CName owner, group;
 	Read(frame, owner, group);
@@ -124,7 +125,7 @@ void Keys(IScriptable *, CStackFrame *frame, DynArray<CName> *result, const rtti
 	}
 }
 
-void Add(IScriptable *, CStackFrame *frame, std::int32_t *result, const rtti::IType *)
+void Add(IScriptable *, CStackFrame *frame, std::int32_t *result, Utilities::NativeCallContext)
 {
 	CName owner, group, key, node, credential;
 	std::int32_t kind{};
@@ -144,7 +145,7 @@ void Add(IScriptable *, CStackFrame *frame, std::int32_t *result, const rtti::IT
 	}
 }
 
-void LogToiletTrace(IScriptable *, CStackFrame *frame, void *, const rtti::IType *)
+void LogToiletTrace(IScriptable *, CStackFrame *frame, void *, Utilities::NativeCallContext)
 {
 	CString trace;
 	Read(frame, trace);

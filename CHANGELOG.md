@@ -4,6 +4,8 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ## Unreleased
 
+- Add a two-plugin Cargo workspace for TransmogEX and Immersive Washroom, with separate redscript sources and game-mirrored runtime assets.
+- Cook the shared icon atlas and the Washroom archive through the uv CLI. Pillow preserves the atlas layout and tintable alpha masks.
 - Correct the 2.51 save-stream name getter ABI in the opt-in probe and trace each load attempt through Session/Ready. Save-specific recovery remains gated.
 
 ## 0.3.0-alpha.1 (2026-12-26)

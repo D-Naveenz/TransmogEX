@@ -1,6 +1,6 @@
-package.path = "scripts/cet/?.lua;" .. package.path
+package.path = "mod/TransmogEX/bin/x64/plugins/cyber_engine_tweaks/mods/TransmogEX/?.lua;" .. package.path
 for _, module in ipairs({ "init", "adapters", "clothing", "presets", "locations", "window" }) do
-    assert(loadfile("scripts/cet/" .. module .. ".lua"))
+    assert(loadfile("mod/TransmogEX/bin/x64/plugins/cyber_engine_tweaks/mods/TransmogEX/" .. module .. ".lua"))
 end
 
 local allowed = true
