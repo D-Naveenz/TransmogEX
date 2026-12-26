@@ -28,7 +28,7 @@ def run(cli, *args):
 def inputs():
     raw = PROJECT / "source" / "raw"
     resources = {}
-    for source in sorted(raw.rglob("*.json")):
+    for source in sorted((raw / "transmogex").rglob("*.json")):
         if source.name.endswith(".Material.json") and source.with_name(
             source.name.removesuffix(".Material.json") + ".glb"
         ).is_file():
@@ -38,8 +38,6 @@ def inputs():
         if header["WolvenKitVersion"] != WOLVENKIT_VERSION or header["DataType"] != "CR2W":
             raise ValueError(f"Export {source.relative_to(PROJECT)} as CR2W JSON with WolvenKit {WOLVENKIT_VERSION}")
         path = source.relative_to(raw).with_suffix("")
-        if not path.as_posix().startswith("transmogex/"):
-            raise ValueError(f"Runtime resources must use the transmogex depot namespace: {path}")
         if path.as_posix().lower() in resources:
             raise ValueError(f"Duplicate depot path: {path}")
         resources[path.as_posix().lower()] = (path, source)
@@ -60,11 +58,11 @@ def build(cli, destination):
             run(cli, "convert", "deserialize", source, "-o", target.parent)
             if not target.is_file() or target.stat().st_size == 0:
                 raise RuntimeError(f"WolvenKit did not produce {path}")
-        atlas, texture = generate_icons(REPOSITORY / "assets" / "icons", scratch / "icon-source")
+        atlas, textures = generate_icons(REPOSITORY / "assets" / "icons", scratch / "icon-source")
         icon_dir = depot / ICON_DEPOT.parent
         icon_dir.mkdir(parents=True, exist_ok=True)
         run(cli, "convert", "deserialize", atlas, "-o", icon_dir)
-        run(cli, "import", texture, "-o", icon_dir)
+        run(cli, "import", *textures, "-o", icon_dir)
         run(cli, "pack", depot, "-o", scratch)
         archive = scratch / f"{ARCHIVE_NAME}.archive"
         if not archive.is_file():
@@ -72,7 +70,8 @@ def build(cli, destination):
         listing = run(cli, "archiveinfo", archive, "-l")
         paths = (line.strip().replace("\\", "/").lower() for line in listing.splitlines())
         packed = {path for path in paths if path.startswith("transmogex/")}
-        expected = resources.keys() | {ICON_DEPOT.with_suffix(ext).as_posix() for ext in (".inkatlas", ".xbm")}
+        expected = resources.keys() | {ICON_DEPOT.with_suffix(".inkatlas").as_posix()}
+        expected.update((ICON_DEPOT.parent / texture.with_suffix(".xbm").name).as_posix() for texture in textures)
         if packed != expected:
             missing = ", ".join(sorted(expected - packed))
             unexpected = ", ".join(sorted(packed - expected))

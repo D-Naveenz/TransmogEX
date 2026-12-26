@@ -3,9 +3,10 @@ module TransmogEX.Locations
 import TransmogEX.Diagnostics.Info
 
 private enum CameraAxis {
-  Orbit = 0,
-  Height = 1,
-  Zoom = 2
+  Travel = 0,
+  Lift = 1,
+  Yaw = 2,
+  Pitch = 3
 }
 
 private class BathroomShot {
@@ -30,15 +31,18 @@ private class BathroomShot {
   private let declined: Bool;
   private let reclaimed: Bool;
   private let seatHandoffUntil: Float;
-  private let startOffset: Vector4;
-  private let view: Vector4;
+  private let initialForward: Vector4;
+  private let initialPitch: Float;
+  private let yaw: Float;
+  private let pitch: Float;
+  private let liftDrag: Float;
+  private let lookDrag: Vector2;
   private let actions: array<CName>;
   private let held: array<Bool>;
   private let tapped: array<Bool>;
   private let lastInputAt: Float;
   private let loggedInput: Bool;
   private let loggedObstruction: Bool;
-  private let loggedInvalidPose: Bool;
 
   public func Update(player: ref<PlayerPuppet>, enabled: Bool, toilet: Bool, opt seatRoot: Vector4, opt seatFacing: Quaternion,
     opt seatStarted: Bool, opt seatConfirmed: Bool) {
@@ -161,11 +165,14 @@ private class BathroomShot {
     this.UseWorldRenderLayer();
     this.aimPoint = target;
     this.initialPosition = position;
-    this.startOffset = position - target;
+    let direction = Vector4.Normalize(target - position);
+    this.initialForward = Vector4.Normalize(new Vector4(direction.X, direction.Y, 0.0, 0.0));
+    this.initialPitch = AsinF(ClampF(direction.Z, -1.0, 1.0));
     this.reclaimed = false;
     this.seatHandoffUntil = 0.0;
-    this.view = new Vector4(0.0, 0.0, 1.0, 0.0);
-    this.ApplyShot(position, target);
+    this.yaw = 0.0;
+    this.pitch = this.initialPitch;
+    this.ApplyShot(position, direction);
     this.camera.Activate(0.0, true);
     this.running = true;
     this.viewConfirmed = false;
@@ -173,27 +180,35 @@ private class BathroomShot {
     this.lastInputAt = now;
     this.loggedInput = false;
     this.loggedObstruction = false;
-    this.loggedInvalidPose = false;
     Info("BathroomCamera", "interaction camera cut requested");
   }
 
-  private func ApplyShot(position: Vector4, target: Vector4) {
+  private func ApplyShot(position: Vector4, direction: Vector4) {
     this.lastPosition = position;
     let localPosition = position - this.origin;
     localPosition.W = 1.0;
     this.camera.SetLocalPosition(localPosition);
-    this.camera.SetLocalOrientation(Quaternion.BuildFromDirectionVector(Vector4.Normalize(target - position), Vector4.UP()));
+    this.camera.SetLocalOrientation(Quaternion.BuildFromDirectionVector(direction, Vector4.UP()));
     this.camera.SetFOV(61.0);
   }
 
   protected cb func OnAction(action: ListenerAction, consumer: ListenerActionConsumer) -> Bool {
-    let index = ArrayFindFirst(this.actions, ListenerAction.GetName(action));
+    let name = ListenerAction.GetName(action);
+    let eventType = ListenerAction.GetType(action);
+    if Equals(eventType, gameinputActionType.RELATIVE_CHANGE) {
+      return this.OnMouseDelta(name, ListenerAction.GetValue(action), consumer);
+    }
+    let index = ArrayFindFirst(this.actions, name);
     if index < 0 {
       return false;
     }
-    let eventType = ListenerAction.GetType(action);
     if Equals(eventType, gameinputActionType.BUTTON_RELEASED) {
+      let wasHeld = this.held[index];
       this.held[index] = false;
+      if wasHeld && this.viewConfirmed && !this.InputBlocked() {
+        ListenerActionConsumer.Consume(consumer);
+        return true;
+      }
       return false;
     }
     if !this.viewConfirmed || this.InputBlocked() || NotEquals(eventType, gameinputActionType.BUTTON_PRESSED) {
@@ -201,6 +216,25 @@ private class BathroomShot {
     }
     this.held[index] = true;
     this.tapped[index] = true;
+    ListenerActionConsumer.Consume(consumer);
+    return true;
+  }
+
+  private func OnMouseDelta(name: CName, value: Float, consumer: ListenerActionConsumer) -> Bool {
+    let horizontal = Equals(name, n"TXEX_CameraMouseX");
+    if (!horizontal && NotEquals(name, n"TXEX_CameraMouseY")) || !this.viewConfirmed
+      || ArraySize(this.actions) == 0 || this.InputBlocked() {
+      return false;
+    }
+    if this.held[5] {
+      if horizontal {
+        this.lookDrag.X += value;
+      } else {
+        this.lookDrag.Y += value;
+      }
+    } else if this.held[4] && !horizontal {
+      this.liftDrag += value;
+    }
     ListenerActionConsumer.Consume(consumer);
     return true;
   }
@@ -228,6 +262,10 @@ private class BathroomShot {
       return;
     }
     this.lastInputAt = now;
+    let drag = this.lookDrag;
+    let lift = this.liftDrag;
+    this.lookDrag = new Vector2(0.0, 0.0);
+    this.liftDrag = 0.0;
     if this.InputBlocked() {
       let i = 0;
       while i < ArraySize(this.actions) {
@@ -239,57 +277,66 @@ private class BathroomShot {
     }
     let reset = this.tapped[6];
     this.tapped[6] = false;
-    let input = new Vector4(this.ReadButton(0) - this.ReadButton(1), this.ReadButton(2) - this.ReadButton(3),
-      this.ReadButton(5) - this.ReadButton(4), reset ? 1.0 : 0.0);
-    if input.X == 0.0 && input.Y == 0.0 && input.Z == 0.0 && !reset {
+    let advance = this.ReadButton(0) - this.ReadButton(1);
+    let strafe = this.ReadButton(3) - this.ReadButton(2);
+    if advance == 0.0 && strafe == 0.0 && lift == 0.0 && drag.X == 0.0 && drag.Y == 0.0 && !reset {
       return;
     }
-    let target = this.aimPoint;
     if reset {
-      this.view = new Vector4(0.0, 0.0, 1.0, 0.0);
-      this.ApplyShot(this.initialPosition, target);
+      this.yaw = 0.0;
+      this.pitch = this.initialPitch;
+      this.ApplyShot(this.initialPosition, Vector4.Normalize(this.aimPoint - this.initialPosition));
       this.visibleAfter = now + 0.12;
       return;
     }
-    let orbit = input.X == 0.0 ? this.view.X
-      : devices.TXEX_AdvanceInteractionCamera(EnumInt(CameraAxis.Orbit), this.view.X, input.X, elapsed);
-    let height = input.Y == 0.0 ? this.view.Y
-      : devices.TXEX_AdvanceInteractionCamera(EnumInt(CameraAxis.Height), this.view.Y, input.Y, elapsed);
-    let zoom = input.Z == 0.0 ? this.view.Z
-      : devices.TXEX_AdvanceInteractionCamera(EnumInt(CameraAxis.Zoom), this.view.Z, input.Z, elapsed);
-    let base = this.startOffset;
-    let sine = SinF(orbit);
-    let cosine = CosF(orbit);
-    let offset = new Vector4(
-      (base.X * cosine - base.Y * sine) * zoom,
-      (base.X * sine + base.Y * cosine) * zoom,
-      base.Z * zoom + height, 0.0);
-    let position = target + offset;
-    let radius = offset.X * offset.X + offset.Y * offset.Y;
-    let step = this.ViewDistance(this.lastPosition, position);
-    // Reject collapsed, non-finite, or discontinuous poses before raycasts or camera writes.
-    if !(radius >= 0.45 * 0.45 && radius <= 2.30 * 2.30 && step <= 0.35) {
-      if !this.loggedInvalidPose {
-        this.loggedInvalidPose = true;
-        Info("BathroomCamera", s"discarded invalid camera step; orbit \(orbit), height \(height), zoom \(zoom), distance \(step)");
+
+    let yaw = devices.TXEX_AdvanceInteractionCamera(EnumInt(CameraAxis.Yaw), this.yaw, drag.X, elapsed);
+    let pitch = devices.TXEX_AdvanceInteractionCamera(EnumInt(CameraAxis.Pitch), this.pitch, drag.Y, elapsed);
+    let base = this.initialForward;
+    let cosine = CosF(yaw);
+    let sine = SinF(yaw);
+    let forward = new Vector4(base.X * cosine + base.Y * sine, base.Y * cosine - base.X * sine, 0.0, 0.0);
+    let right = new Vector4(forward.Y, -forward.X, 0.0, 0.0);
+    let direction = forward * CosF(pitch) + Vector4.UP() * SinF(pitch);
+    let speed = devices.TXEX_AdvanceInteractionCamera(EnumInt(CameraAxis.Travel), 0.0, 1.0, elapsed);
+    let planar = forward * advance + right * strafe;
+    let offset = planar * (speed / MaxF(1.0, Vector4.Length(planar)));
+    offset.Z = devices.TXEX_AdvanceInteractionCamera(EnumInt(CameraAxis.Lift), 0.0, lift, elapsed);
+    let position = this.lastPosition + offset;
+    if !(this.ViewDistance(this.aimPoint, position) <= 2.80 && Vector4.Length(offset) <= 0.35) {
+      position = this.lastPosition;
+    } else if Vector4.Length(offset) > 0.0 && !this.HasTravelClearance(position, offset) {
+      position = this.lastPosition;
+      if !this.loggedObstruction {
+        this.loggedObstruction = true;
+        Info("BathroomCamera", "camera movement stopped by room geometry");
       }
+    }
+    if this.ViewDistance(this.lastPosition, position) == 0.0 && yaw == this.yaw && pitch == this.pitch {
       return;
     }
-    let side = Vector4.Normalize(new Vector4(offset.Y, -offset.X, 0.0, 0.0));
-    if this.HasClearView(target, side, position) {
-      this.view = new Vector4(orbit, height, zoom, 0.0);
-      this.ApplyShot(position, target);
-      this.visibleAfter = now + 0.12;
-      if !this.loggedInput {
-        this.loggedInput = true;
-        Info("BathroomCamera", s"applied an Interaction Camera game action; position (\(position.X), \(position.Y), \(position.Z))");
-      }
-    } else if !this.loggedObstruction {
-      this.loggedObstruction = true;
-      Info("BathroomCamera", "camera movement stopped by room geometry");
+    this.yaw = yaw;
+    this.pitch = pitch;
+    this.ApplyShot(position, direction);
+    this.visibleAfter = now + 0.12;
+    if !this.loggedInput {
+      this.loggedInput = true;
+      Info("BathroomCamera", s"applied an Interaction Camera game action; position (\(position.X), \(position.Y), \(position.Z))");
     }
   }
 
+  private func HasTravelClearance(position: Vector4, offset: Vector4) -> Bool {
+    let spatial = GameInstance.GetSpatialQueriesSystem(this.game);
+    let trace: TraceResult;
+    let forward = Vector4.Normalize(offset);
+    let edge = position + forward * 0.10;
+    let right = new Vector4(forward.Y, -forward.X, 0.0, 0.0) * 0.10;
+    let up = new Vector4(0.0, 0.0, 0.10, 0.0);
+    return !spatial.SyncRaycastByCollisionGroup(this.lastPosition, edge, n"Static", trace, true, false)
+      && !spatial.SyncRaycastByCollisionGroup(this.lastPosition + right, edge + right, n"Static", trace, true, false)
+      && !spatial.SyncRaycastByCollisionGroup(this.lastPosition - right, edge - right, n"Static", trace, true, false)
+      && !spatial.SyncRaycastByCollisionGroup(this.lastPosition + up, edge + up, n"Static", trace, true, false);
+  }
   private func UseWorldRenderLayer() {
     if StatusEffectSystem.ObjectHasStatusEffectWithTag(this.owner, n"Cyberspace")
       || StatusEffectSystem.ObjectHasStatusEffectWithTag(this.owner, n"CyberspacePresence") {
@@ -371,9 +418,11 @@ private class BathroomShot {
     if ArraySize(this.actions) != 0 {
       return;
     }
-    this.actions = [n"TXEX_CameraOrbitLeft", n"TXEX_CameraOrbitRight", n"TXEX_CameraRaise", n"TXEX_CameraLower",
-      n"TXEX_CameraZoomIn", n"TXEX_CameraZoomOut", n"TXEX_CameraReset"];
-    let labels = ["Orbit left", "Orbit right", "Raise", "Lower", "Zoom in", "Zoom out", "Reset camera"];
+    this.actions = [n"TXEX_CameraForward", n"TXEX_CameraBack", n"TXEX_CameraLeft", n"TXEX_CameraRight",
+      n"TXEX_CameraLiftDrag", n"TXEX_CameraLookDrag", n"TXEX_CameraReset"];
+    let labels = ["Forward", "Back", "Strafe left", "Strafe right", "Drag to raise or lower", "Drag to look", "Reset camera"];
+    this.owner.RegisterInputListener(this, n"TXEX_CameraMouseX");
+    this.owner.RegisterInputListener(this, n"TXEX_CameraMouseY");
     let ui = GameInstance.GetUISystem(this.game);
     let index = 0;
     while index < ArraySize(this.actions) {
@@ -407,6 +456,8 @@ private class BathroomShot {
     ArrayClear(this.actions);
     ArrayClear(this.held);
     ArrayClear(this.tapped);
+    this.lookDrag = new Vector2(0.0, 0.0);
+    this.liftDrag = 0.0;
   }
 
   private func Now() -> Float = EngineTime.ToFloat(GameInstance.GetSimTime(this.game));

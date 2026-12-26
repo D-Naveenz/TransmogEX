@@ -27,7 +27,11 @@ The feature reads `IsNudityAllowed()` at readiness and main-menu character creat
 
 ## Apartment fixture evidence
 
+Interaction Camera uses the game’s stock `MouseX`, `MouseY`, `PhotoMode_MouseMove`, and `PhotoMode_MouseRotation` mappings from the local 2.51 input configuration. TransmogEX registers its actions in Exploration and InteractionActions and only handles them while it owns the bathroom shot. The live workspot still needs verification for mouse delivery, movement isolation, and callback cleanup.
+
 ### Apartment device icons
+
+The local 2.51 `mappin_icons.inkatlas` export uses separate 2160p, 1080p, and 720p textures. The decoded shower and mirror tiles are 64, 32, and 22 pixels across, respectively. TransmogEX now uses those tile sizes, UV-based bounds, and the same slot order for its custom glyphs. The native textures serve as local references. The player confirmed in game that the wardrobe preset icon now matches the other prompt icons in size. Some fine detail is lost at the tested rendering resolution. Icon detail refinement is deferred, and the other resolution tiers still need visual checks.
 
 The bathroom archive supplies a single atlas with toilet, towel rack, and preset sprites. TweakXL loads namespaced UI icon and caption records. TransmogEX uses the existing cyan world marker controller for its own pins. The December 26 H10 captures showed oversized glyphs and a toilet pin inside the tank. The revised atlas halves the glyph size inside each tile. Device pins now use 11 m on approach and 12.5 m on departure, with through-wall visibility bounded by the registered fixture footprint and floor. The toilet pin sits forward of the fixture origin, and pins stay visible when the prompt opens and hide after an action is selected. The optional trigger hand retains the 5.5 m and 6 m thresholds. The marker code registers only TransmogEX toilet and towel rack device pins. Doorway and exterior threshold visibility, toilet placement, interaction hiding, and both wardrobe HUD paths still need an in-game check.
 

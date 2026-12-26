@@ -4,23 +4,17 @@
 		<button id="IK_Z" />
 		<button id="IK_Pad_Y_TRIANGLE" />
 	</mapping>
-	<mapping name="TXEX_CameraOrbitLeft_Button" type="Button">
-		<button id="IK_Left" />
+	<mapping name="TXEX_CameraForward_Button" type="Button">
+		<button id="IK_W" />
 	</mapping>
-	<mapping name="TXEX_CameraOrbitRight_Button" type="Button">
-		<button id="IK_Right" />
+	<mapping name="TXEX_CameraBack_Button" type="Button">
+		<button id="IK_S" />
 	</mapping>
-	<mapping name="TXEX_CameraRaise_Button" type="Button">
-		<button id="IK_Up" />
+	<mapping name="TXEX_CameraLeft_Button" type="Button">
+		<button id="IK_A" />
 	</mapping>
-	<mapping name="TXEX_CameraLower_Button" type="Button">
-		<button id="IK_Down" />
-	</mapping>
-	<mapping name="TXEX_CameraZoomIn_Button" type="Button">
-		<button id="IK_PageUp" />
-	</mapping>
-	<mapping name="TXEX_CameraZoomOut_Button" type="Button">
-		<button id="IK_PageDown" />
+	<mapping name="TXEX_CameraRight_Button" type="Button">
+		<button id="IK_D" />
 	</mapping>
 	<mapping name="TXEX_CameraReset_Button" type="Button">
 		<button id="IK_Home" />
@@ -29,22 +23,26 @@
 		<action name="TXEX_EditOutfit" map="TXEX_EditOutfit_Button" priority="-1" />
 	</context>
 	<context name="Exploration" append="true">
-		<action name="TXEX_CameraOrbitLeft" map="TXEX_CameraOrbitLeft_Button" priority="-1" />
-		<action name="TXEX_CameraOrbitRight" map="TXEX_CameraOrbitRight_Button" priority="-1" />
-		<action name="TXEX_CameraRaise" map="TXEX_CameraRaise_Button" priority="-1" />
-		<action name="TXEX_CameraLower" map="TXEX_CameraLower_Button" priority="-1" />
-		<action name="TXEX_CameraZoomIn" map="TXEX_CameraZoomIn_Button" priority="-1" />
-		<action name="TXEX_CameraZoomOut" map="TXEX_CameraZoomOut_Button" priority="-1" />
+		<action name="TXEX_CameraForward" map="TXEX_CameraForward_Button" priority="-1" />
+		<action name="TXEX_CameraBack" map="TXEX_CameraBack_Button" priority="-1" />
+		<action name="TXEX_CameraLeft" map="TXEX_CameraLeft_Button" priority="-1" />
+		<action name="TXEX_CameraRight" map="TXEX_CameraRight_Button" priority="-1" />
+		<action name="TXEX_CameraMouseX" map="MouseX" priority="-1" />
+		<action name="TXEX_CameraMouseY" map="MouseY" priority="-1" />
+		<action name="TXEX_CameraLiftDrag" map="PhotoMode_MouseMove" priority="-1" />
+		<action name="TXEX_CameraLookDrag" map="PhotoMode_MouseRotation" priority="-1" />
 		<action name="TXEX_CameraReset" map="TXEX_CameraReset_Button" priority="-1" />
 		<action name="TXEX_LeaveToilet" map="back" priority="-1" />
 	</context>
 	<context name="InteractionActions" append="true">
-		<action name="TXEX_CameraOrbitLeft" map="TXEX_CameraOrbitLeft_Button" priority="-1" />
-		<action name="TXEX_CameraOrbitRight" map="TXEX_CameraOrbitRight_Button" priority="-1" />
-		<action name="TXEX_CameraRaise" map="TXEX_CameraRaise_Button" priority="-1" />
-		<action name="TXEX_CameraLower" map="TXEX_CameraLower_Button" priority="-1" />
-		<action name="TXEX_CameraZoomIn" map="TXEX_CameraZoomIn_Button" priority="-1" />
-		<action name="TXEX_CameraZoomOut" map="TXEX_CameraZoomOut_Button" priority="-1" />
+		<action name="TXEX_CameraForward" map="TXEX_CameraForward_Button" priority="-1" />
+		<action name="TXEX_CameraBack" map="TXEX_CameraBack_Button" priority="-1" />
+		<action name="TXEX_CameraLeft" map="TXEX_CameraLeft_Button" priority="-1" />
+		<action name="TXEX_CameraRight" map="TXEX_CameraRight_Button" priority="-1" />
+		<action name="TXEX_CameraMouseX" map="MouseX" priority="-1" />
+		<action name="TXEX_CameraMouseY" map="MouseY" priority="-1" />
+		<action name="TXEX_CameraLiftDrag" map="PhotoMode_MouseMove" priority="-1" />
+		<action name="TXEX_CameraLookDrag" map="PhotoMode_MouseRotation" priority="-1" />
 		<action name="TXEX_CameraReset" map="TXEX_CameraReset_Button" priority="-1" />
 		<action name="TXEX_LeaveToilet" map="back" priority="-1" />
 	</context>
@@ -54,31 +52,31 @@
 	<acceptedEvents action="TXEX_LeaveToilet">
 		<event name="BUTTON_RELEASED" />
 	</acceptedEvents>
-	<acceptedEvents action="TXEX_CameraOrbitLeft">
+	<acceptedEvents action="TXEX_CameraForward">
 		<event name="BUTTON_PRESSED" />
 		<event name="BUTTON_RELEASED" />
 	</acceptedEvents>
-	<acceptedEvents action="TXEX_CameraOrbitRight">
+	<acceptedEvents action="TXEX_CameraBack">
 		<event name="BUTTON_PRESSED" />
 		<event name="BUTTON_RELEASED" />
 	</acceptedEvents>
-	<acceptedEvents action="TXEX_CameraRaise">
+	<acceptedEvents action="TXEX_CameraLeft">
 		<event name="BUTTON_PRESSED" />
 		<event name="BUTTON_RELEASED" />
 	</acceptedEvents>
-	<acceptedEvents action="TXEX_CameraLower">
-		<event name="BUTTON_PRESSED" />
-		<event name="BUTTON_RELEASED" />
-	</acceptedEvents>
-	<acceptedEvents action="TXEX_CameraZoomIn">
-		<event name="BUTTON_PRESSED" />
-		<event name="BUTTON_RELEASED" />
-	</acceptedEvents>
-	<acceptedEvents action="TXEX_CameraZoomOut">
+	<acceptedEvents action="TXEX_CameraRight">
 		<event name="BUTTON_PRESSED" />
 		<event name="BUTTON_RELEASED" />
 	</acceptedEvents>
 	<acceptedEvents action="TXEX_CameraReset">
+		<event name="BUTTON_PRESSED" />
+		<event name="BUTTON_RELEASED" />
+	</acceptedEvents>
+	<acceptedEvents action="TXEX_CameraLiftDrag">
+		<event name="BUTTON_PRESSED" />
+		<event name="BUTTON_RELEASED" />
+	</acceptedEvents>
+	<acceptedEvents action="TXEX_CameraLookDrag">
 		<event name="BUTTON_PRESSED" />
 		<event name="BUTTON_RELEASED" />
 	</acceptedEvents>

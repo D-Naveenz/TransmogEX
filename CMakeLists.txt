@@ -72,7 +72,7 @@ set(TRANSMOGEX_WOLVENKIT
 set(TRANSMOGEX_ARCHIVE_PYTHON "${CMAKE_CURRENT_SOURCE_DIR}/.venv/Scripts/python.exe"
   CACHE FILEPATH "Python interpreter for the bathroom archive builder")
 if(EXISTS "${TRANSMOGEX_WOLVENKIT}" AND EXISTS "${TRANSMOGEX_ARCHIVE_PYTHON}")
-  file(GLOB_RECURSE bathroom_sources CONFIGURE_DEPENDS "${bathroom_project}/source/raw/*.json")
+  file(GLOB_RECURSE bathroom_sources CONFIGURE_DEPENDS "${bathroom_project}/source/raw/transmogex/*.json")
   file(GLOB apartment_icon_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/icons/*.png")
   file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/bathroom-sources.txt" CONTENT "${bathroom_sources};${apartment_icon_sources}\n")
   add_custom_command(OUTPUT "${bathroom_archive}"

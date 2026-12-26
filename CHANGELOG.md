@@ -4,6 +4,10 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ## Unreleased
 
+- Fly Interaction Camera with WASD for horizontal movement, left mouse drag for height, and right mouse drag to turn the camera in place.
+
+- Give the custom bathroom icons separate 2160p, 1080p, and 720p textures with the same tile sizes as the stock shower and mirror icons.
+
 - Scale down custom glyphs, place the toilet pin over the seat, and let device pins show through nearby apartment walls. Keep a device pin visible while browsing its prompt and hide it when an action starts.
 
 - Add longer-range toilet and towel rack icons at their fixtures. Show the short-range hand at the prompt trigger only when **Show prompt trigger markers** is enabled in CET.

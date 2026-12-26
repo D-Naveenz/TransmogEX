@@ -597,6 +597,7 @@ FodyWeavers.xsd
 /tools/WolvenKit.Console-10.0.0-beta.1/
 /assets/TransmogEX_Bathroom/.projectFiles/
 /assets/TransmogEX_Bathroom/layout.xml
+/assets/TransmogEX_Bathroom/authoring/*.blend1
 /assets/TransmogEX_Bathroom/packed/
 /assets/TransmogEX_Bathroom/reference/
 /assets/TransmogEX_Bathroom/source/archive/

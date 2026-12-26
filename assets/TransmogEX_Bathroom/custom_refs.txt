@@ -1,0 +1,2 @@
+transmogex\ui\apartment_icons.inkatlas
+transmogex\ui\apartment_icons.xbm
