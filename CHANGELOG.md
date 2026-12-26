@@ -4,7 +4,7 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ## Unreleased
 
-- Scale down custom glyphs, place the toilet pin over the seat, and let device pins show through nearby apartment walls. Hide a device pin while its prompt or interaction is active.
+- Scale down custom glyphs, place the toilet pin over the seat, and let device pins show through nearby apartment walls. Keep a device pin visible while browsing its prompt and hide it when an action starts.
 
 - Add longer-range toilet and towel rack icons at their fixtures. Show the short-range hand at the prompt trigger only when **Show prompt trigger markers** is enabled in CET.
 - Use the changing-room icon for physical wardrobe preset rows, including **Take off clothes**. Build all three icons into the bathroom archive from the source PNGs.

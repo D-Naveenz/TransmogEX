@@ -109,6 +109,8 @@ public class ApartmentDevices extends ScriptableSystem {
   private let fixtures: array<ref<LocationInfo>>;
   private let handles: array<EntityID>;
   private let useMarkers: array<ref<ApartmentUseMarker>>;
+  private let activatedDevice: wref<LocationInfo>;
+  private let activatedDeviceUntil: Float;
   private let refreshFixtures: Bool;
   private let focused: ref<LocationInfo>;
   private let redressAvailable: Bool;
@@ -343,7 +345,7 @@ public class ApartmentDevices extends ScriptableSystem {
         let anchor = fixture.position;
         if fixture.kind == 3 {
           anchor += Quaternion.GetForward(fixture.orientation) * 0.60;
-          anchor.Z = fixture.position.Z + 0.56;
+          anchor.Z = fixture.position.Z + 0.68;
           anchor.W = 1.0;
         }
         if Vector4.Distance(position, anchor) < 11.0 && this.ShowDeviceMarker(fixture, position) {
@@ -359,7 +361,7 @@ public class ApartmentDevices extends ScriptableSystem {
   }
 
   private func ShowDeviceMarker(fixture: ref<LocationInfo>, position: Vector4) -> Bool {
-    if this.focused == fixture && ArraySize(this.hub.choices) > 0 && !this.NativePromptActive() {
+    if this.activatedDevice == fixture && this.SeatTime() < this.activatedDeviceUntil {
       return false;
     }
     if fixture.kind == 3 {
@@ -395,6 +397,12 @@ public class ApartmentDevices extends ScriptableSystem {
     return position.X >= minX - margin && position.X <= maxX + margin
       && position.Y >= minY - margin && position.Y <= maxY + margin
       && position.Z >= floor - 0.8 && position.Z <= floor + 2.0;
+  }
+
+  private func MarkDeviceAction(fixture: ref<LocationInfo>) {
+    // Cover instant actions and the gap before a queued flush starts.
+    this.activatedDevice = fixture;
+    this.activatedDeviceUntil = this.SeatTime() + 0.35;
   }
 
   private func EnsureUseMarker(mappins: ref<MappinSystem>, fixture: ref<LocationInfo>, position: Vector4, icon: TweakDBID, debug: Bool) {
@@ -1332,6 +1340,7 @@ public class ApartmentDevices extends ScriptableSystem {
     let configuredIndex = this.cursor - (ArraySize(this.hub.choices) - ArraySize(this.configuredRows));
     if configuredIndex >= 0 && configuredIndex < ArraySize(this.configuredRows) {
       this.configuredRows[configuredIndex].Select(this.promptPlayer, this.focused);
+      this.MarkDeviceAction(this.focused);
       this.BuildPrompt();
       this.RefreshPrompt();
     } else if this.focused.kind == 3 {
@@ -1339,6 +1348,7 @@ public class ApartmentDevices extends ScriptableSystem {
       if IsDefined(target) && this.cursor == 1 {
         let state = target.toilet.GetDevicePS();
         if IsDefined(state) && state.TXEX_QueueFlush(this.promptPlayer) {
+          this.MarkDeviceAction(this.focused);
           target.used = true;
           this.BuildPrompt();
           this.RefreshPrompt();
@@ -1348,6 +1358,9 @@ public class ApartmentDevices extends ScriptableSystem {
       }
     } else {
       this.redressRequested = this.redressAvailable;
+      if this.redressRequested {
+        this.MarkDeviceAction(this.focused);
+      }
     }
     ListenerActionConsumer.Consume(consumer);
     return true;
@@ -1404,6 +1417,8 @@ public class ApartmentDevices extends ScriptableSystem {
     this.BuildPrompt();
     this.redressAvailable = false;
     this.redressRequested = false;
+    this.activatedDevice = null;
+    this.activatedDeviceUntil = 0.0;
     this.ClearMarkers();
     this.ClearUseMarkers();
     this.RestoreNativeFlushPrompts();
