@@ -2,8 +2,6 @@
 
 use red4ext_rs::{Plugin, SdkEnv, SemVer, U16CStr, internal, wcstr};
 
-#[path = "../../support/archive.rs"]
-mod archive;
 #[path = "../../support/loader.rs"]
 mod loader;
 
@@ -41,7 +39,6 @@ unsafe extern "C" fn Main(
     unsafe {
         loader::main::<Washroom>(handle, reason, sdk, |api| {
             txex_register_washroom(handle, api, advance_camera);
-            archive::queue::<Washroom>(handle);
         })
     }
 }

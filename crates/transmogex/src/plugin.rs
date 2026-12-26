@@ -4,8 +4,6 @@ use red4ext_rs::{Plugin, SdkEnv, SemVer, U16CStr, internal, wcstr};
 
 use crate::save_source::{self, SaveSourceCallbacks};
 
-#[path = "../../support/archive.rs"]
-mod archive;
 #[path = "../../support/loader.rs"]
 mod loader;
 
@@ -45,7 +43,6 @@ unsafe extern "C" fn Main(
     unsafe {
         loader::main::<Framework>(handle, reason, sdk, |api| {
             txex_register_framework(handle, api, save_source::callbacks());
-            archive::queue::<Framework>(handle);
         })
     }
 }

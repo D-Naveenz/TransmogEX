@@ -25,7 +25,7 @@ Resolve `OutfitSystem.GetInstance(game)` after `Session/Ready`. `GetOutfits()`, 
 
 The workspace uses the `red4ext-rs` fork at `6f3141eae55d` and its nested SDK at `a34f0ad0a9e4`. The comparison build uses SDK `f9b8e142ef2c`. The two SDK headers use different source types for the unused fourth native-handler argument, so the build uses each header's matching signature. The SDK comparison and offline script assembly are verified. Runtime callback delivery and detach ordering need the user-launched probe.
 
-Installed ArchiveXL 1.29.4 logged the successful mount of `red4ext/plugins/mod_settings/ModSettings.archive` on December 26, 2026. Its pinned registration API supports an explicit file beside a plugin. The uv stage can exercise that layout for both DLLs. Verify both project mounts and resource availability in the same launch before choosing it for the public package. [ArchiveXL registration support](https://github.com/psiberx/cp2077-archive-xl/blob/v1.29.4/support/red4ext/ArchiveXL.hpp)
+Installed ArchiveXL 1.29.4 logged the successful mount of `red4ext/plugins/mod_settings/ModSettings.archive` on December 26, 2026. TransmogEX's own attempt to register adjacent archives on December 27 hit a missing engine string-constructor address in the pinned Rust SDK. The current stage uses `archive/pc/mod/` for both archives. [Probe launch evidence](evidence/rust-cutover-probe.md#runtime-verification) · [ArchiveXL registration support](https://github.com/psiberx/cp2077-archive-xl/blob/v1.29.4/support/red4ext/ArchiveXL.hpp)
 
 ## Default underwear removal
 

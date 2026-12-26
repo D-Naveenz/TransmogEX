@@ -11,8 +11,10 @@ This probe packages both project DLLs and scripts for Cyberpunk 2077 2.51. It ad
 
 ## Runtime verification
 
-The first probe uses ArchiveXL 1.29.4 registration for one archive beside each plugin. The game should log both mounts before the core and Washroom resources are exercised. It should compile both adjacent script trees in the same launch. The probe records load attempts and keeps save recovery disabled.
+On December 27, 2026, the 01:50:41 RED4ext log for Cyberpunk 2077 2.51 reported both DLLs loaded and ArchiveXL 1.29.4 available. The first probe then stopped at startup when Immersive Washroom's adjacent archive registration called `RedString::from(&str)`. The resolver dialog reported `2065762423` (`0x7B210877`). The nested SDK at `a34f0ad0a9e4` identifies it as `CString_ctor_span`, and the installed 2.51 address map does not contain it. [Upstream 2.51 address-map findings](https://github.com/wopss/RED4ext/issues/171)
+
+The revised probe places both archives in `archive/pc/mod/` and removes the RTTI archive registration from both DLLs. Each DLL still registers its adjacent script tree. The probe records load attempts with save recovery disabled.
 
 Compare `wardrobe_detach_candidate`, `session_ending`, and the save-source records when leaving a session and loading another save. Check that the outgoing detach appears once and the next restored session consumes only its own fingerprint. Existing data shows that a successful stream read can precede a failed world restore. [2.51 save-stream investigation](2.51-save-stream.md)
 
-Live DLL loading, archive mounting, and callback ordering are pending the first game launch with the probe. Apartment area boundaries and the Washroom standby behavior require a separate runtime check after the first cutover.
+Startup through redscript compilation, resource availability, and callback ordering are pending a launch with the revised probe. Apartment area boundaries and the Washroom standby behavior require a separate runtime check after the first cutover.

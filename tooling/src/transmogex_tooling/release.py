@@ -116,7 +116,6 @@ def add_file(source: Path, destination: Path, claimed: set[str], stage: Path) ->
 
 def stage(
     binaries: Path, destination: Path, wolvenkit: Path, *, symbols: bool = True,
-    plugin_archives: bool = False,
 ) -> Path:
     """Create a fresh stage and combine the independently owned mod inputs."""
     version()
@@ -149,7 +148,7 @@ def stage(
             for file in declarations:
                 add_file(file, plugin / "Scripts" / file.relative_to(scripts), claimed, game)
             add_file(binaries / f"{name}.dll", plugin / f"{name}.dll", claimed, game)
-            archive_dir = plugin if plugin_archives else game / "archive" / "pc" / "mod"
+            archive_dir = game / "archive" / "pc" / "mod"
             add_file(archive, archive_dir / archive.name, claimed, game)
             licenses = {
                 "LICENSE.txt": ROOT / "LICENSE.txt",

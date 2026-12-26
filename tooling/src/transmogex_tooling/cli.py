@@ -44,7 +44,6 @@ def main() -> None:
         output.add_argument("--binaries", type=Path, default=release.artifact_directory("release"))
         output.add_argument("--wolvenkit", type=Path, default=archives.DEFAULT_CLI)
         output.add_argument("--stage-dir", type=Path, default=release.ROOT / "dist" / "staging")
-        output.add_argument("--plugin-archives", action="store_true", help="Stage archives beside the DLLs for the ArchiveXL check")
         if command == "package":
             output.add_argument("--output", type=Path, default=release.ROOT / "dist" / "releases")
             output.add_argument("--expected-version")
@@ -81,7 +80,6 @@ def main() -> None:
             staged = release.stage(
                 args.binaries.resolve(), args.stage_dir, args.wolvenkit,
                 symbols=not getattr(args, "debug", False),
-                plugin_archives=args.plugin_archives,
             )
             if args.command == "package":
                 print(release.package(staged, args.output, expected_version=args.expected_version))

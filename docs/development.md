@@ -12,7 +12,7 @@ uv run --project tooling --locked transmogex build --profile release
 uv run --project tooling --locked transmogex stage
 ```
 
-The workspace builds `TransmogEX.dll` and `ImmersiveWashroom.dll`. The stage merges `mod/TransmogEX/` and `mod/ImmersiveWashroom/` and copies each tree under `reds/` to the matching plugin's `Scripts/` directory. Use `--plugin-archives` to test ArchiveXL registration from each DLL's directory. The default stage uses `archive/pc/mod/`. Use `--probe` on a development build to observe source fingerprints with save recovery disabled.
+The workspace builds `TransmogEX.dll` and `ImmersiveWashroom.dll`. The stage merges `mod/TransmogEX/` and `mod/ImmersiveWashroom/`, copies each tree under `reds/` to the matching plugin's `Scripts/` directory, and puts both archives in `archive/pc/mod/`. Use `--probe` on a development build to observe source fingerprints with save recovery disabled.
 
 `transmogex package` builds the ZIP from a fresh Release stage with its SHA-256 sidecar. Update `VERSION` and the Cargo workspace version together when preparing a version PR. Keep the matching Release PDBs from the Cargo output directory alongside the test artifacts.
 

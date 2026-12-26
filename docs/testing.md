@@ -31,9 +31,9 @@ Run the stock diagnostic with Equipment-EX 1.3.3 and omit `PresetMigration.reds`
 
 ### Two-plugin Rust probe
 
-Build a probe with `transmogex build --profile release --probe` and stage it with `transmogex stage --plugin-archives` from the uv environment. Use an isolated deployment and disposable saves. A replacement must clear the old loose TransmogEX scripts or retire the old mod-manager deployment so only the staged declarations are compiled.
+Build a probe with `transmogex build --profile release --probe` and stage it with `transmogex stage` from the uv environment. Use an isolated deployment and disposable saves. A replacement must clear the old loose TransmogEX scripts or retire the old mod-manager deployment so only the staged declarations are compiled.
 
-Confirm the game's RED4ext log records both DLLs, the redscript log records successful compilation, and ArchiveXL reports both project archives when testing adjacent placement. Load one disposable save, Quickload or directly switch to another save, and then return to the main menu. Compare the native candidate `wardrobe_detach_candidate` with `session_ending` and the next save-stream attempt in the same launch. The candidate must fire once for the outgoing Wardrobe, and the next restored session must retain the corresponding fingerprint. The probe observes provenance with recovery disabled.
+Confirm the game's RED4ext log records both DLLs and the redscript log records successful compilation. In a disposable save with H10 accessible, check that the bathroom interaction icons and camera are available. Quickload or directly switch to another save, and then return to the main menu. Compare the native candidate `wardrobe_detach_candidate` with `session_ending` and the next save-stream attempt in the same launch. The candidate must fire once for the outgoing Wardrobe, and the next restored session must retain the corresponding fingerprint. The probe observes provenance with recovery disabled.
 
 ### Game feature coverage
 
