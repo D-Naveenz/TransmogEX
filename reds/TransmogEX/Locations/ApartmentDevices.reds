@@ -153,6 +153,9 @@ public class ApartmentDevices extends ScriptableSystem {
   private let seatRoot: Vector4;
   private let nativePromptVisible: Bool;
   private let promptRendered: Bool;
+  private let washroomPresenceReady: Bool;
+  private let washroomApartment: CName;
+  private let hasExternalFixtures: Bool;
   private let flushTargets: array<ref<ApartmentFlushTarget>>;
 
   public static func OutfitIcon() -> TweakDBID {
@@ -204,13 +207,21 @@ public class ApartmentDevices extends ScriptableSystem {
     if !IsDefined(locations) || !IsDefined(entities) || !entities.IsReady() || !IsDefined(player) {
       return;
     }
-    if !this.toiletsEnabled {
+    let sampled = locations.HasApartmentPresenceSample();
+    let apartment = locations.GetCurrentApartment();
+    if sampled && (!this.washroomPresenceReady || NotEquals(apartment, this.washroomApartment)) {
+      Info("Locations", IsNameValid(apartment) ? s"washroom active apartment=\(apartment)" : "washroom standby");
+    }
+    this.washroomPresenceReady = sampled;
+    this.washroomApartment = apartment;
+    if !this.toiletsEnabled && this.HasActiveApartmentWork() {
       this.toiletsEnabled = this.CheckSeatAssets();
     }
     if this.refreshFixtures && !this.HasPendingSeat() {
       this.ClearMarkers();
       this.ClearUseMarkers();
       ArrayClear(this.fixtures);
+      this.hasExternalFixtures = false;
       this.refreshFixtures = false;
     }
     if ArraySize(this.fixtures) == 0 {
@@ -226,6 +237,7 @@ public class ApartmentDevices extends ScriptableSystem {
           let fixture = definition.ResolveLocation(locations);
           if IsDefined(fixture) {
             ArrayPush(this.fixtures, fixture);
+            this.hasExternalFixtures = true;
           }
         }
       }
@@ -244,7 +256,8 @@ public class ApartmentDevices extends ScriptableSystem {
     let position = player.GetWorldPosition();
     if this.toiletsEnabled {
       for fixture in this.fixtures {
-        if Equals(fixture.owner, n"TXEX") && fixture.kind == 3 && Vector4.Distance(position, fixture.position) < 15.0 {
+        if Equals(fixture.owner, n"TXEX") && this.AllowsFixtureWork(fixture)
+          && fixture.kind == 3 && Vector4.Distance(position, fixture.position) < 15.0 {
           this.EnsureSeatMarker(entities, fixture);
         }
       }
@@ -304,18 +317,20 @@ public class ApartmentDevices extends ScriptableSystem {
     while i >= 0 {
       let marker = this.useMarkers[i];
       let outOfRange = Vector4.Distance(position, marker.position) > (marker.debug ? 6.0 : 12.5);
-      if !enabled || outOfRange || (marker.debug ? !debugPrompts : !this.ShowDeviceMarker(marker.fixture, position)) {
+      if !enabled || outOfRange || !this.AllowsFixtureWork(marker.fixture)
+        || (marker.debug ? !debugPrompts : !this.ShowDeviceMarker(marker.fixture, position)) {
         mappins.UnregisterMappin(marker.id);
         ArrayErase(this.useMarkers, i);
       }
       i -= 1;
     }
-    if !enabled {
+    if !enabled || !this.HasActiveApartmentWork() && !this.hasExternalFixtures {
       return;
     }
     for fixture in this.fixtures {
+      let awake = this.AllowsFixtureWork(fixture);
       let builtIn = Equals(fixture.owner, n"TXEX");
-      let device = builtIn && (fixture.kind == 4 || fixture.kind == 3 && this.toiletsEnabled);
+      let device = awake && builtIn && (fixture.kind == 4 || fixture.kind == 3 && this.toiletsEnabled);
       if device {
         let anchor = fixture.position;
         if fixture.kind == 3 {
@@ -328,14 +343,28 @@ public class ApartmentDevices extends ScriptableSystem {
           this.EnsureUseMarker(mappins, fixture, anchor, icon, false);
         }
       }
-      if debugPrompts && (device || this.HasConfiguredRows(fixture))
+      if debugPrompts && awake && (device || this.HasConfiguredRows(fixture))
         && Vector4.Distance(position, fixture.prompt.position) < 5.5 {
         this.EnsureUseMarker(mappins, fixture, fixture.prompt.position, t"ChoiceIcons.UseIcon", true);
       }
     }
   }
 
+  // An already-started seat sequence keeps its own apartment active until
+  // clothing, workspot and camera cleanup finish, even after a teleport.
+  private func HasActiveApartmentWork() -> Bool =
+    !this.washroomPresenceReady || IsNameValid(this.washroomApartment) || this.HasPendingSeat();
+
+  private func AllowsWashroomWork(apartment: CName) -> Bool =
+    !this.washroomPresenceReady || Equals(apartment, this.washroomApartment) || Equals(apartment, this.seatGroup);
+
+  private func AllowsFixtureWork(fixture: ref<LocationInfo>) -> Bool =
+    !Equals(fixture.owner, n"TXEX") || this.AllowsWashroomWork(fixture.group);
+
   private func ShowDeviceMarker(fixture: ref<LocationInfo>, position: Vector4) -> Bool {
+    if fixture.kind == 4 && !this.redressAvailable {
+      return false;
+    }
     if this.activatedDevice == fixture && this.SeatTime() < this.activatedDeviceUntil {
       return false;
     }
@@ -423,13 +452,14 @@ public class ApartmentDevices extends ScriptableSystem {
     let spec = new DynamicEntitySpec();
     spec.templatePath = ApartmentDevices.SeatMarker();
     let floor: Vector4;
-    let approach = fixture.animation.position + Quaternion.GetForward(fixture.animation.orientation) * ApartmentDevices.SeatStandDistance();
+    let facing = this.SeatFacingForFixture(fixture);
+    let approach = fixture.animation.position + Quaternion.GetForward(facing) * ApartmentDevices.SeatStandDistance();
     approach.W = 1.0;
     if !this.FindSeatFloor(approach, 0.55, floor) || AbsF(floor.Z - fixture.animation.position.Z) > 0.22 {
       return;
     }
     spec.position = fixture.animation.position;
-    spec.orientation = fixture.animation.orientation;
+    spec.orientation = facing;
     spec.tags = [tag];
     spec.alwaysSpawned = true;
     spec.active = true;
@@ -437,6 +467,20 @@ public class ApartmentDevices extends ScriptableSystem {
     if EntityID.IsDefined(id) {
       ArrayPush(this.handles, id);
     }
+  }
+
+  // The three uncalibrated roots at fixture origin inherit an animation
+  // rotation opposite the prompt-side floor. Use the fixture's outward
+  // rotation for those roots. H10 and Glen have separately authored roots.
+  private func SeatFacingForFixture(fixture: ref<LocationInfo>) -> Quaternion {
+    let facing = fixture.animation.orientation;
+    let group = fixture.group;
+    if (Equals(group, n"Northside") || Equals(group, n"Japantown") || Equals(group, n"CorpoPlaza"))
+      && Vector4.Distance(fixture.animation.position, fixture.position) < 0.001
+      && Vector4.Dot(Quaternion.GetForward(facing), Quaternion.GetForward(fixture.orientation)) < -0.999 {
+      return fixture.orientation;
+    }
+    return facing;
   }
 
   private func FindSeatFloor(position: Vector4, distance: Float, out floor: Vector4) -> Bool {
@@ -513,10 +557,11 @@ public class ApartmentDevices extends ScriptableSystem {
 
   private func SuspendNativeFlushPrompts() {
     for target in this.flushTargets {
-      if IsDefined(target.interaction) && !target.suspended {
-        target.interaction.Toggle(false);
-        target.suspended = true;
-        Info("Toilet", NameToString(target.apartment) + " stock prompt suspended");
+      let shouldSuspend = this.AllowsWashroomWork(target.apartment);
+      if IsDefined(target.interaction) && NotEquals(shouldSuspend, target.suspended) {
+        target.interaction.Toggle(!shouldSuspend);
+        target.suspended = shouldSuspend;
+        Info("Toilet", NameToString(target.apartment) + (shouldSuspend ? " stock prompt suspended" : " stock prompt restored"));
       }
     }
   }
@@ -660,7 +705,8 @@ public class ApartmentDevices extends ScriptableSystem {
   }
 
   private func FindPrompt(player: ref<PlayerPuppet>) -> ref<LocationInfo> {
-    if player.IsDead() || player.IsInCombat() || this.HasPendingSeat()
+    if !this.HasActiveApartmentWork() && !this.hasExternalFixtures
+      || player.IsDead() || player.IsInCombat() || this.HasPendingSeat()
       || GameInstance.GetWorkspotSystem(this.GetGameInstance()).IsActorInWorkspot(player) {
       return null;
     }
@@ -682,8 +728,8 @@ public class ApartmentDevices extends ScriptableSystem {
     let bestDot = 0.68;
     for fixture in this.fixtures {
       let builtIn = Equals(fixture.owner, n"TXEX");
-      if builtIn && (fixture.kind == 4 && this.redressAvailable || fixture.kind == 3 && this.CanOfferSeat())
-        || this.HasConfiguredRows(fixture) {
+      if this.AllowsFixtureWork(fixture) && (builtIn && (fixture.kind == 4 && this.redressAvailable
+        || fixture.kind == 3 && this.CanOfferSeat()) || this.HasConfiguredRows(fixture)) {
         let delta = fixture.prompt.position - origin;
         delta.W = 0.0;
         let dot = Vector4.Dot(Vector4.Normalize(delta), forward);
@@ -769,12 +815,18 @@ public class ApartmentDevices extends ScriptableSystem {
   }
 
   public func IsApartmentWardrobe(id: EntityID) -> Bool {
-    let entity = GameInstance.FindEntityByID(this.GetGameInstance(), id) as Wardrobe;
-    if !IsDefined(entity) {
+    let game = this.GetGameInstance();
+    let locations = LocationSystem.Get(game);
+    let entity = GameInstance.FindEntityByID(game, id) as GameObject;
+    if !IsDefined(locations) || !IsDefined(entity) {
       return false;
     }
-    for fixture in this.fixtures {
-      if fixture.kind == 1 && Vector4.Distance(entity.GetWorldPosition(), fixture.position) < 0.75 {
+    // WardrobeControllerPS can ask for its actions before the Washroom tick
+    // has populated the bathroom fixture cache, including after a restore.
+    let position = entity.GetWorldPosition();
+    for apartment in [n"H10", n"Northside", n"Japantown", n"Glen", n"CorpoPlaza"] {
+      let fixture = locations.GetApartmentLocation(apartment, n"Wardrobe");
+      if IsDefined(fixture) && Vector4.Distance(position, fixture.position) < 0.75 {
         return true;
       }
     }
@@ -783,7 +835,9 @@ public class ApartmentDevices extends ScriptableSystem {
 
   public func EquipQuickPreset(id: CName) -> Bool {
     let wardrobe = WardrobeSystem.Get(this.GetGameInstance());
-    return IsDefined(wardrobe) && wardrobe.EquipApartmentPreset(id);
+    let equipped = IsDefined(wardrobe) && wardrobe.EquipApartmentPreset(id);
+    Info("Wardrobe", s"apartment_preset_selection id=\(id) applied=\(equipped)");
+    return equipped;
   }
 
   public func CanOfferSeat() -> Bool = this.toiletsEnabled && !this.HasPendingSeat();
@@ -862,7 +916,6 @@ public class ApartmentDevices extends ScriptableSystem {
       return;
     }
     if !this.seatAlignmentReady && !this.PrepareSeatApproach(device) {
-      Info("Toilet", NameToString(this.seatGroup) + " approach blocked or not grounded");
       this.ClearSeat();
       return;
     }
@@ -920,9 +973,11 @@ public class ApartmentDevices extends ScriptableSystem {
     approach.W = 1.0;
     let floor: Vector4;
     if !this.FindSeatFloor(approach, 0.55, floor) || AbsF(floor.Z - (this.seatReturnPosition.Z - 0.08)) > 0.16 {
+      this.TraceSeat(s"approach has no matching floor at (\(approach.X), \(approach.Y), \(approach.Z))");
       return false;
     }
     if !this.SeatPathClear(this.seatReturnPosition, floor, Quaternion.GetRight(facing)) {
+      this.TraceSeat(s"approach path blocked at (\(floor.X), \(floor.Y), \(floor.Z))");
       return false;
     }
     this.seatApproach = floor;
@@ -1374,6 +1429,9 @@ public class ApartmentDevices extends ScriptableSystem {
   }
 
   public func Reset() {
+    this.washroomPresenceReady = false;
+    this.washroomApartment = n"";
+    this.hasExternalFixtures = false;
     if IsDefined(this.bathroomShot) {
       this.bathroomShot.Close(true);
       this.bathroomShot = null;

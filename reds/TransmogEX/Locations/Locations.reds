@@ -1,5 +1,7 @@
 module TransmogEX.Locations
 
+import TransmogEX.Diagnostics.Info
+
 public enum AnchorSource {
   Unspecified = 0,
   Engine = 1,
@@ -130,5 +132,124 @@ public class LocationSystem extends ScriptableSystem {
       }
     }
     return result;
+  }
+
+  private let apartmentGeneration: Uint32;
+
+  private let observingApartment: Bool;
+  private let reconcilingApartmentRestore: Bool;
+
+  private let hasApartmentSample: Bool;
+
+  private let currentApartment: CName;
+
+  // Returns the current apartment key, or n"" when outside the stock
+  // apartments or before the first valid sample. Resolve after Ready.
+  public func GetCurrentApartment() -> CName = this.currentApartment;
+
+  public func HasApartmentPresenceSample() -> Bool = this.hasApartmentSample;
+
+  // These are the stock player apartment notifiers. Other providers can keep
+  // their existing proximity checks for apartments without coverage.
+  public func SupportsApartmentPresence(apartment: CName) -> Bool =
+    Equals(apartment, n"H10") || Equals(apartment, n"Northside") || Equals(apartment, n"Japantown")
+    || Equals(apartment, n"Glen") || Equals(apartment, n"CorpoPlaza");
+
+  private func ApartmentForDistrict(district: TweakDBID) -> CName {
+    switch district {
+      case t"Districts.VApartment": return n"H10";
+      case t"Districts.NID_apart": return n"Northside";
+      case t"Districts.JPN_apart": return n"Japantown";
+      case t"Districts.Glen_apart": return n"Glen";
+      case t"Districts.Corpo_apart": return n"CorpoPlaza";
+    };
+    return n"";
+  }
+
+  // Work can continue while the first observation is unavailable. The consumer
+  // owns finishing or cancelling any interaction already in progress.
+  public func AllowsApartmentWork(apartment: CName) -> Bool =
+    !this.SupportsApartmentPresence(apartment) || !this.hasApartmentSample || Equals(this.currentApartment, apartment);
+
+  public func BeginApartmentObservation(restored: Bool) {
+    if !this.observingApartment {
+      this.apartmentGeneration += 1u;
+      this.observingApartment = true;
+      this.reconcilingApartmentRestore = restored;
+      this.SampleApartment(this.apartmentGeneration);
+    }
+  }
+
+  public func EndApartmentObservation() {
+    this.observingApartment = false;
+    this.reconcilingApartmentRestore = false;
+    this.hasApartmentSample = false;
+    this.PublishApartment(GetPlayer(this.GetGameInstance()), n"");
+  }
+
+  // Delay callbacks can run on a worker. QueueRequest routes their work
+  // through the scriptable system before we read or publish gameplay state.
+  private final func OnApartmentPresenceSampleRequest(request: ref<ApartmentPresenceSampleRequest>) {
+    this.SampleApartment(request.generation);
+  }
+
+  private func SampleApartment(generation: Uint32) {
+    if !this.observingApartment || generation != this.apartmentGeneration {
+      return;
+    }
+    let game = this.GetGameInstance();
+    let player = GetPlayer(game);
+    if IsDefined(player) {
+      let apartment: CName;
+      let hasDistrict = false;
+      let prevention = player.GetPreventionSystem();
+      if IsDefined(prevention) {
+        let district = prevention.GetCurrentDistrict();
+        if IsDefined(district) {
+          let record = district.GetDistrictRecord();
+          if IsDefined(record) {
+            hasDistrict = true;
+            apartment = this.ApartmentForDistrict(record.GetID());
+          }
+        }
+      }
+      if IsNameValid(apartment) {
+        this.reconcilingApartmentRestore = false;
+      } else {
+        if this.reconcilingApartmentRestore {
+          // Loading inside does not replay the stock entry notifier. Keep
+          // the footprint result until the player leaves or stock takes over.
+          apartment = ApartmentRestoreBounds.Get(player.GetWorldPosition());
+          if IsNameValid(apartment) && NotEquals(apartment, this.currentApartment) {
+            Info("Locations", s"apartment_restore_footprint apartment=\(apartment)");
+          }
+          if !IsNameValid(apartment) && this.hasApartmentSample {
+            this.reconcilingApartmentRestore = false;
+          }
+        }
+      }
+      if hasDistrict || IsNameValid(apartment) {
+        this.hasApartmentSample = true;
+        this.PublishApartment(player, apartment);
+      }
+    }
+    let callback = new ApartmentPresenceSample();
+    callback.locations = this;
+    callback.generation = generation;
+    GameInstance.GetDelaySystem(game).DelayCallback(callback, 0.25, false);
+  }
+
+  private func PublishApartment(player: ref<PlayerPuppet>, apartment: CName) {
+    if Equals(this.currentApartment, apartment) {
+      return;
+    }
+    let change = new ApartmentPresenceChanged();
+    change.previous = this.currentApartment;
+    change.current = apartment;
+    this.currentApartment = apartment;
+    Info("Locations", s"apartment_presence previous=\(change.previous) current=\(change.current)");
+    if IsDefined(player) {
+      player.OnTransmogEXApartmentPresenceChanged(change);
+    }
   }
 }

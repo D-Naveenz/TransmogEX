@@ -4,6 +4,9 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ## Unreleased
 
+- Add presence events for all five stock apartments and pause Washroom fixture work outside the active apartment.
+- Restore apartment presence from stock trigger footprints when loading inside. Correct the default Northside, Japantown, and Corpo Plaza toilet approach direction and show towel icons when an outfit can be restored.
+
 - Expose apartment wardrobe preset listing and selection through the TransmogEX Wardrobe API.
 
 - Add a two-plugin Cargo workspace for TransmogEX and Immersive Washroom, with separate redscript sources and game-mirrored runtime assets.

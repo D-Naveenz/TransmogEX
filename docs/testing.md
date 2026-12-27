@@ -41,6 +41,10 @@ For the CET window and apartment registry, use a disposable save with all five a
 
 At a physical apartment wardrobe, verify that the locked undress outfit appears first when present. Equip another eligible preset, edit its physical wardrobe visibility, and reopen the menu. Confirm that the updated list reflects the edit. Repeat after loading another save to check that the previous session's list is discarded.
 
+For the presence probe, enter and exit H10, Northside, Japantown, The Glen, and Corpo Plaza. Confirm that toilet and towel prompts pause outside and return on re-entry. Check the rental elevator and hallway before crossing the apartment threshold. Reload a save made inside an apartment, then return to the main menu. In CET's `gamelog.log`, the TransmogEX Locations entries should show the matching apartment key, one transition per crossing, and standby outside. Use the TransmogEX CET wardrobe window from outside to check the global controls.
+
+For towel restore, enable **Keep outfit after shower** or the equivalent toilet setting, finish the interaction, and check for a retained outfit before using the rack. For Northside, Japantown, and Corpo Plaza, verify the toilet approach, outward turn, seated pose, and exit independently. Note which stage failed if the sequence stops.
+
 Scroll through the **Toilet** menu and a **Towel Rack** menu with multiple outfits. Verify that the interaction key or controller glyph appears beside the highlighted row and moves with it.
 
 Stay aimed at the H10 toilet while scrolling, flushing, and reopening its choice menu. Confirm that the highlight recovers without looking away. Select **Use toilet** from outside the curtain. V should stop in front of the bowl, visibly turn and sit, then see only **Stand Up**. Check pelvis contact, centered hips, and foot placement with both rigs. Compare the default with a migrated NIF project. Try **Stand Up** and **Back** on separate attempts. Verify the uncrossed rise and two outward steps when the path is clear. Use **Back** during approach to check cancellation, then retry without reloading.

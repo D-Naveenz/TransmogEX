@@ -25,3 +25,40 @@ The December 27, 2026 02:01:57 launch loaded both plugins, compiled their instal
 | Main menu | 02:04:55.629 | 02:04:56.748 | 1.119 s |
 
 Detach fired once per outgoing playable session, after Codeware had already cleared the Wardrobe state. Keep the earlier callback for cleanup that belongs before teardown. A replacement needs equivalent timing on both routes. The launch did not exercise Washroom icons or camera, apartment transitions, or provider standby.
+
+The December 27 22:06:20 TransmogEX log recorded two distinct save catalogs and restored fingerprints, with clean cleanup between sessions. Redscript compilation completed at 22:06:26. The player confirmed equipping a preset at a physical apartment wardrobe and seeing the list refresh after switching saves. The log confirms session and catalog turnover. Preset application and the visible list were confirmed by the player.
+
+## H10 presence probe
+
+WolvenKit 10.0.0-beta.1 decoded stock 2.51 streamingsector hash `4364295380227177562` from `basegame_3_nightcity.archive`. Its `worldInteriorAreaNode` named `interiorArea_004` carries a `worldLocationAreaNotifier` for `TC_Player` with district ID `Districts.VApartment`. The probe samples the current district exposed by the player's PreventionSystem. It publishes position-independent transitions after session readiness and clears the snapshot before session teardown. The stock notifier-to-district handoff, entry and exit threshold, and load-inside behavior still need live verification. [NativeDB](https://nativedb.red4ext.com/)
+
+The December 27 22:27 launch compiled redscript. The CET `gamelog.log` recorded H10 entry at 22:28:47, hallway exit and standby at 22:28:57, and re-entry at 22:29:17. Quickload cleared H10 at 22:29:27. The second restored session entered standby and did not report H10 before returning to the menu. The player confirmed the washroom prompts paused in the hallway and returned on re-entry. H10 load-inside reconciliation still warrants a save taken inside the apartment.
+
+The log also showed delayed entry samples on different worker threads. The expanded probe uses the delay callback only to queue a generation-tagged scriptable-system request. A request from an ended session is discarded before reading the player or dispatching an event.
+
+## Rental apartment presence probe
+
+The December 27 WolvenKit inspection used the installed 2.51 `basegame_3_nightcity.archive`. The default streaming block identifies the quest sectors by apartment prefab NodeRef. Each sector contains a `worldTriggerAreaNode` named `dlc6_apart_*_tr_apartment` with an enabled `worldLocationAreaNotifier` on `TC_Player`. The probes use the district IDs from those notifiers. The nearby generic interior, lobby, and no-combat triggers serve other roles. [Streaming block and sector reference](https://wiki.redmodding.org/cyberpunk-2077-modding/for-mod-creators-theory/files-and-what-they-do/file-formats/the-whole-world-.streamingsector)
+
+| Apartment | Quest streaming sector basename | Notifier district |
+| --- | --- | --- |
+| Northside | `quest_e989f01e17834aea` | `Districts.NID_apart` |
+| Japantown | `quest_b0ee5744da29cf3b` | `Districts.JPN_apart` |
+| The Glen | `quest_ca115e9713d725d7` | `Districts.Glen_apart` |
+| Corpo Plaza | `quest_af967b8e1824f186` | `Districts.Corpo_apart` |
+
+The expanded scripts compiled offline against the copied 2.51 bundle and installed mod stack. The five native comparison CTests passed. Live doorway crossings, elevator and hallway boundaries, and load-inside reconciliation remain pending for the rental apartments.
+
+## Save restore and fixture retest
+
+The December 27 23:09–23:28 test reported missing prompts after loading inside all five apartments. The CET log shows standby after a restored session and a transition when the player crosses the doorway. All five stock apartment keys appeared during gameplay. Restores can report a surrounding district until the entry notifier fires. The revised probe projects the five cooked trigger outlines into world space using each instance's position, rotation, and scale. It checks the footprint and vertical span while reconciling a restore, then defers to stock district changes after the notifier takes over. Recorded player positions at the toilet approaches fell within all five corresponding volumes. The same samples shifted down 20 m and points shifted 25 m east were rejected.
+
+| Apartment | Toilet test in CET `gamelog.log` |
+| --- | --- |
+| H10 | Seated workspot at 23:10:15. Stand-up ended short of the authored endpoint. |
+| Northside | Selection at 23:23:37 was rejected by the floor or path check. |
+| Japantown | Selection at 23:20:22 timed out before the standing approach or turn completed. |
+| The Glen | Seated at 23:26:59 and walked clear after stand-up. |
+| Corpo Plaza | Two selections at 23:16 timed out before the standing approach or turn completed. |
+
+The Northside, Japantown, and Corpo Plaza fixture-origin roots used a half-turn away from the prompt-side standing area. The probe corrects that specific default rotation and logs floor and path failures separately. The revised alignment requires live testing. The shower entry still uses the stock interaction label. No custom shower camera entry or successful towel restore was recorded during this test. Towel restore requires retained clothing and the corresponding pending outfit. Wardrobe devices resolve their location directly after load, and selections record the selected ID and whether Equipment-EX accepted it.

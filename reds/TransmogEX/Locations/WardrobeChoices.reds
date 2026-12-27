@@ -1,5 +1,7 @@
 module TransmogEX.Locations
 
+import TransmogEX.Diagnostics.Info
+
 import TransmogEX.Wardrobe.{PresetInfo, WardrobeSystem}
 
 private class ApartmentWardrobeChoices extends ScriptableService {
@@ -220,7 +222,9 @@ private class ApartmentWardrobeChoices extends ScriptableService {
       return false;
     }
     if slot < 7 && slot < ArraySize(this.displayed) && NotEquals(this.displayed[slot], n"") {
-      wardrobe.EquipApartmentPreset(this.displayed[slot]);
+      let id = this.displayed[slot];
+      let equipped = wardrobe.EquipApartmentPreset(id);
+      Info("Wardrobe", s"apartment_preset_selection id=\(id) applied=\(equipped)");
     } else {
       if slot == 7 || slot == 8 {
         this.page = Max(0, this.page + (slot == 7 ? -1 : 1));

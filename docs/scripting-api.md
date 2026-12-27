@@ -46,6 +46,14 @@ Import `TransmogEX.Locations.{LocationInfo, LocationSystem}`. From redscript, ca
 - `RegisterLocation(info, credential)` accepts a caller-owned namespace, group, key, kind, finite position, and unit quaternion. Kind values are 1 for wardrobes, 2 for showers, 3 for toilets, and 4 for towel racks. Registration returns 0 for invalid input, 1 for added, 2 for already registered, 3 for a conflicting record, and 4 for a denied namespace or credential. Use the same nonempty credential for later entries under that namespace.
 - Custom entries are process-local. Registration makes a location available for lookup and lets a prompt definition refer to it by owner, group, and key.
 
+### Apartment presence
+
+After session readiness, call `LocationSystem.Get(game).GetCurrentApartment()` for the current supported apartment key. It returns `n""` before a usable observation or outside a supported interior. Use `HasApartmentPresenceSample()` to distinguish those states. `SupportsApartmentPresence(apartment)` covers H10, Northside, Japantown, Glen, and CorpoPlaza. `AllowsApartmentWork(apartment)` allows work for uncovered apartments or while observation is unavailable. Use it to gate apartment-scoped features.
+
+When a save restores the player inside an apartment before the stock district fires, the initial snapshot uses that apartment's stock trigger footprint and floor span. The normal district signal takes over when the player crosses the threshold.
+
+To subscribe, import `TransmogEX.Locations.ApartmentPresenceChanged` and wrap `PlayerPuppet.OnTransmogEXApartmentPresenceChanged(event)`. Read `event.previous` and `event.current` after calling the wrapped method. Delivery runs on the controllable player after the snapshot is updated. Existing subscribers receive changes only. Read the current snapshot when attaching late. During teardown, the snapshot is cleared even if the player is already unavailable for notification.
+
 ## Declarative world prompt choices
 
 Use TweakXL YAML under `r6/tweaks/` to append an action to a TransmogEX toilet or towel rack or define an independent world prompt. Give each row a unique TweakDBID. A named action is delivered as a `TransmogEX.Locations.PromptActionSelected` player event. The provider handles it by wrapping `PlayerPuppet.OnTransmogEXPromptActionSelected` and matching the action or definition ID. [TweakXL YAML format](https://github.com/psiberx/cp2077-tweak-xl/wiki/YAML-Tweaks)

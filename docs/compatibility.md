@@ -33,6 +33,8 @@ The feature reads `IsNudityAllowed()` at readiness and main-menu character creat
 
 ## Apartment fixture evidence
 
+On 2.51, the H10 doorway test confirmed that `Districts.VApartment` activates the Washroom and that leaving restores the stock flush prompt. The four rental apartments have distinct stock player-channel notifiers in their quest sectors. Their district IDs were verified offline. Live doorway and restore behavior remain pending. [H10 launch evidence](evidence/rust-cutover-probe.md#h10-presence-probe) · [Rental trigger evidence](evidence/rust-cutover-probe.md#rental-apartment-presence-probe)
+
 Interaction Camera uses the game’s stock `MouseX`, `MouseY`, `PhotoMode_MouseMove`, and `PhotoMode_MouseRotation` mappings from the local 2.51 input configuration. TransmogEX registers its actions in Exploration and InteractionActions and only handles them while it owns the bathroom shot. The live workspot still needs verification for mouse delivery, movement isolation, and callback cleanup.
 
 ### Apartment device icons
