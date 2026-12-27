@@ -17,4 +17,11 @@ The revised probe places both archives in `archive/pc/mod/` and removes the RTTI
 
 Compare `wardrobe_detach_candidate`, `session_ending`, and the save-source records when leaving a session and loading another save. Check that the outgoing detach appears once and the next restored session consumes only its own fingerprint. Existing data shows that a successful stream read can precede a failed world restore. [2.51 save-stream investigation](2.51-save-stream.md)
 
-Startup through redscript compilation, resource availability, and callback ordering are pending a launch with the revised probe. Apartment area boundaries and the Washroom standby behavior require a separate runtime check after the first cutover.
+The December 27, 2026 02:01:57 launch loaded both plugins, compiled their installed redscript trees at 02:02:11, and unloaded both cleanly at exit. Both restored sessions consumed the distinct fingerprint from their own load attempt. The probe logged a detach with session zero before the first load.
+
+| Exit route | Codeware `session_ending` | Wardrobe `wardrobe_detach_candidate` | Delay |
+| --- | --- | --- | --- |
+| Quickload | 02:04:01.145 | 02:04:02.212 | 1.067 s |
+| Main menu | 02:04:55.629 | 02:04:56.748 | 1.119 s |
+
+Detach fired once per outgoing playable session, after Codeware had already cleared the Wardrobe state. Keep the earlier callback for cleanup that belongs before teardown. A replacement needs equivalent timing on both routes. The launch did not exercise Washroom icons or camera, apartment transitions, or provider standby.

@@ -4,7 +4,11 @@ import argparse
 from pathlib import Path
 import subprocess
 
-from . import archives, atlas, authoring, deployment, release
+from . import release
+from . import archives
+from . import atlas
+from . import authoring
+from . import deployment
 
 
 def main() -> None:

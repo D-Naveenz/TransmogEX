@@ -39,6 +39,8 @@ Confirm the game's RED4ext log records both DLLs and the redscript log records s
 
 For the CET window and apartment registry, use a disposable save with all five apartments accessible.
 
+At a physical apartment wardrobe, verify that the locked undress outfit appears first when present. Equip another eligible preset, edit its physical wardrobe visibility, and reopen the menu. Confirm that the updated list reflects the edit. Repeat after loading another save to check that the previous session's list is discarded.
+
 Scroll through the **Toilet** menu and a **Towel Rack** menu with multiple outfits. Verify that the interaction key or controller glyph appears beside the highlighted row and moves with it.
 
 Stay aimed at the H10 toilet while scrolling, flushing, and reopening its choice menu. Confirm that the highlight recovers without looking away. Select **Use toilet** from outside the curtain. V should stop in front of the bowl, visibly turn and sit, then see only **Stand Up**. Check pelvis contact, centered hips, and foot placement with both rigs. Compare the default with a migrated NIF project. Try **Stand Up** and **Back** on separate attempts. Verify the uncrossed rise and two outward steps when the path is clear. Use **Back** during approach to check cancellation, then retry without reloading.

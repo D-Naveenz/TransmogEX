@@ -121,6 +121,9 @@ public class WardrobeSystem extends ScriptableSystem {
   private let pendingPresetEdit: CName;
   private let authorizedPresetWrite: CName;
   private let presetRevision: Int32;
+  private let quickPresetRevision: Int32;
+  private let quickPresetsReady: Bool;
+  private let cachedQuickPresets: array<CName>;
   private let openingPhysicalWardrobe: Bool;
 
   public func UnderwearSnapshot() -> Int32 = ReadGameplaySnapshot();
@@ -694,6 +697,42 @@ public class WardrobeSystem extends ScriptableSystem {
 
   public func GetPresetRevision() -> Int32 = this.presetRevision;
 
+  // Call after session readiness. The locked undress preset comes first when
+  // present, followed by Equipment-EX outfits enabled for physical wardrobes.
+  // The list is cached by catalog revision for per-frame prompt consumers.
+  public func ListApartmentPresets() -> array<CName> {
+    let names: array<CName>;
+    let system = OutfitSystem.GetInstance(this.GetGameInstance());
+    if !this.IsReady() || this.IsPresetUninstallPrepared() || !IsDefined(system) || system.IsBlocked() {
+      return names;
+    }
+    if this.quickPresetsReady && this.quickPresetRevision == this.presetRevision {
+      return this.cachedQuickPresets;
+    }
+    let nude = this.ResolvePresetId(n"TXEX.NUDE");
+    if system.HasOutfit(nude) && this.GetPresetInfo(nude).isLocked {
+      ArrayPush(names, nude);
+    }
+    for id in system.GetOutfits() {
+      if NotEquals(id, nude) && this.GetPresetInfo(id).showInPhysicalWardrobes {
+        ArrayPush(names, id);
+      }
+    }
+    this.cachedQuickPresets = names;
+    this.quickPresetRevision = this.presetRevision;
+    this.quickPresetsReady = true;
+    return names;
+  }
+
+  // Recheck eligibility when the player selects a row. The displayed list can
+  // outlive an outfit edit or the readiness window in which it was built.
+  public func EquipApartmentPreset(id: CName) -> Bool {
+    if this.IsDirectWardrobeBusy() || !ArrayContains(this.ListApartmentPresets(), id) {
+      return false;
+    }
+    return OutfitSystem.GetInstance(this.GetGameInstance()).LoadOutfit(id);
+  }
+
   private func CanManageTitle(id: CName, title: String) -> Bool {
     if StrLen(title) < 1 || StrLen(title) > 80 || StrContains(title, "##") {
       return false;
@@ -974,6 +1013,8 @@ public class WardrobeSystem extends ScriptableSystem {
     this.openingPhysicalWardrobe = false;
     this.TXEX_LogCatalogStep(n"session_ending", 0, this.GetSavedPresetCount(), 0);
     this.ready = false;
+    this.quickPresetsReady = false;
+    ArrayClear(this.cachedQuickPresets);
     this.catalogConnected = false;
     this.preparedManualSaveConfirmed = false;
     this.directControls = null;

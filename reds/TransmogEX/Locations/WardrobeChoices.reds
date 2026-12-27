@@ -215,16 +215,16 @@ private class ApartmentWardrobeChoices extends ScriptableService {
     }
     let slot = this.Slot(choice.choice.captionParts);
     let game = GetGameInstance();
-    let devices = ApartmentDevices.Get(game);
-    if slot < 0 || !IsDefined(devices) {
+    let wardrobe = WardrobeSystem.Get(game);
+    if slot < 0 || !IsDefined(wardrobe) {
       return false;
     }
     if slot < 7 && slot < ArraySize(this.displayed) && NotEquals(this.displayed[slot], n"") {
-      devices.EquipQuickPreset(this.displayed[slot]);
+      wardrobe.EquipApartmentPreset(this.displayed[slot]);
     } else {
       if slot == 7 || slot == 8 {
         this.page = Max(0, this.page + (slot == 7 ? -1 : 1));
-        this.Refresh(game, devices.QuickPresets());
+        this.Refresh(game, wardrobe.ListApartmentPresets());
       }
     }
     return false;

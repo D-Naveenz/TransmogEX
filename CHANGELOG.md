@@ -4,6 +4,8 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ## Unreleased
 
+- Expose apartment wardrobe preset listing and selection through the TransmogEX Wardrobe API.
+
 - Add a two-plugin Cargo workspace for TransmogEX and Immersive Washroom, with separate redscript sources and game-mirrored runtime assets.
 - Stage both archives in `archive/pc/mod/` to avoid the Rust probe startup crash on Cyberpunk 2077 2.51.
 - Cook the shared icon atlas and the Washroom archive through the uv CLI. Pillow preserves the atlas layout and tintable alpha masks.

@@ -1,8 +1,7 @@
 module TransmogEX.Locations
 
-import EquipmentEx.OutfitSystem
 import TransmogEX.Diagnostics.Info
-import TransmogEX.Wardrobe.{PresetInfo, WardrobeSystem}
+import TransmogEX.Wardrobe.WardrobeSystem
 
 public class TXEX_ApartmentAction extends ActionBool {
   public let kind: Int32;
@@ -154,9 +153,6 @@ public class ApartmentDevices extends ScriptableSystem {
   private let seatRoot: Vector4;
   private let nativePromptVisible: Bool;
   private let promptRendered: Bool;
-  private let cachedQuickPresets: array<CName>;
-  private let quickRevision: Int32;
-  private let quickReady: Bool;
   private let flushTargets: array<ref<ApartmentFlushTarget>>;
 
   public static func OutfitIcon() -> TweakDBID {
@@ -185,32 +181,11 @@ public class ApartmentDevices extends ScriptableSystem {
     this.refreshFixtures = true;
   }
 
+  // Keep the device entry point for existing prompt consumers.
   public func QuickPresets() -> array<CName> {
     let names: array<CName>;
-    let game = this.GetGameInstance();
-    let wardrobe = WardrobeSystem.Get(game);
-    let system = OutfitSystem.GetInstance(game);
-    if !IsDefined(wardrobe) || !wardrobe.IsReady() || wardrobe.IsPresetUninstallPrepared()
-      || !IsDefined(system) || system.IsBlocked() {
-      return names;
-    }
-    let revision = wardrobe.GetPresetRevision();
-    if this.quickReady && this.quickRevision == revision {
-      return this.cachedQuickPresets;
-    }
-    let nude = wardrobe.ResolvePresetId(n"TXEX.NUDE");
-    if system.HasOutfit(nude) && wardrobe.GetPresetInfo(nude).isLocked {
-      ArrayPush(names, nude);
-    }
-    for id in system.GetOutfits() {
-      if NotEquals(id, nude) && wardrobe.GetPresetInfo(id).showInPhysicalWardrobes {
-        ArrayPush(names, id);
-      }
-    }
-    this.cachedQuickPresets = names;
-    this.quickRevision = revision;
-    this.quickReady = true;
-    return names;
+    let wardrobe = WardrobeSystem.Get(this.GetGameInstance());
+    return IsDefined(wardrobe) ? wardrobe.ListApartmentPresets() : names;
   }
 
   private static func SeatMarker() -> ResRef =
@@ -808,8 +783,7 @@ public class ApartmentDevices extends ScriptableSystem {
 
   public func EquipQuickPreset(id: CName) -> Bool {
     let wardrobe = WardrobeSystem.Get(this.GetGameInstance());
-    return IsDefined(wardrobe) && !wardrobe.IsDirectWardrobeBusy() && ArrayContains(this.QuickPresets(), id)
-      && OutfitSystem.GetInstance(this.GetGameInstance()).LoadOutfit(id);
+    return IsDefined(wardrobe) && wardrobe.EquipApartmentPreset(id);
   }
 
   public func CanOfferSeat() -> Bool = this.toiletsEnabled && !this.HasPendingSeat();
@@ -1424,8 +1398,6 @@ public class ApartmentDevices extends ScriptableSystem {
     this.RestoreNativeFlushPrompts();
     this.nativePromptVisible = false;
     this.promptRendered = false;
-    this.quickReady = false;
-    ArrayClear(this.cachedQuickPresets);
     ArrayClear(this.fixtures);
     ArrayClear(this.promptDefinitions);
     this.toiletsEnabled = false;

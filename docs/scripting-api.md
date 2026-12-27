@@ -24,6 +24,12 @@ Import `TransmogEX.Presets.{GetApiVersion, RegisterReservedPreset, GetPresetInfo
 - `UpdateOwnedPreset(game, id, credential, parts)` explicitly replaces the saved outfit contents. Make this call in response to an owner action so routine startup preserves the player's edits. It returns `Denied` on an ownership mismatch and `Busy` while the player is editing that outfit. `GetPresetInfo(game, id)` returns a copy of the label, owner namespace, and reservation status.
 - While TransmogEX is installed, removing a preset's owner preserves the reservation and player edits. Loading with TransmogEX and its required dependents removed leaves the original Equipment-EX outfit data and internal names in the save.
 
+## Apartment wardrobe choices
+
+Resolve `TransmogEX.Wardrobe.WardrobeSystem.Get(game)` after session readiness. `ListApartmentPresets()` returns IDs in display order, starting with the locked undress preset when it is present. It returns an empty list while Equipment-EX is blocked or Wardrobe is unavailable. Use `GetPresetInfo(id)` for labels.
+
+Call `EquipApartmentPreset(id)` in response to an explicit choice. It rechecks the ID against the current catalog and returns false while a direct wardrobe edit is in progress, if the option is unavailable, or if Equipment-EX declines the change.
+
 ## Temporary interaction clothing
 
 Import `TransmogEX.Interactions.{GetApiVersion, Begin, End, Complete}` and `TransmogEX.Wardrobe.InteractionKind`. The current API version is 1. The CET equivalents are `BeginInteraction`, `EndInteraction`, and `CompleteInteraction`.
