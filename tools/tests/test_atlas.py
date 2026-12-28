@@ -7,7 +7,7 @@ import unittest
 
 from PIL import Image
 
-from transmogex_tooling.atlas import DEPOT, TEXTURE_TIERS, generate
+from src.atlas import DEPOT, TEXTURE_TIERS, generate
 
 
 ROOT = Path(__file__).resolve().parents[2]

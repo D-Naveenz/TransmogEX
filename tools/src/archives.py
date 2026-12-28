@@ -9,7 +9,7 @@ import tempfile
 from . import atlas
 
 
-REPOSITORY = Path(__file__).resolve().parents[3]
+REPOSITORY = Path(__file__).resolve().parents[2]
 PROJECT = REPOSITORY / "assets" / "TransmogEX_Bathroom"
 WOLVENKIT_VERSION = "10.0.0-beta.1"
 DEFAULT_CLI = REPOSITORY / "tools" / "bin" / f"WolvenKit.Console-{WOLVENKIT_VERSION}" / "WolvenKit.CLI.exe"

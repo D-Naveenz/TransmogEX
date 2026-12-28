@@ -5,7 +5,7 @@ import math
 from pathlib import Path
 import re
 
-from transmogex_tooling.authoring import (
+from src.authoring import (
     Export, IDENTITY, PLAYER_CAMERA_JOINTS, Pose, STANDING, ZERO, cross, default, difference, dot, lerp, unit,
 )
 

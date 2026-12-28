@@ -4,6 +4,8 @@ Install Visual Studio 2026 with the Desktop development with C++ workload, MSVC 
 
 ## Cargo workspace and uv CLI
 
+The uv project lives in `tools/`. Its `transmogex` command loads `src.cli` from `tools/src/`, and uv installs the package into `tools/.venv/`.
+
 ```powershell
 git submodule update --init --recursive vendor/red4ext-rs
 git -C vendor/red4ext-rs apply ../../infrastructure/patches/red4ext-rs-vm.patch

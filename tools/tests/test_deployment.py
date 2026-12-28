@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from transmogex_tooling import deployment
+from src import deployment
 
 
 class StockBackupTests(unittest.TestCase):
