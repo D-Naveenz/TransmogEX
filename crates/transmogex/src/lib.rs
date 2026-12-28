@@ -9,7 +9,22 @@
 )]
 
 pub mod apartments;
+#[cfg(any(windows, test))]
+mod locations;
+#[cfg(any(windows, test))]
+mod presets;
 pub mod save_source;
 
 #[cfg(all(windows, feature = "game", not(test)))]
+#[path = "../../support/bindings.rs"]
+mod bindings;
+#[cfg(all(windows, feature = "game", not(test)))]
+mod location_bindings;
+#[cfg(all(windows, feature = "game", not(test)))]
 mod plugin;
+#[cfg(all(windows, any(feature = "game", test)))]
+mod preset_backup;
+#[cfg(all(windows, feature = "game", not(test)))]
+mod preset_bindings;
+#[cfg(all(windows, feature = "save-stream-probe", not(test)))]
+mod save_runtime;

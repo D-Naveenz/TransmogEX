@@ -1,7 +1,13 @@
 //! Register the Washroom camera on the existing REDengine script-system receiver.
 
-use red4ext_rs::{Plugin, SdkEnv, SemVer, U16CStr, internal, wcstr};
+use red4ext_rs::{
+    Plugin, PluginOps, RttiRegistrator, SdkEnv, SemVer, U16CStr, VoidPtr, internal,
+    types::{ScriptableSystem, StackFrame},
+    wcstr,
+};
 
+#[path = "../../support/bindings.rs"]
+mod bindings;
 #[path = "../../support/loader.rs"]
 mod loader;
 
@@ -17,12 +23,20 @@ impl Plugin for Washroom {
     }
 }
 
-unsafe extern "C" {
-    fn txex_register_washroom(
-        handle: internal::PluginHandle,
-        sdk: *const internal::Sdk,
-        step: extern "C" fn(i32, f32, f32, f32) -> f32,
-    );
+extern "C" fn register_members() {
+    if !bindings::register(
+        c"TXEX_AdvanceInteractionCamera",
+        advance_camera,
+        Some("Float"),
+        &[
+            ("Int32", c"axis", false),
+            ("Float", c"current", false),
+            ("Float", c"direction", false),
+            ("Float", c"elapsed", false),
+        ],
+    ) {
+        Washroom::env().error("Could not register interaction camera bindings.");
+    }
 }
 
 #[unsafe(no_mangle)]
@@ -37,8 +51,8 @@ unsafe extern "C" fn Main(
     sdk: *const internal::Sdk,
 ) -> bool {
     unsafe {
-        loader::main::<Washroom>(handle, reason, sdk, |api| {
-            txex_register_washroom(handle, api, advance_camera);
+        loader::main::<Washroom>(handle, reason, sdk, |_| {
+            RttiRegistrator::add(None, Some(register_members));
         })
     }
 }
@@ -48,8 +62,25 @@ extern "C" fn Supports() -> u32 {
     internal::plugin_supports::<Washroom>()
 }
 
-// The C++ VM adapter owns the stack and passes only scalar arguments. Keeping
-// that ABI boundary here allows the camera stepping rules to run in Rust tests.
-extern "C" fn advance_camera(axis: i32, current: f32, direction: f32, elapsed: f32) -> f32 {
-    crate::camera::advance(axis, current, direction, elapsed)
+/// # Safety
+/// REDengine supplies the registered frame signature and Float return storage.
+unsafe extern "C" fn advance_camera(
+    _: *mut ScriptableSystem,
+    frame: &mut StackFrame,
+    result: VoidPtr,
+    _: i64,
+) {
+    let (axis, current, direction, elapsed) = unsafe {
+        let args = (
+            frame.get_arg(),
+            frame.get_arg(),
+            frame.get_arg(),
+            frame.get_arg(),
+        );
+        frame.step();
+        args
+    };
+    if let Some(result) = unsafe { result.cast::<f32>().as_mut() } {
+        *result = crate::camera::advance(axis, current, direction, elapsed);
+    }
 }

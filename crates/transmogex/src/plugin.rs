@@ -1,13 +1,11 @@
 //! Register the framework's existing native script methods during RED4ext load.
 
-use red4ext_rs::{Plugin, SdkEnv, SemVer, U16CStr, internal, wcstr};
-
-use crate::save_source::{self, SaveSourceCallbacks};
+use red4ext_rs::{Plugin, RttiRegistrator, SdkEnv, SemVer, U16CStr, internal, wcstr};
 
 #[path = "../../support/loader.rs"]
 mod loader;
 
-struct Framework;
+pub(crate) struct Framework;
 
 impl Plugin for Framework {
     const NAME: &'static U16CStr = wcstr!("TransmogEX");
@@ -17,14 +15,6 @@ impl Plugin for Framework {
     fn on_load(env: &SdkEnv) {
         env.info("TransmogEX Rust plugin loading");
     }
-}
-
-unsafe extern "C" {
-    fn txex_register_framework(
-        handle: internal::PluginHandle,
-        sdk: *const internal::Sdk,
-        save_source: *const SaveSourceCallbacks,
-    );
 }
 
 #[unsafe(no_mangle)]
@@ -38,11 +28,16 @@ unsafe extern "C" fn Main(
     reason: internal::EMainReason::Type,
     sdk: *const internal::Sdk,
 ) -> bool {
-    // The SDK pointer and handle come from RED4ext. The adapter installs the
-    // stock receiver's RTTI callbacks before script compilation.
+    // The SDK pointer and handle come from RED4ext. Install the stock receiver
+    // callbacks during post-registration, before script compilation.
     unsafe {
         loader::main::<Framework>(handle, reason, sdk, |api| {
-            txex_register_framework(handle, api, save_source::callbacks());
+            RttiRegistrator::add(None, Some(crate::preset_bindings::register));
+            RttiRegistrator::add(None, Some(crate::location_bindings::register));
+            #[cfg(feature = "save-stream-probe")]
+            crate::save_runtime::install(handle, api);
+            #[cfg(not(feature = "save-stream-probe"))]
+            let _ = api;
         })
     }
 }

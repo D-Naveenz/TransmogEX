@@ -30,6 +30,12 @@ pub fn parse_save_slot(stream_name: &str) -> Option<&str> {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Attempt(u64);
 
+impl Attempt {
+    pub fn id(self) -> u64 {
+        self.0
+    }
+}
+
 /// A pending read and its fingerprint, when the container read succeeded.
 #[derive(Debug, Eq, PartialEq)]
 pub struct Observation {
@@ -101,92 +107,19 @@ impl SaveSource {
     }
 }
 
-#[cfg(all(windows, feature = "game", not(test)))]
-#[repr(C)]
-pub(crate) struct SaveSourceCallbacks {
-    begin: extern "C" fn() -> u64,
-    complete: unsafe extern "C" fn(u64, bool, *const u8, usize) -> bool,
-    take: unsafe extern "C" fn(bool, bool, &mut u64, &mut [u8; 64]) -> bool,
-}
-
-#[cfg(all(windows, feature = "game", not(test)))]
-pub(crate) fn callbacks() -> *const SaveSourceCallbacks {
-    #[cfg(feature = "save-stream-probe")]
-    {
-        &adapter::CALLBACKS
-    }
-    #[cfg(not(feature = "save-stream-probe"))]
-    {
-        std::ptr::null()
-    }
-}
-
 #[cfg(all(windows, feature = "save-stream-probe", not(test)))]
-mod adapter {
-    use super::*;
-    use std::{slice, sync::Mutex};
+pub(crate) fn session(ready: bool, restored: bool) -> Option<String> {
+    crate::save_runtime::session(ready, restored)
+}
 
-    const FINGERPRINT_LENGTH: usize = 64;
-    static SOURCE: Mutex<SaveSource> = Mutex::new(SaveSource::new());
-
-    pub(super) static CALLBACKS: SaveSourceCallbacks = SaveSourceCallbacks {
-        begin,
-        complete,
-        take,
-    };
-
-    extern "C" fn begin() -> u64 {
-        SOURCE
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .begin()
-            .0
-    }
-
-    /// # Safety
-    /// A non-null hash must point to `length` readable bytes for the call.
-    unsafe extern "C" fn complete(
-        attempt: u64,
-        succeeded: bool,
-        hash: *const u8,
-        length: usize,
-    ) -> bool {
-        let fingerprint = if !hash.is_null() && length == FINGERPRINT_LENGTH {
-            let hash = unsafe { slice::from_raw_parts(hash, length) };
-            std::str::from_utf8(hash).ok().map(str::to_owned)
-        } else {
-            None
-        };
-        SOURCE
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .complete(Attempt(attempt), succeeded, fingerprint)
-    }
-
-    /// Takes the result from the current session. The VM adapter supplies the
-    /// existing ready or end notification until native detach timing is proven.
-    ///
-    /// # Safety
-    /// `attempt` must be writable and `hash` must provide 64 writable bytes.
-    unsafe extern "C" fn take(
-        ready: bool,
-        restored: bool,
-        attempt: &mut u64,
-        hash: &mut [u8; FINGERPRINT_LENGTH],
-    ) -> bool {
-        let mut source = SOURCE.lock().unwrap_or_else(|error| error.into_inner());
-        let observation = if ready {
-            source.ready(restored)
-        } else {
-            source.end()
-        };
-        *attempt = observation.as_ref().map_or(0, |entry| entry.attempt.0);
-        let Some(fingerprint) = observation.and_then(|entry| entry.fingerprint) else {
-            return false;
-        };
-        hash.copy_from_slice(fingerprint.as_bytes());
-        true
-    }
+#[cfg(all(
+    windows,
+    feature = "game",
+    not(feature = "save-stream-probe"),
+    not(test)
+))]
+pub(crate) fn session(_: bool, _: bool) -> Option<String> {
+    None
 }
 
 #[cfg(test)]

@@ -20,7 +20,6 @@ extern "C" void txex_register_framework(RED4ext::v1::PluginHandle handle, const 
 	(void)callbacks;
 #endif
 	TransmogEX::Wardrobe::RegisterSaveSource(handle, *sdk);
-	TransmogEX::Locations::RegisterLocationNative();
 	TransmogEX::Utilities::Log::Write(TransmogEX::Utilities::LogLevel::Info, "TransmogEX initialized");
 }
 #elif defined(TRANSMOGEX_RUST_WASHROOM)
