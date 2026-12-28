@@ -76,3 +76,11 @@ The December 28 offline check used Rust 1.101.0, MSVC 14.52, libclang 22.1.8, an
 The Debug and Release suites each passed 12 Rust tests. The Rust backup writer matched the bytes emitted by the former C++ writer for the same catalog, read backup formats 1 through 3, and preserved the verified backup when replacement was blocked. CTest, Python and Lua checks, offline redscript compilation, and local release workflow fixtures passed. Live verification still needs to exercise registration, VM output values, camera input, and the restored-session observer.
 
 The Windows x64 probe ZIP passed its checksum and archive integrity checks. The DLLs contained the names of all 32 declared native methods. The local deployment replaced only the two DLLs, verified both against the stage, and recorded the previous versions in `out/rollback/rust-native/`.
+
+## SDK 1.1.0 for game 2.51
+
+The fork's published SDK pin was `a34f0ad0a9e4`. The updated build selects `f9b8e142ef2c151025190fa0ab8210f3d94429bc`, which includes the 2.51 change at `a8387fdd`. The callback receives a nullable RTTI return-type pointer in the fourth argument. The fork's global and static registration now calls the SDK's function-map constructors. Pool release uses the SDK's allocator-specific dispatch, weak-count release follows the SDK's refcount allocator path, and localized strings read the SDK's length accessor for the new length/storage bitfield.
+
+The installed `bin/x64/cyberpunk2077_addresses.json` contains the updated function-map and allocator relocations and `CString_Assign` (`3540716276`). The SDK's length-aware string constructor now uses this assignment entry. The older span-constructor hash `2065762423` was missing from the 2.51 map during the original probe. Live registration, argument handling, and cleanup on the updated SDK still need a game launch.
+
+The Windows x64 release build and CTest passed with Rust 1.101.0. Calling `Query` and `Supports` on both DLLs outside the game reported SDK 1.1.0, loader API v1, and executable version `3.0.88.65183`. The DLL checks also verified the exports, static CRT linkage, and filename-relative PDBs.

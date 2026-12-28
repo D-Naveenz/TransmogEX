@@ -47,7 +47,7 @@ Install Rust through rustup, uv, libclang, CMake 4.2 or newer, Ninja, and Visual
 
 ```powershell
 git submodule update --init --recursive vendor/red4ext-rs
-git -C vendor/red4ext-rs apply ../../infrastructure/patches/red4ext-rs-vm.patch
+./infrastructure/ci/Initialize-Red4ext.ps1
 uv sync --project tools --locked
 uv run --project tools --locked transmogex check
 uv run --project tools --locked transmogex build

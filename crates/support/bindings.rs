@@ -18,7 +18,7 @@ macro_rules! method {
             _: *mut red4ext_rs::types::ScriptableSystem,
             frame: &mut red4ext_rs::types::StackFrame,
             result: red4ext_rs::VoidPtr,
-            _: i64,
+            _: *const red4ext_rs::types::Type,
         ) {
             $(let $argument = method!(@arg frame, $direction, $ty);)*
             unsafe { frame.step() };

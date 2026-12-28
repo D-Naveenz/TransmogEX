@@ -3,6 +3,9 @@
 ###############################################################################
 * text=auto
 
+# A unified diff uses a leading space even on empty context lines.
+infrastructure/patches/*.patch text eol=lf -whitespace
+
 ###############################################################################
 # Set default behavior for command prompt diff.
 #

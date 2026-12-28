@@ -1,3 +1,206 @@
+diff --git a/deps/allowlist.txt b/deps/allowlist.txt
+index 34b3b0c..6e88f96 100644
+--- a/deps/allowlist.txt
++++ b/deps/allowlist.txt
+@@ -59,4 +59,8 @@ RED4ext::WeakHandle
+ RED4ext::v1::EMainReason
+ RED4ext::OpcodeHandlers
+ red4ext_rs_allocator_alloc_aligned
++red4ext_rs_vault_free
+ red4ext_rs_destroy_resource_ref
++red4ext_rs_release_weak
++red4ext_rs_create_global_function
++red4ext_rs_create_static_function
+diff --git a/deps/bridge/bridge.cpp b/deps/bridge/bridge.cpp
+index c3db7c3..6c63597 100644
+--- a/deps/bridge/bridge.cpp
++++ b/deps/bridge/bridge.cpp
+@@ -102,3 +102,36 @@ extern "C" void red4ext_rs_destroy_resource_ref(void* resource_ref) noexcept
+ {
+     std::destroy_at(static_cast<ErasedResourceRef*>(resource_ref));
+ }
++
++// The SDK routes the allocation to the slab, TLSF, or big-size allocator.
++extern "C" void red4ext_rs_vault_free(
++    RED4ext::Memory::Vault* vault, RED4ext::Memory::AllocationResult* allocation) noexcept
++{
++    vault->Free(*allocation);
++}
++
++// Match SharedPtrBase::DecWeakRef without changing the owner's instance pointer.
++extern "C" bool red4ext_rs_release_weak(RED4ext::RefCnt* count) noexcept
++{
++    if (!count || InterlockedDecrement(&count->weakRefs) != 0)
++        return false;
++
++    RED4ext::Memory::Delete(count);
++    return true;
++}
++
++// SDK 1.1 installs global and static handlers through the VM function map.
++extern "C" RED4ext::CGlobalFunction* red4ext_rs_create_global_function(
++    const char* full_name, const char* short_name, void* handler) noexcept
++{
++    return RED4ext::CGlobalFunction::Create(
++        full_name, short_name, reinterpret_cast<RED4ext::NativeFunction<void*>>(handler));
++}
++
++extern "C" RED4ext::CClassStaticFunction* red4ext_rs_create_static_function(
++    RED4ext::CClass* parent, const char* full_name, const char* short_name, void* handler,
++    const RED4ext::CBaseFunction::Flags* flags) noexcept
++{
++    return RED4ext::CClassStaticFunction::Create(
++        parent, full_name, short_name, reinterpret_cast<RED4ext::NativeFunction<void*>>(handler), *flags);
++}
+diff --git a/deps/bridge/bridge.hpp b/deps/bridge/bridge.hpp
+index beea972..2844b7d 100644
+--- a/deps/bridge/bridge.hpp
++++ b/deps/bridge/bridge.hpp
+@@ -3,10 +3,21 @@
+ #include <cstdint>
+ 
+ #include <RED4ext/Memory/Allocators.hpp>
++#include <RED4ext/Memory/SharedPtr.hpp>
++#include <RED4ext/Scripting/Functions.hpp>
+ 
+ // Dispatches IAllocator::AllocAligned with the SDK's C++ member ABI.
+ extern "C" void* red4ext_rs_allocator_alloc_aligned(
+     const RED4ext::Memory::IAllocator* allocator, uint64_t size, uint32_t alignment) noexcept;
++extern "C" void red4ext_rs_vault_free(
++    RED4ext::Memory::Vault* vault, RED4ext::Memory::AllocationResult* allocation) noexcept;
+ 
+ // The caller transfers one ResourceReference<T> owner, with the pinned SDK layout.
+ extern "C" void red4ext_rs_destroy_resource_ref(void* resource_ref) noexcept;
++extern "C" bool red4ext_rs_release_weak(RED4ext::RefCnt* count) noexcept;
++
++extern "C" RED4ext::CGlobalFunction* red4ext_rs_create_global_function(
++    const char* full_name, const char* short_name, void* handler) noexcept;
++extern "C" RED4ext::CClassStaticFunction* red4ext_rs_create_static_function(
++    RED4ext::CClass* parent, const char* full_name, const char* short_name, void* handler,
++    const RED4ext::CBaseFunction::Flags* flags) noexcept;
+diff --git a/src/invocable.rs b/src/invocable.rs
+index 943c15d..6fd2af3 100644
+--- a/src/invocable.rs
++++ b/src/invocable.rs
+@@ -397,7 +397,7 @@ macro_rules! global {
+             ctx: *mut $crate::types::IScriptable,
+             frame: &mut $crate::types::StackFrame,
+             ret: $crate::VoidPtr,
+-            _unk: i64,
++            _return_type: *const $crate::types::Type,
+         ) {
+             let out = unsafe { (ret as *mut ::std::mem::MaybeUninit<_>).as_mut() };
+             $crate::GlobalInvocable::invoke($fun, ctx, frame, out);
+@@ -436,7 +436,7 @@ macro_rules! __method_parse {
+             ctx: *mut $($owner)::+,
+             frame: &mut $crate::types::StackFrame,
+             ret: $crate::VoidPtr,
+-            _unk: i64,
++            _return_type: *const $crate::types::Type,
+         ) {
+             let out = unsafe { (ret as *mut ::std::mem::MaybeUninit<_>).as_mut() };
+             if !ctx.is_aligned() { return; }
+@@ -650,7 +650,14 @@ mod handler_tests {
+         raw.code = code.as_mut_ptr();
+         let frame = unsafe { &mut *std::ptr::from_mut(&mut raw).cast::<StackFrame>() };
+         let mut result = MaybeUninit::<i32>::uninit();
+-        unsafe { (metadata.func)(std::ptr::null_mut(), frame, result.as_mut_ptr().cast(), 0) };
++        unsafe {
++            (metadata.func)(
++                std::ptr::null_mut(),
++                frame,
++                result.as_mut_ptr().cast(),
++                std::ptr::null(),
++            )
++        };
+         assert_eq!(unsafe { result.assume_init() }, 42);
+         assert_eq!(raw.code, unsafe { code.as_mut_ptr().add(1) });
+     }
+diff --git a/src/types/allocator.rs b/src/types/allocator.rs
+index 45c9144..6ff923c 100644
+--- a/src/types/allocator.rs
++++ b/src/types/allocator.rs
+@@ -64,6 +64,14 @@ impl IAllocator {
+ #[derive(Debug)]
+ pub struct PoolRef<T: Poolable>(*mut T);
+ 
++impl<T: Poolable> PoolRef<T> {
++    /// Takes ownership of an initialized value allocated by the matching SDK pool.
++    pub(super) unsafe fn from_raw(value: *mut T) -> Self {
++        assert!(!value.is_null(), "SDK pool allocation failed");
++        Self(value)
++    }
++}
++
+ impl<T: Poolable> PoolRef<mem::MaybeUninit<T>> {
+     #[inline]
+     pub(super) unsafe fn assume_init(self) -> PoolRef<T> {
+@@ -152,7 +160,7 @@ pub trait PoolableOps: Poolable + Sized {
+ #[sealed]
+ impl<T: Poolable> PoolableOps for T {
+     fn alloc() -> Option<PoolRef<mem::MaybeUninit<Self>>> {
+-        let result = unsafe { vault_alloc(T::Pool::vault(), mem::size_of::<T>() as u32)? };
++        let result = unsafe { vault_alloc(T::Pool::vault(), mem::size_of::<T>() as u64)? };
+         (!result.is_null()).then(|| PoolRef(result.cast::<mem::MaybeUninit<Self>>()))
+     }
+ }
+@@ -162,13 +170,7 @@ unsafe fn pool_free<T: Poolable>(memory: *mut T) {
+         memory: memory as VoidPtr,
+         size: 0,
+     };
+-    unsafe {
+-        let free = crate::fn_from_hash!(
+-            Memory_Vault_Free,
+-            unsafe extern "C" fn(*mut red::Memory::Vault, *mut AllocationResult)
+-        );
+-        free(T::Pool::vault(), &mut alloc);
+-    }
++    unsafe { crate::raw::root::red4ext_rs_vault_free(T::Pool::vault(), &mut alloc) };
+ }
+ 
+ /// Identifies an SDK memory pool.
+@@ -236,14 +238,14 @@ impl Pool for ScriptPool {
+     }
+ }
+ 
+-pub(super) unsafe fn vault_alloc(vault: *mut red::Memory::Vault, size: u32) -> Option<VoidPtr> {
++unsafe fn vault_alloc(vault: *mut red::Memory::Vault, size: u64) -> Option<VoidPtr> {
+     let mut result = AllocationResult::default();
+     unsafe {
+         let alloc = crate::fn_from_hash!(
+             Memory_Vault_Alloc,
+-            unsafe extern "C" fn(*mut red::Memory::Vault, *mut AllocationResult, u32)
++            unsafe extern "C" fn(*mut red::Memory::Vault, *mut AllocationResult, u64)
+         );
+-        alloc(vault, &mut result, size as _);
++        alloc(vault, &mut result, size);
+     };
+     (!result.memory.is_null()).then_some(result.memory)
+ }
+diff --git a/src/types/buffer.rs b/src/types/buffer.rs
+index c63509c..4156c15 100644
+--- a/src/types/buffer.rs
++++ b/src/types/buffer.rs
+@@ -1,7 +1,7 @@
+ use std::sync::atomic::{AtomicU32, Ordering};
+ 
+ use super::IAllocator;
+-use crate::VoidPtr;
++use super::refs::release_weak;
+ use crate::raw::root::RED4ext as red;
+ 
+ #[derive(Debug)]
+@@ -35,9 +35,7 @@ impl Drop for DeferredDataBuffer {
+         // C++ members are destroyed in reverse declaration order: raw, then temp.
+         unsafe {
+             release_raw_buffer(&mut self.0.raw._base._base, |shared| {
+-                let dec_weak =
+-                    crate::fn_from_hash!(Handle_DecWeakRef, unsafe extern "C" fn(VoidPtr));
+-                dec_weak(std::ptr::from_mut(shared).cast());
++                release_weak(&mut shared.refCount);
+             });
+             self.0.temp.destruct();
+         }
 diff --git a/src/types/cname.rs b/src/types/cname.rs
 index b7a8052..042a835 100644
 --- a/src/types/cname.rs
@@ -23,6 +226,191 @@ index b7a8052..042a835 100644
      }
  }
  
+diff --git a/src/types/l10n.rs b/src/types/l10n.rs
+index 9bce032..051eefd 100644
+--- a/src/types/l10n.rs
++++ b/src/types/l10n.rs
+@@ -15,7 +15,7 @@ impl LocalizationString {
+     /// Returns the stored text length in bytes, excluding the terminating NUL.
+     #[inline]
+     pub fn len(&self) -> usize {
+-        (self.0.unk08.length & 0x3FFF_FFFF) as usize
++        unsafe { self.0.unk08.Length() as usize }
+     }
+ 
+     /// Returns whether the stored text has zero length.
+@@ -43,6 +43,7 @@ impl fmt::Display for LocalizationString {
+ #[cfg(test)]
+ mod tests {
+     use super::LocalizationString;
++    use crate::raw::root::RED4ext::CString_EStorage::{Inline, NonOwned, OwnedHeap};
+ 
+     #[test]
+     fn owns_native_string() {
+@@ -50,14 +51,15 @@ mod tests {
+     }
+ 
+     #[test]
+-    fn length_masks_storage_flags() {
+-        for flags in [0, 0x4000_0000, 0x8000_0000, 0xC000_0000] {
++    fn length_ignores_storage_kind() {
++        for storage in [Inline, OwnedHeap, NonOwned] {
+             // Inspect metadata only; the synthetic CString must never be destroyed.
+             let mut value =
+                 std::mem::ManuallyDrop::new(LocalizationString(unsafe { std::mem::zeroed() }));
+-            value.0.unk08.length = flags | 17;
++            value.0.unk08.set_storage(storage);
++            value.0.unk08.set_length(17);
+             assert_eq!(value.len(), 17);
+-            value.0.unk08.length = flags;
++            value.0.unk08.set_length(0);
+             assert!(value.is_empty());
+         }
+     }
+diff --git a/src/types/refs.rs b/src/types/refs.rs
+index 561dfce..3590d6a 100644
+--- a/src/types/refs.rs
++++ b/src/types/refs.rs
+@@ -297,10 +297,7 @@ impl<T> BaseRef<T> {
+         if self.0.refCount.is_null() {
+             return;
+         }
+-        unsafe {
+-            let dec_weak = crate::fn_from_hash!(Handle_DecWeakRef, unsafe extern "C" fn(VoidPtr));
+-            dec_weak(self as *mut _ as VoidPtr);
+-        }
++        unsafe { release_weak(&mut self.0.refCount) };
+     }
+ 
+     #[inline]
+@@ -309,6 +306,13 @@ impl<T> BaseRef<T> {
+     }
+ }
+ 
++/// Releases one initialized SDK weak count. The instance pointer is untouched.
++pub(super) unsafe fn release_weak(count: &mut *mut red::RefCnt) {
++    if unsafe { crate::raw::root::red4ext_rs_release_weak(*count) } {
++        *count = ptr::null_mut();
++    }
++}
++
+ impl<T> Default for BaseRef<T> {
+     #[inline]
+     fn default() -> Self {
+diff --git a/src/types/rtti.rs b/src/types/rtti.rs
+index 7c0c7e5..9ed32ab 100644
+--- a/src/types/rtti.rs
++++ b/src/types/rtti.rs
+@@ -14,12 +14,12 @@ use crate::repr::{FromRepr, NativeRepr};
+ use crate::types::PtrEq;
+ use crate::{ScriptClass, VoidPtr, check_invariant, class_kind};
+ 
+-/// Native function callback receiving a context, script stack, return storage, and engine argument.
++/// Native function callback receiving a context, stack, return storage, and RTTI return type.
+ ///
+ /// The callback must obey the engine calling convention and match its registered signature.
+ ///
+-/// SDK: [functions](https://github.com/WopsS/RED4ext.SDK/blob/2216befc23924b46996a9335043aebb31ba6a757/include/RED4ext/Scripting/Functions.hpp).
+-pub type FunctionHandler<C, R> = unsafe extern "C" fn(*mut C, &mut StackFrame, R, i64);
++/// SDK: [NativeFunction](https://github.com/WopsS/RED4ext.SDK/blob/f9b8e142ef2c151025190fa0ab8210f3d94429bc/include/RED4ext/Scripting/Functions.hpp).
++pub type FunctionHandler<C, R> = unsafe extern "C" fn(*mut C, &mut StackFrame, R, *const Type);
+ 
+ /// Runtime type metadata describing a value's name, layout, and type category.
+ ///
+@@ -1222,28 +1222,23 @@ impl GlobalFunction {
+         full_name: &CStr,
+         short_name: &CStr,
+         handler: FunctionHandler<IScriptable, R>,
+-        flags: FunctionFlags,
++        mut flags: FunctionFlags,
+     ) -> PoolRef<Self> {
+-        let mut func = GlobalFunction::alloc().expect("should allocate a GlobalFunction");
+-        let full_name = CNamePool::add_cstr(full_name);
+-        let short_name = CNamePool::add_cstr(short_name);
+-
+-        Self::ctor(func.as_mut_ptr(), full_name, short_name, handler as _);
+-        let mut func = unsafe { func.assume_init() };
++        // The SDK allocates function metadata and registers the handler with the 2.51 VM.
++        let raw = unsafe {
++            crate::raw::root::red4ext_rs_create_global_function(
++                full_name.as_ptr(),
++                short_name.as_ptr(),
++                handler as _,
++            )
++        };
++        let mut func = unsafe { PoolRef::<Self>::from_raw(raw.cast()) };
++        flags.set_is_native(true);
++        flags.set_is_static(true);
+         func.as_function_mut().set_flags(flags);
+         func
+     }
+ 
+-    fn ctor(ptr: *mut Self, full_name: CName, short_name: CName, handler: VoidPtr) {
+-        unsafe {
+-            let ctor = crate::fn_from_hash!(
+-                CGlobalFunction_ctor,
+-                unsafe extern "C" fn(*mut GlobalFunction, CName, CName, VoidPtr)
+-            );
+-            ctor(ptr, full_name, short_name, handler);
+-        };
+-    }
+-
+     /// Borrows the shared function metadata.
+     #[inline]
+     pub fn as_function(&self) -> &Function {
+@@ -1371,43 +1366,16 @@ impl StaticMethod {
+         handler: FunctionHandler<IScriptable, R>,
+         flags: FunctionFlags,
+     ) -> PoolRef<Self> {
+-        let mut func = StaticMethod::alloc().expect("should allocate a StaticMethod");
+-        let full_name = CNamePool::add_cstr(full_name);
+-        let short_name = CNamePool::add_cstr(short_name);
+-
+-        Self::ctor(
+-            func.as_mut_ptr(),
+-            class,
+-            full_name,
+-            short_name,
+-            handler as _,
+-            flags,
+-        );
+-        unsafe { func.assume_init() }
+-    }
+-
+-    fn ctor(
+-        ptr: *mut Self,
+-        class: *const Class,
+-        full_name: CName,
+-        short_name: CName,
+-        handler: VoidPtr,
+-        flags: FunctionFlags,
+-    ) {
+-        unsafe {
+-            let ctor = crate::fn_from_hash!(
+-                CClassStaticFunction_ctor,
+-                unsafe extern "C" fn(
+-                    *mut StaticMethod,
+-                    *const Class,
+-                    CName,
+-                    CName,
+-                    VoidPtr,
+-                    red::CBaseFunction_Flags,
+-                )
+-            );
+-            ctor(ptr, class, full_name, short_name, handler, flags.0);
++        let raw = unsafe {
++            crate::raw::root::red4ext_rs_create_static_function(
++                ptr::from_ref(class).cast_mut().cast(),
++                full_name.as_ptr(),
++                short_name.as_ptr(),
++                handler as _,
++                &flags.0,
++            )
+         };
++        unsafe { PoolRef::from_raw(raw.cast()) }
+     }
+ 
+     /// Borrows the shared function metadata.
 diff --git a/src/types/stack.rs b/src/types/stack.rs
 index cbb84ff..7cc3ef9 100644
 --- a/src/types/stack.rs

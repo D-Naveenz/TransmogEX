@@ -16,6 +16,7 @@ Start with the caller and the contract it relies on. Make public APIs usable by 
 - When comparing lifecycle callbacks, record their order and timing on each tested route. Document callbacks from startup or pregame separately from those emitted by a playable session.
 - When a timer hands work back to a game system, document the queue boundary and how stale requests are rejected. Use thread IDs from live logs to check dispatch assumptions.
 - For an engine address failure, record the resolver hash, the corresponding SDK symbol, the executable version, and the code path that invokes it. Check the matching address map before treating the SDK declaration as evidence of runtime support.
+- For an SDK upgrade, record the fork commit and the nested SDK commit separately. Check removed or repurposed relocations used by the bindings against the target game's address map. Report that check separately from live execution of those code paths.
 - When replacing a save codec, add an independently produced byte-level fixture from the previous writer and test older reader versions before removing the old implementation.
 
 Update contributor instructions, public interface docs, and compatibility notes when their contracts change. Follow the [documentation index](../../../docs/README.md) and the repository changelog rules. Record the full investigation in one place. Source comments should explain the decision the evidence supports and point to that investigation.

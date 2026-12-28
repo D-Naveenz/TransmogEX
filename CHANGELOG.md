@@ -6,6 +6,7 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 - Build both RED4ext plugins from Rust, including the native camera, location registry, wardrobe catalog and save-stream bindings.
 - Build and package both plugins through Cargo and the uv CLI in CI.
+- Pin RED4ext SDK 1.1.0 for Cyberpunk 2077 2.51 and update the Rust bindings for its native callback, string, and memory APIs.
 
 - Add presence events for all five stock apartments and pause Washroom fixture work outside the active apartment.
 - Restore apartment presence from stock trigger footprints when loading inside. Correct the default Northside, Japantown, and Corpo Plaza toilet approach direction and show towel icons when an outfit can be restored.
