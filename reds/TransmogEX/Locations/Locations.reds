@@ -43,6 +43,32 @@ public class LocationSystem extends ScriptableSystem {
   public func GetApartmentLocation(apartment: CName, key: CName) -> ref<LocationInfo> =
     this.GetLocation(n"TXEX", apartment, key);
 
+  // A stock device can use a different workspot component and origin from
+  // its shower's player anchor. Match the streamed instance by NodeRef.
+  public func FindApartmentShowerDevice(id: EntityID) -> ref<LocationInfo> {
+    if !EntityID.IsDefined(id) {
+      return null;
+    }
+    let root = Cast<GlobalNodeRef>(GlobalNodeID.GetRoot());
+    for apartment in [n"H10", n"Northside", n"Japantown", n"Glen", n"CorpoPlaza"] {
+      let shower = this.GetApartmentLocation(apartment, n"Shower");
+      if IsDefined(shower) {
+        let node = shower.node;
+        if Equals(apartment, n"Glen") {
+          node = n"#dlc6_apart_hey_gle_dvc_shower";
+        } else {
+          if Equals(apartment, n"CorpoPlaza") {
+            node = n"#dlc6_apart_cct_dtn_dvc_shower";
+          }
+        }
+        if IsNameValid(node) && Cast<EntityID>(ResolveNodeRef(CreateNodeRef(NameToString(node)), root)) == id {
+          return shower;
+        }
+      }
+    }
+    return null;
+  }
+
   public func GetLocation(owner: CName, group: CName, key: CName) -> ref<LocationInfo> {
     let kind: Int32;
     let position: Vector4;

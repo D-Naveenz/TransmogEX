@@ -9,7 +9,7 @@ local bridgeClass = "TransmogEX.Wardrobe.WardrobeSystem"
 local showerIcon, cloneRecord
 local clock = 0
 local choiceExpiry = 0
-local showerWorkspotActor
+local showerWorkspotActor, showerWorkspotFixture
 local choiceBoard, choiceKey, choiceHandle, choiceProxy
 local playerSession, immersiveSession, pendingImmersive, refreshPlayer
 local storyFixture, showcaseActor, showcaseSeen
@@ -42,10 +42,15 @@ end
 
 local function onDeviceWorkspot(_, device, actor, _, component, entry)
     local player = Game.GetPlayer()
-    if IsDefined(actor) and IsDefined(player) and actorKey(actor) == actorKey(player)
-        and (presets.name(component) == "showerWorkspot" or presets.name(entry) == "showerWorkspot") then
-        choiceExpiry = clock + 5
-        showerWorkspotActor = actorKey(actor)
+    if IsDefined(actor) and IsDefined(player) and actorKey(actor) == actorKey(player) then
+        local system = IsDefined(device) and locations.system() or nil
+        local fixture = IsDefined(system) and system:FindApartmentShowerDevice(device:GetEntityID()) or nil
+        local namedShower = presets.name(component) == "showerWorkspot" or presets.name(entry) == "showerWorkspot"
+        if IsDefined(fixture) or namedShower then
+            choiceExpiry = clock + 5
+            showerWorkspotActor = actorKey(actor)
+            showerWorkspotFixture = IsDefined(fixture) and fixture or nil
+        end
         return
     end
     if not immersiveRunning() or not isClone(actor) or not IsDefined(device) then return end
@@ -163,12 +168,13 @@ local function playerInteraction(player, bridge, workspots)
     if inSpot and (nif == 15 or nif == 2) and bridge:IsAtFlushingEtiquetteToilet(player) then
         return clothing.Toilet, "FlushingEtiquette", 25
     end
-    local fixture = apartmentShowerAt(player)
+    local confirmed = showerWorkspotActor == actorKey(player) and showerWorkspotFixture
+    local fixture = confirmed or apartmentShowerAt(player)
     local h10Pose = scriptedShower(player, workspots, quests)
     local storyOnly = quests:GetFactStr("q101_v_room_stanley_start") > 0
         and quests:GetFactStr("q101_enable_activities_flat") == 0
     if fixture and (quests:GetFactStr("v_using_apartment_shower") > 0 and inSpot
-        or inSpot and showerWorkspotActor == actorKey(player)
+        or inSpot and (showerWorkspotActor == actorKey(player) or choiceExpiry > clock)
         or h10Pose and (choiceExpiry > clock or not storyOnly)) then
         return clothing.Shower, "ApartmentShower", 20, fixture
     end
@@ -310,7 +316,7 @@ function M.reset()
     showerFade = nil
     locations.reset()
     choiceExpiry = 0
-    showerWorkspotActor = nil
+    showerWorkspotActor, showerWorkspotFixture = nil, nil
     if IsDefined(board) and listener then
         local bridge = presets.bridge()
         local ok, failure = pcall(function()
@@ -347,7 +353,9 @@ function M.install()
         if IsDefined(actor) then refreshPlayer = actorKey(actor) end
     end)
     ObserveAfter("PlayerPuppet", "OnWorkspotFinishedEvent", function(actor)
-        if IsDefined(actor) and actorKey(actor) == showerWorkspotActor then showerWorkspotActor = nil end
+        if IsDefined(actor) and actorKey(actor) == showerWorkspotActor then
+            showerWorkspotActor, showerWorkspotFixture = nil, nil
+        end
         if not showerFade and playerSession and playerSession.source == "ShowerChoice" and actorKey(actor) == playerSession.actor then
             clothing.finish(playerSession.handle, true)
             playerSession = nil

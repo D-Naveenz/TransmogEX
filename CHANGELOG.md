@@ -6,6 +6,7 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 - Add presence events for all five stock apartments and pause Washroom fixture work outside the active apartment.
 - Restore apartment presence from stock trigger footprints when loading inside. Correct the default Northside, Japantown, and Corpo Plaza toilet approach direction and show towel icons when an outfit can be restored.
+- Give Northside's stock toilet a separate standing approach and recognize apartment showers by their streamed device identity or an accepted nearby shower choice.
 
 - Expose apartment wardrobe preset listing and selection through the TransmogEX Wardrobe API.
 

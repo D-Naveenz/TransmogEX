@@ -45,6 +45,8 @@ For the presence probe, enter and exit H10, Northside, Japantown, The Glen, and 
 
 For towel restore, enable **Keep outfit after shower** or the equivalent toilet setting, finish the interaction, and check for a retained outfit before using the rack. For Northside, Japantown, and Corpo Plaza, verify the toilet approach, outward turn, seated pose, and exit independently. Note which stage failed if the sequence stops.
 
+At Northside, verify foot placement before the turn and check seated clearance from the upright seat. Use the stock shower prompt at Northside and The Glen and look for the Washroom fade, camera cut, and outfit handling. On exit, confirm the camera and clothing return to the expected state.
+
 Scroll through the **Toilet** menu and a **Towel Rack** menu with multiple outfits. Verify that the interaction key or controller glyph appears beside the highlighted row and moves with it.
 
 Stay aimed at the H10 toilet while scrolling, flushing, and reopening its choice menu. Confirm that the highlight recovers without looking away. Select **Use toilet** from outside the curtain. V should stop in front of the bowl, visibly turn and sit, then see only **Stand Up**. Check pelvis contact, centered hips, and foot placement with both rigs. Compare the default with a migrated NIF project. Try **Stand Up** and **Back** on separate attempts. Verify the uncrossed rise and two outward steps when the path is clear. Use **Back** during approach to check cancellation, then retry without reloading.

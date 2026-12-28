@@ -136,6 +136,7 @@ public class ApartmentDevices extends ScriptableSystem {
   private let seatExitClothingReady: Bool;
   private let seatCoverStarted: Bool;
   private let seatClothingReady: Bool;
+  private let seatUsesNorthsideApproach: Bool;
   private let bathroomFade: ref<BathroomFade>;
   private let seatAlignmentReady: Bool;
   private let seatApproachIssued: Bool;
@@ -453,8 +454,7 @@ public class ApartmentDevices extends ScriptableSystem {
     spec.templatePath = ApartmentDevices.SeatMarker();
     let floor: Vector4;
     let facing = this.SeatFacingForFixture(fixture);
-    let approach = fixture.animation.position + Quaternion.GetForward(facing) * ApartmentDevices.SeatStandDistance();
-    approach.W = 1.0;
+    let approach = this.SeatStandingPoint(fixture, facing);
     if !this.FindSeatFloor(approach, 0.55, floor) || AbsF(floor.Z - fixture.animation.position.Z) > 0.22 {
       return;
     }
@@ -482,6 +482,26 @@ public class ApartmentDevices extends ScriptableSystem {
     }
     return facing;
   }
+
+  // The Northside stock bowl has an upright seat. Its shared 0.60 m
+  // endpoint fails the floor test. Use a standing point observed in the
+  // December 28 trace for the stock root. Calibrated roots retain their offset.
+  private func SeatStandingPoint(fixture: ref<LocationInfo>, facing: Quaternion) -> Vector4 {
+    if this.UsesNorthsideApproach(fixture) {
+      return ApartmentDevices.NorthsideStandingPoint();
+    }
+    let approach = fixture.animation.position + Quaternion.GetForward(facing) * ApartmentDevices.SeatStandDistance();
+    approach.W = 1.0;
+    return approach;
+  }
+
+  private func UsesNorthsideApproach(fixture: ref<LocationInfo>) -> Bool =
+    Equals(fixture.group, n"Northside")
+    && Vector4.Distance(fixture.animation.position, fixture.position) < 0.001
+    && Vector4.Dot(Quaternion.GetForward(fixture.animation.orientation), Quaternion.GetForward(fixture.orientation)) < -0.999;
+
+  private static func NorthsideStandingPoint() -> Vector4 =
+    new Vector4(-1506.4128, 2226.7417, 22.2000, 1.0);
 
   private func FindSeatFloor(position: Vector4, distance: Float, out floor: Vector4) -> Bool {
     let spatial = GameInstance.GetSpatialQueriesSystem(this.GetGameInstance());
@@ -879,6 +899,7 @@ public class ApartmentDevices extends ScriptableSystem {
     this.seatExitClothingReady = false;
     this.seatCoverStarted = false;
     this.seatClothingReady = false;
+    this.seatUsesNorthsideApproach = this.UsesNorthsideApproach(fixture);
     this.seatRoot = fixture.animation.position;
     this.seatApproach = standing;
     this.sitConfirmed = false;
@@ -967,9 +988,9 @@ public class ApartmentDevices extends ScriptableSystem {
   }
 
   private func PrepareSeatApproach(device: ref<GameObject>) -> Bool {
-    let root = device.GetWorldPosition();
     let facing = device.GetWorldOrientation();
-    let approach = root + Quaternion.GetForward(facing) * ApartmentDevices.SeatStandDistance();
+    let approach = this.seatUsesNorthsideApproach ? ApartmentDevices.NorthsideStandingPoint()
+      : device.GetWorldPosition() + Quaternion.GetForward(facing) * ApartmentDevices.SeatStandDistance();
     approach.W = 1.0;
     let floor: Vector4;
     if !this.FindSeatFloor(approach, 0.55, floor) || AbsF(floor.Z - (this.seatReturnPosition.Z - 0.08)) > 0.16 {
