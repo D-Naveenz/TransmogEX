@@ -61,10 +61,10 @@ def check(lua: Path | None) -> None:
     ):
         subprocess.run(["cargo", *arguments], cwd=ROOT, check=True)
     subprocess.run(
-        [sys.executable, "-m", "unittest", "discover", "-s", "tooling/tests"],
+        [sys.executable, "-m", "unittest", "discover", "-s", "tools/tests"],
         cwd=ROOT, check=True,
     )
-    subprocess.run([sys.executable, "tooling/tests/verify_bathroom_assets.py"], cwd=ROOT, check=True)
+    subprocess.run([sys.executable, "tools/tests/verify_bathroom_assets.py"], cwd=ROOT, check=True)
     if lua:
         executable = lua.resolve(strict=True)
         for fixture in sorted((ROOT / "tests" / "cet").glob("*.lua")):
@@ -174,7 +174,7 @@ def package(staged: Path, destination: Path, *, expected_version: str | None = N
         raise ValueError("Keep release output inside the TransmogEX checkout")
     destination.mkdir(parents=True, exist_ok=True)
     published = destination / f"TransmogEX-{identifier}.zip"
-    checksum = destination / f"{published.name}.sha256"
+    checksum = published.with_suffix(".sha256")
     if published.exists() or checksum.exists():
         raise FileExistsError(f"A package or checksum already exists for {identifier} in {destination}")
     with tempfile.TemporaryDirectory(prefix="package-", dir=destination) as scratch:

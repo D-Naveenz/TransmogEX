@@ -1,13 +1,8 @@
 //! Register the Washroom camera on the existing REDengine script-system receiver.
 
-use red4ext_rs::{
-    Plugin, PluginOps, RttiRegistrator, SdkEnv, SemVer, U16CStr, VoidPtr, internal,
-    types::{ScriptableSystem, StackFrame},
-    wcstr,
-};
+use red4ext_rs::{Plugin, PluginOps, RttiRegistrator, SdkEnv, SemVer, U16CStr, internal, wcstr};
 
-#[path = "../../support/bindings.rs"]
-mod bindings;
+use crate::bindings::method;
 #[path = "../../support/loader.rs"]
 mod loader;
 
@@ -24,17 +19,11 @@ impl Plugin for Washroom {
 }
 
 extern "C" fn register_members() {
-    if !bindings::register(
-        c"TXEX_AdvanceInteractionCamera",
-        advance_camera,
-        Some("Float"),
-        &[
-            ("Int32", c"axis", false),
-            ("Float", c"current", false),
-            ("Float", c"direction", false),
-            ("Float", c"elapsed", false),
-        ],
-    ) {
+    if !method!(c"TXEX_AdvanceInteractionCamera", Some("Float"), f32, (
+        input axis: i32 => "Int32", c"axis"; input current: f32 => "Float", c"current";
+        input direction: f32 => "Float", c"direction"; input elapsed: f32 => "Float", c"elapsed";
+    ), { crate::camera::advance(axis, current, direction, elapsed) })
+    {
         Washroom::env().error("Could not register interaction camera bindings.");
     }
 }
@@ -60,27 +49,4 @@ unsafe extern "C" fn Main(
 #[unsafe(no_mangle)]
 extern "C" fn Supports() -> u32 {
     internal::plugin_supports::<Washroom>()
-}
-
-/// # Safety
-/// REDengine supplies the registered frame signature and Float return storage.
-unsafe extern "C" fn advance_camera(
-    _: *mut ScriptableSystem,
-    frame: &mut StackFrame,
-    result: VoidPtr,
-    _: i64,
-) {
-    let (axis, current, direction, elapsed) = unsafe {
-        let args = (
-            frame.get_arg(),
-            frame.get_arg(),
-            frame.get_arg(),
-            frame.get_arg(),
-        );
-        frame.step();
-        args
-    };
-    if let Some(result) = unsafe { result.cast::<f32>().as_mut() } {
-        *result = crate::camera::advance(axis, current, direction, elapsed);
-    }
 }

@@ -1,0 +1,75 @@
+diff --git a/src/types/cname.rs b/src/types/cname.rs
+index b7a8052..042a835 100644
+--- a/src/types/cname.rs
++++ b/src/types/cname.rs
+@@ -53,9 +53,17 @@ impl CName {
+     /// # Panics
+     /// Panics if the returned text is not UTF-8.
+     pub fn as_str(&self) -> &'static str {
+-        unsafe { ffi::CStr::from_ptr(self.0.ToString()) }
+-            .to_str()
+-            .unwrap()
++        self.try_as_str().expect("CName has no UTF-8 pool entry")
++    }
++
++    /// Resolves a name without assuming its hash is present in the pool.
++    /// REDengine must be initialized and owns the returned text.
++    pub fn try_as_str(&self) -> Option<&'static str> {
++        let address = unsafe { self.0.ToString() };
++        if address.is_null() {
++            return None;
++        }
++        unsafe { ffi::CStr::from_ptr(address) }.to_str().ok()
+     }
+ }
+ 
+diff --git a/src/types/stack.rs b/src/types/stack.rs
+index cbb84ff..7cc3ef9 100644
+--- a/src/types/stack.rs
++++ b/src/types/stack.rs
+@@ -102,6 +102,24 @@ impl StackFrame {
+         T::from_repr(unsafe { repr.assume_init() })
+     }
+ 
++    /// Evaluates an `out` argument and returns the engine's destination.
++    ///
++    /// # Safety
++    /// The next expression must be an output of the exact native type `T`.
++    /// The destination is nullable and must only be used during this call.
++    /// Different arguments can alias, so the result is a raw pointer.
++    pub unsafe fn get_out<T: NativeRepr>(&mut self) -> *mut T {
++        let mut destination = ptr::null_mut::<T>();
++        self.0.useDirectData = true;
++        unsafe { self.read_arg(ptr::from_mut(&mut destination).cast()) };
++        self.0.useDirectData = false;
++        if self.0.data.is_null() {
++            destination
++        } else {
++            self.0.data.cast()
++        }
++    }
++
+     unsafe fn read_arg(&mut self, ptr: VoidPtr) {
+         self.0.data = ptr::null_mut();
+         self.0.dataType = ptr::null_mut();
+diff --git a/src/types/string.rs b/src/types/string.rs
+index 365fa9e..d0cb25b 100644
+--- a/src/types/string.rs
++++ b/src/types/string.rs
+@@ -19,6 +19,16 @@ impl RedString {
+     pub fn new() -> Self {
+         Self(unsafe { red::CString::new(ptr::null_mut()) })
+     }
++
++    /// Returns the full engine string content, including any embedded NUL
++    /// bytes. The trailing terminator is excluded.
++    pub fn as_bytes(&self) -> &[u8] {
++        let length = unsafe { self.0.Length() } as usize;
++        if length == 0 {
++            return &[];
++        }
++        unsafe { std::slice::from_raw_parts(self.0.c_str().cast(), length) }
++    }
+ }
+ 
+ impl Default for RedString {

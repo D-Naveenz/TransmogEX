@@ -43,12 +43,15 @@ See the [changelog](CHANGELOG.md) for project changes.
 
 ## Build
 
-Use Visual Studio 2026 or newer with the Desktop development with C++ workload, MSVC 14.52 or newer, CMake 4.2 or newer, and PowerShell 7. Run these commands from the repository root in Developer PowerShell for Visual Studio.
+Install Rust through rustup, uv, libclang, CMake 4.2 or newer, Ninja, and Visual Studio 2026 or newer with MSVC 14.52 or newer and the Windows SDK. Run these commands from the repository root in an x64 Developer PowerShell for Visual Studio.
 
 ```powershell
-git submodule update --init --recursive
-./scripts/Build.ps1 -Task Check
-$stage = ./scripts/Build.ps1 -Task Stage
+git submodule update --init --recursive vendor/red4ext-rs
+git -C vendor/red4ext-rs apply ../../infrastructure/patches/red4ext-rs-vm.patch
+uv sync --project tools --locked
+uv run --project tools --locked transmogex check
+uv run --project tools --locked transmogex build
+$stage = uv run --project tools --locked transmogex stage
 ```
 
 The stage command prints the path to a fresh game-layout directory. See the [development guide](https://github.com/D-Naveenz/TransmogEX/blob/master/docs/development.md) and the [deployment and release guide](https://github.com/D-Naveenz/TransmogEX/blob/master/docs/deployment.md).

@@ -1,34 +1,14 @@
 //! Register native methods on REDengine's existing ScriptableSystem receiver.
 
-use std::{
-    ffi::{CStr, CString},
-    ptr,
-};
+use std::{ffi::CStr, ptr};
 
 use red4ext_rs::{
     RttiSystem, RttiSystemMut, ScriptClass, VoidPtr,
-    types::{CName, CNamePool, FunctionFlags, FunctionHandler, Method, ScriptableSystem},
+    types::{CName, FunctionFlags, FunctionHandler, Method, ScriptableSystem},
 };
 
 /// A native signature's parameter metadata, in bytecode evaluation order.
 pub type Parameter = (&'static str, &'static CStr, bool);
-
-pub fn intern(text: &str) -> CName {
-    if text.is_empty() {
-        return CName::undefined();
-    }
-    CString::new(text)
-        .ok()
-        .map_or_else(CName::undefined, |name| CNamePool::add_cstr(&name))
-}
-
-pub fn name(value: CName) -> &'static str {
-    if value == CName::undefined() {
-        ""
-    } else {
-        value.try_as_str().unwrap_or_default()
-    }
-}
 
 /// Build a callback and registration metadata from one parameter list.
 /// Inputs are evaluated before the body, including on calls with no return storage.
@@ -42,6 +22,9 @@ macro_rules! method {
         ) {
             $(let $argument = method!(@arg frame, $direction, $ty);)*
             unsafe { frame.step() };
+            if result.is_null() && std::mem::size_of::<$return_ty>() != 0 {
+                return;
+            }
             let value: $return_ty = (|| $body)();
             if let Some(result) = unsafe { result.cast::<$return_ty>().as_mut() } {
                 *result = value;
@@ -68,9 +51,18 @@ pub fn register(
     parameters: &[Parameter],
 ) -> bool {
     let receiver = CName::new(ScriptableSystem::NAME);
-    let Some(class) = RttiSystem::get().get_class(receiver).map(ptr::from_ref) else {
+    let rtti = RttiSystem::get();
+    if parameters
+        .iter()
+        .any(|(kind, _, _)| rtti.get_type(CName::new(kind)).is_none())
+        || result.is_some_and(|kind| rtti.get_type(CName::new(kind)).is_none())
+    {
+        return false;
+    }
+    let Some(class) = rtti.get_class(receiver).map(ptr::from_ref) else {
         return false;
     };
+    drop(rtti);
     let mut flags = FunctionFlags::default();
     flags.set_is_native(true);
     // The engine owns the stock class for the lifetime of the registration pass.

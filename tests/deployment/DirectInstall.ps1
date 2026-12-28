@@ -3,7 +3,7 @@
 param(
     [Parameter(Mandatory)] [string] $Package,
     [Parameter(Mandatory)] [string] $StockEquipmentEx,
-    [string] $BuiltBathroomArchive = 'out/build/windows-x64/bathroom/Release/TransmogEX_Bathroom.archive'
+    [string] $Stage
 )
 
 $ErrorActionPreference = 'Stop'
@@ -40,10 +40,15 @@ if (Get-ChildItem -LiteralPath $expanded -File -Recurse | Where-Object Extension
     throw 'The archive contains a deployment script or backup.'
 }
 $plugin = Join-Path $expanded 'red4ext/plugins/TransmogEX'
-$bathroomArchive = 'archive/pc/mod/TransmogEX_Bathroom.archive'
-if ((Get-FileHash -LiteralPath (Join-Path $expanded $bathroomArchive)).Hash -cne
-    (Get-FileHash -LiteralPath $BuiltBathroomArchive).Hash) {
-    throw 'Packaged bathroom archive differs from the build output.'
+foreach ($name in 'TransmogEX', 'ImmersiveWashroom') {
+    foreach ($relative in "archive/pc/mod/$name.archive", "red4ext/plugins/$name/$name.dll") {
+        $file = Get-Item -LiteralPath (Join-Path $expanded $relative)
+        if (!$file.Length) { throw "Empty package entry: $relative" }
+        if ($Stage -and (Get-FileHash -LiteralPath $file.FullName).Hash -cne
+            (Get-FileHash -LiteralPath (Join-Path $Stage $relative)).Hash) {
+            throw "Packaged file differs from the built stage: $relative"
+        }
+    }
 }
 foreach ($mapping in @(
     @{ Source = 'reds/TransmogEX/PresetMigration/PresetMigration.reds'; Target = 'Scripts/PresetMigration/PresetMigration.reds' }

@@ -195,12 +195,21 @@ mod tests {
     #[test]
     fn retains_shipped_roots_and_validates_calibration() {
         let mut registry = Registry::default();
-        assert_eq!(registry.keys("TXEX", "Glen"), ["Wardrobe", "Shower", "Toilet", "TowelRack"]);
+        assert_eq!(
+            registry.keys("TXEX", "Glen"),
+            ["Wardrobe", "Shower", "Toilet", "TowelRack"]
+        );
         assert!(registry.keys("TXEX", "Missing").is_empty());
         let toilet = registry.find("TXEX", "H10", "Toilet").unwrap().clone();
         let glen = registry.find("TXEX", "Glen", "Toilet").unwrap();
-        assert_eq!(toilet.animation.position, [-1379.708984, 1277.796997, 123.171997]);
-        assert_eq!(glen.animation.position, [-1528.545044, -974.101013, 91.176270]);
+        assert_eq!(
+            toilet.animation.position,
+            [-1379.708984, 1277.796997, 123.171997]
+        );
+        assert_eq!(
+            glen.animation.position,
+            [-1528.545044, -974.101013, 91.176270]
+        );
         assert!(toilet.animation.orientation[2] > 0.68 && glen.animation.orientation[2] > 0.);
         let mut prompt = toilet.prompt;
         let mut animation = toilet.animation;
@@ -208,10 +217,16 @@ mod tests {
         animation.position[2] += 0.10;
         assert!(registry.calibrate("H10", "Toilet", Some(prompt), Some(animation)));
         let adjusted = registry.find("TXEX", "H10", "Toilet").unwrap();
-        assert_eq!((adjusted.position, adjusted.prompt, adjusted.animation), (toilet.position, prompt, animation));
+        assert_eq!(
+            (adjusted.position, adjusted.prompt, adjusted.animation),
+            (toilet.position, prompt, animation)
+        );
         prompt.position[2] = f32::NAN;
         assert!(!registry.calibrate("H10", "Toilet", Some(prompt), Some(animation)));
-        assert_eq!(registry.find("TXEX", "H10", "Toilet").unwrap().prompt, toilet.prompt);
+        assert_eq!(
+            registry.find("TXEX", "H10", "Toilet").unwrap().prompt,
+            toilet.prompt
+        );
         assert!(!registry.calibrate("H10", "Wardrobe", None, Some(animation)));
         assert!(registry.calibrate("H10", "Toilet", None, None));
         assert_eq!(registry.find("TXEX", "H10", "Toilet"), Some(&toilet));

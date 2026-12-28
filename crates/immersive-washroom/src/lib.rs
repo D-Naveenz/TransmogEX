@@ -11,4 +11,7 @@
 pub mod camera;
 
 #[cfg(all(windows, feature = "game", not(test)))]
+#[path = "../../support/bindings.rs"]
+mod bindings;
+#[cfg(all(windows, feature = "game", not(test)))]
 mod plugin;

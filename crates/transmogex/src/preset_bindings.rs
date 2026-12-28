@@ -16,7 +16,8 @@ use red4ext_rs::{
 };
 
 use crate::{
-    bindings::{intern, method, name},
+    bindings::method,
+    names::{intern, name},
     plugin::Framework,
     preset_backup as backup,
     presets::{self, Item, Outfit, Part, Snapshot},
@@ -280,7 +281,7 @@ pub(crate) extern "C" fn register() {
         snapshot!(c"TXEX_BeginMigration", Operation::Migration),
         snapshot!(c"TXEX_BeginUninstall", Operation::Uninstall),
         method!(c"TXEX_ValidateModId", Some("Bool"), bool, (input id: RedString => "String", c"id"), {
-            presets::valid_owner(id.to_bytes())
+            presets::valid_owner(id.as_bytes())
         }),
         method!(c"TXEX_DeriveReservedPresetName", Some("CName"), CName, (
             input owner: CName => "CName", c"owner"; input title: CName => "CName", c"title";
@@ -350,7 +351,7 @@ pub(crate) extern "C" fn register() {
             input initialized: bool => "Bool", c"initialized"; input id: CName => "CName", c"catalogId";
             input schema: i32 => "Int32", c"schema";
         ), {
-            Framework::env().info(format_args!("session={} event=catalog_state saved_outfits={count} migrated={} initialized={} catalog_id={id} schema={schema}", SESSION.load(Relaxed), yes_no(migrated), yes_no(initialized)));
+            Framework::env().info(format_args!("session={} event=catalog_state saved_outfits={count} migrated={} initialized={} catalog_id={} schema={schema}", SESSION.load(Relaxed), yes_no(migrated), yes_no(initialized), name(id)));
         }),
         method!(c"TXEX_ReportCatalogSession", None, (), (
             input restored: bool => "Bool", c"restored"; input save: i32 => "Int32", c"saveVersion";
@@ -364,7 +365,8 @@ pub(crate) extern "C" fn register() {
             input event: CName => "CName", c"event"; input severity: i32 => "Int32", c"severity";
             input count: i32 => "Int32", c"input"; input output: i32 => "Int32", c"output";
         ), {
-            let line = format!("session={} event={event} input={count} output={output}", SESSION.load(Relaxed));
+            let label = name(event);
+            let line = format!("session={} event={label} input={count} output={output}", SESSION.load(Relaxed));
             match severity { 2 => Framework::env().error(line), 1 => Framework::env().warn(line), _ => Framework::env().info(line) }
         }),
         method!(c"TXEX_MigrationName", Some("CName"), CName, (input index: i32 => "Int32", c"index"), {

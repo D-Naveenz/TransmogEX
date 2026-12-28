@@ -593,6 +593,8 @@ FodyWeavers.xsd
 /graphify-out/
 /CMakeUserPresets.json
 /Rust/
+/vendor/RED4ext.SDK/
+/vendor/red-lib/
 
 # The runtime mirrors intentionally include Cyberpunk's bin/x64 directories.
 !/mod/*/bin/

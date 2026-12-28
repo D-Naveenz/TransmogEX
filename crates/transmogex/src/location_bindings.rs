@@ -8,8 +8,9 @@ use red4ext_rs::{
 };
 
 use crate::{
-    bindings::{intern, method, name},
+    bindings::method,
     locations::{Anchor, Location, Registry},
+    names::{intern, name},
     plugin::Framework,
 };
 

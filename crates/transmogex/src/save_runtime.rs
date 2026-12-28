@@ -129,6 +129,12 @@ pub(crate) fn install(handle: PluginHandle, sdk: &Sdk) {
             "preset_source phase=hook installed=1 target_rva=0x{LOAD:X}"
         ));
     } else {
+        if installed
+            && let Some(detach) =
+                (unsafe { sdk.hooking.as_ref() }).and_then(|hooking| hooking.Detach)
+        {
+            unsafe { detach(handle, (image + LOAD) as *mut c_void) };
+        }
         env.error("preset_source phase=hook installed=0 reason=attach_failed");
     }
 }
@@ -175,7 +181,7 @@ unsafe fn read_source(stream: *const c_void, attempt: u64) -> Result<String, &'s
         return Err("unexpected_string_result");
     }
     let engine_name = unsafe { storage.assume_init() };
-    let text = engine_name.to_str().map_err(|_| "unrecognized_slot")?;
+    let text = std::str::from_utf8(engine_name.as_bytes()).map_err(|_| "unrecognized_slot")?;
     let slot = parse_save_slot(text).ok_or("unrecognized_slot")?;
     let root = saved_games()
         .ok_or("saved_games_unavailable")?

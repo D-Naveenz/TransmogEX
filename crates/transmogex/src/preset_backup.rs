@@ -5,13 +5,16 @@ use std::{
     ffi::c_void,
     fs::{self, File, OpenOptions},
     io::{self, Read, Write},
-    os::windows::{ffi::OsStrExt, fs::OpenOptionsExt},
+    os::windows::ffi::OsStrExt,
     path::Path,
     ptr::{null, null_mut},
     sync::atomic::{AtomicU64, Ordering},
 };
 
 use crate::presets::{Item, Outfit, Part, Snapshot, migrate, valid_catalog_id};
+
+#[cfg(any(test, feature = "save-stream-probe"))]
+use std::os::windows::fs::OpenOptionsExt;
 
 const MAGIC: &[u8] = b"TXEXPRE";
 const MAX_FILE: usize = 16 * 1024 * 1024;
@@ -295,25 +298,28 @@ fn decode(mut contents: &[u8]) -> Option<Snapshot> {
 }
 
 pub(crate) fn read(path: &Path) -> io::Result<Option<Snapshot>> {
-    match File::open(path) {
-        Ok(file) => {
-            let mut contents = Vec::new();
-            file.take((MAX_FILE + 1) as u64)
-                .read_to_end(&mut contents)?;
-            Ok((contents.len() <= MAX_FILE)
-                .then(|| decode(&contents))
-                .flatten())
-        }
+    let metadata = match fs::metadata(path) {
+        Ok(metadata) => metadata,
         Err(error)
             if matches!(
                 error.kind(),
                 io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
             ) =>
         {
-            Ok(None)
+            return Ok(None);
         }
-        Err(error) => Err(error),
+        Err(error) => return Err(error),
+    };
+    if !metadata.is_file() || metadata.len() > MAX_FILE as u64 {
+        return Ok(None);
     }
+    let mut contents = Vec::new();
+    File::open(path)?
+        .take((MAX_FILE + 1) as u64)
+        .read_to_end(&mut contents)?;
+    Ok((contents.len() as u64 == metadata.len())
+        .then(|| decode(&contents))
+        .flatten())
 }
 
 /// Durably write a unique temporary file, verify its decoded content, then
@@ -420,16 +426,32 @@ mod tests {
 
     fn sample() -> Snapshot {
         let part = Part {
-            item: Item { record: 0x0123456789abcdef, seed: 0xf1e2d3c4, counter: 0xa8b9, structure: 6, flags: 7 },
+            item: Item {
+                record: 0x0123456789abcdef,
+                seed: 0xf1e2d3c4,
+                counter: 0xa8b9,
+                structure: 6,
+                flags: 7,
+            },
             slot: 0x0102030405060708,
         };
         Snapshot {
-            id: "TXEX-100-200-1".into(), save_version: 277, game_version: 2510,
-            active: true, active_name: "TXEX.Nude".into(), active_parts: vec![part.clone()],
+            id: "TXEX-100-200-1".into(),
+            save_version: 277,
+            game_version: 2510,
+            active: true,
+            active_name: "TXEX.Nude".into(),
+            active_parts: vec![part.clone()],
             outfits: vec![Outfit {
-                name: "TXEX.Nude".into(), title: "Nude".into(), owner: "TXEX".into(), credential: 5,
-                aliases: vec!["TXEX.NUDE".into()], parts: vec![part], timestamp: 0x42080000,
-            }], source_key: String::new(),
+                name: "TXEX.Nude".into(),
+                title: "Nude".into(),
+                owner: "TXEX".into(),
+                credential: 5,
+                aliases: vec!["TXEX.NUDE".into()],
+                parts: vec![part],
+                timestamp: 0x42080000,
+            }],
+            source_key: String::new(),
         }
     }
 
@@ -438,16 +460,25 @@ mod tests {
         let snapshot = sample();
         let bytes = encode(&snapshot).unwrap();
         // Produced independently by the old C++ writer with the same fields.
-        assert_eq!(hash(&bytes).as_deref(), Some("1c0050a00bcf4bc5b68ade40ff76afe81b27095ff11064496baf8a846119c873"));
+        assert_eq!(
+            hash(&bytes).as_deref(),
+            Some("1c0050a00bcf4bc5b68ade40ff76afe81b27095ff11064496baf8a846119c873")
+        );
         assert_eq!(decode(&bytes), Some(snapshot.clone()));
         let catalog_end = 8 + 12 + snapshot.id.len();
         let fields = &bytes[catalog_end + 4..bytes.len() - 64];
         let v2 = [b"TXEXPRE\x02".as_slice(), &bytes[8..catalog_end], fields].concat();
         assert_eq!(decode(&v2), Some(snapshot.clone()));
         let v1 = [b"TXEXPRE\x01".as_slice(), fields].concat();
-        assert_eq!(decode(&v1), Some(Snapshot {
-            id: String::new(), save_version: 0, game_version: 0, ..snapshot
-        }));
+        assert_eq!(
+            decode(&v1),
+            Some(Snapshot {
+                id: String::new(),
+                save_version: 0,
+                game_version: 0,
+                ..snapshot
+            })
+        );
         assert!(decode(&bytes[..bytes.len() - 1]).is_none());
         let mut corrupt = bytes;
         corrupt[10] ^= 1;
@@ -461,20 +492,35 @@ mod tests {
         let key = "a".repeat(64);
         let before = sample();
         let first = upsert_original(&directory, &key, &before).unwrap().unwrap();
-        assert_eq!(upsert_original(&directory, &key, &before).unwrap(), Some(first.clone()));
+        assert_eq!(
+            upsert_original(&directory, &key, &before).unwrap(),
+            Some(first.clone())
+        );
         let path = directory.join("originals").join(format!("{key}.txex"));
-        let lock = OpenOptions::new().read(true).share_mode(1).open(&path).unwrap();
+        let lock = OpenOptions::new()
+            .read(true)
+            .share_mode(1)
+            .open(&path)
+            .unwrap();
         let mut updated = before.clone();
         updated.id = "TXEX-1-2-3".into();
         updated.outfits[0].title = "Changed".into();
-        assert!(upsert_original(&directory, &key, &updated).unwrap().is_none());
+        assert!(
+            upsert_original(&directory, &key, &updated)
+                .unwrap()
+                .is_none()
+        );
         drop(lock);
         assert_eq!(original(&directory, &key).unwrap(), Some(first.clone()));
-        let converted = upsert_original(&directory, &key, &updated).unwrap().unwrap();
+        let converted = upsert_original(&directory, &key, &updated)
+            .unwrap()
+            .unwrap();
         assert_eq!(converted.id, first.id);
         assert_eq!(converted.outfits[0].name, "TXEX.Changed");
         let wrong_key = "b".repeat(64);
-        let wrong_path = directory.join("originals").join(format!("{wrong_key}.txex"));
+        let wrong_path = directory
+            .join("originals")
+            .join(format!("{wrong_key}.txex"));
         fs::copy(&path, &wrong_path).unwrap();
         assert!(original(&directory, &wrong_key).unwrap().is_none());
         assert!(original(&directory, "../outfits").unwrap().is_none());

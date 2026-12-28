@@ -5,18 +5,19 @@
 Build and stage the Rust probe with the commands in the [development guide](development.md#cargo-workspace-and-uv-cli). For an agreed runtime test, close the game and pass the staged game-root directory and an unused rollback path to the uv CLI. The probe installer operates on the two mods' runtime paths. It requires the installed Equipment-EX overlays to match byte for byte and preserves edited NIF calibration and CET data.
 
 ```powershell
-uv run --project tooling --locked transmogex deploy-probe $stage $gameRoot --rollback out/rollback/rust-probe
-uv run --project tooling --locked transmogex restore-probe out/rollback/rust-probe $gameRoot
+uv run --project tools --locked transmogex deploy-probe $stage $gameRoot --rollback out/rollback/rust-probe
+uv run --project tools --locked transmogex restore-probe out/rollback/rust-probe $gameRoot
 ```
 
 Use the restore command with the game closed to roll back the probe. The manifest records the previous version of each changed file and the digest installed by the probe. Restore checks those digests before applying the backup. Use the [runtime checks](testing.md#two-plugin-rust-probe) to compare the callbacks and verify the archive mounts.
 
 ## Create a local stage
 
-Use the same game-root layout for local testing and release. The stage contains the bathroom archive under `archive/pc/mod/`, the DLL and adjacent scripts under `red4ext/plugins/TransmogEX/`, and the CET adapter under `bin/`. The `r6/` directory contains the input XML, TweakXL prompt catalog, and mandatory Equipment-EX replacements. Install using the [Vortex or manual instructions](../README.md#install).
+Use the same game-root layout for local testing and release. The stage contains both archives under `archive/pc/mod/`, each DLL and its scripts under its own `red4ext/plugins/` directory, and the CET adapter under `bin/`. The `r6/` directory contains the input XML, TweakXL prompt catalog, and mandatory Equipment-EX replacements. Install using the [Vortex or manual instructions](../README.md#install).
 
 ```powershell
-$stage = ./scripts/Build.ps1 -Task Stage
+uv run --project tools --locked transmogex build
+$stage = uv run --project tools --locked transmogex stage
 ```
 
 ## Upgrade from an older layout
@@ -28,7 +29,7 @@ If Vortex managed the previous TransmogEX installation, replace that version. If
 With stock Equipment-EX 1.3.3 deployed, run the checkout-only backup command with `$gameRoot` set to the development installation or a fixture.
 
 ```powershell
-uv run --project tooling --locked transmogex backup-stock $gameRoot
+uv run --project tools --locked transmogex backup-stock $gameRoot
 ```
 
 The command checks both originals against the stock hashes and creates `EquipmentEx.transmogex-stock.bak` and `EquipmentEx.Global.transmogex-stock.bak` beside them. It reuses matching backups and stops if a backup conflicts.
@@ -37,8 +38,8 @@ For a stock comparison, follow the [uninstall procedure](../README.md#uninstall)
 
 ## Release pipeline
 
-PRs into `development` or `master` run Debug and Release checks on Windows. For a prerelease, set the full version in `VERSION` in a version PR to `master`. Use the next available alpha number, for example `0.3.0-alpha.2` after `0.3.0-alpha.1`. CMake uses that version for the DLL metadata and package name.
+PRs into `development` or `master` run Debug and Release tests on Windows and build and stage both Rust DLLs. Set the full prerelease version in both `VERSION` and the Cargo workspace manifest in the version PR. The CLI verifies that the DLL metadata and package version come from the same workspace version.
 
 After merging the version PR, open **Draft prerelease** in Actions, select `master` under **Run workflow**, and enter that PR number. The workflow checks the merged PR, builds and tests its merge commit, then creates a tag and a GitHub draft with the ZIP and SHA-256. Download the matching Release PDB from the separate symbols workflow artifact. Review the draft and move the appropriate changelog entries from Unreleased when publishing. [GitHub Actions runs](https://github.com/D-Naveenz/TransmogEX/actions)
 
-The version job reads the merged commit, so `master` can require a PR for every change. The draft job uses GitHub’s built-in token to create the tag and draft release. Retry with the same PR number to reuse the merge commit and resume the draft. Use `./scripts/Build.ps1 -Task Package` for a local package from the checked-out `VERSION`.
+The version job reads the merged commit, so `master` can require a PR for every change. The draft job uses GitHub’s built-in token to create the tag and draft release. Retry with the same PR number to reuse the merge commit and resume the draft. Run `uv run --project tools --locked transmogex package` after the Release build to create the ZIP locally.

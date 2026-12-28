@@ -9,9 +9,9 @@
 )]
 
 pub mod apartments;
-#[cfg(any(windows, test))]
+#[cfg(any(all(windows, feature = "game"), test))]
 mod locations;
-#[cfg(any(windows, test))]
+#[cfg(any(all(windows, feature = "game"), test))]
 mod presets;
 pub mod save_source;
 
@@ -20,6 +20,8 @@ pub mod save_source;
 mod bindings;
 #[cfg(all(windows, feature = "game", not(test)))]
 mod location_bindings;
+#[cfg(all(windows, feature = "game", not(test)))]
+mod names;
 #[cfg(all(windows, feature = "game", not(test)))]
 mod plugin;
 #[cfg(all(windows, any(feature = "game", test)))]

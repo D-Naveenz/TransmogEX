@@ -188,16 +188,34 @@ mod tests {
 
     #[test]
     fn migration_preserves_collisions_aliases_and_active_name() {
-        let ordinary = |name: &str| Outfit { name: name.into(), ..Outfit::default() };
+        let ordinary = |name: &str| Outfit {
+            name: name.into(),
+            ..Outfit::default()
+        };
         let original = Snapshot {
-            active: true, active_name: "TXEX.NUDE".into(),
-            outfits: vec![ordinary("A.B"), ordinary("A_B"), ordinary("A_B (2)"), ordinary("Nude"),
-                Outfit { name: "TXEX.NUDE".into(), title: "Nude".into(), owner: "TXEX".into(),
-                    credential: 5, ..Outfit::default() }],
+            active: true,
+            active_name: "TXEX.NUDE".into(),
+            outfits: vec![
+                ordinary("A.B"),
+                ordinary("A_B"),
+                ordinary("A_B (2)"),
+                ordinary("Nude"),
+                Outfit {
+                    name: "TXEX.NUDE".into(),
+                    title: "Nude".into(),
+                    owner: "TXEX".into(),
+                    credential: 5,
+                    ..Outfit::default()
+                },
+            ],
             ..Snapshot::default()
         };
         let migrated = migrate(&original).unwrap();
-        let names: Vec<_> = migrated.outfits.iter().map(|outfit| outfit.name.as_str()).collect();
+        let names: Vec<_> = migrated
+            .outfits
+            .iter()
+            .map(|outfit| outfit.name.as_str())
+            .collect();
         assert_eq!(names, ["A_B (3)", "A_B", "A_B (2)", "Nude", "TXEX.Nude"]);
         assert_eq!(migrated.outfits[4].aliases, ["TXEX.NUDE"]);
         assert_eq!(migrated.active_name, "TXEX.Nude");
@@ -212,7 +230,10 @@ mod tests {
         assert!(valid_owner(b"TXEX9"));
         assert!(!valid_owner(b"txex"));
         assert!(!valid_owner(b"ABCDEFGHIJKLM"));
-        assert_eq!(preset_name("Rain Coat", "TX9").as_deref(), Some("TX9.Rain Coat"));
+        assert_eq!(
+            preset_name("Rain Coat", "TX9").as_deref(),
+            Some("TX9.Rain Coat")
+        );
         assert!(preset_name("A.B", "").is_none());
         assert!(preset_name("   ", "").is_none());
         assert!(preset_name("Rain Coat", "Wrong").is_none());

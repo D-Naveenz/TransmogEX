@@ -4,12 +4,12 @@
 | --- | --- |
 | `crates/transmogex/` | TransmogEX RED4ext entry points and Rust save-source and apartment-presence state. |
 | `crates/immersive-washroom/` | Immersive Washroom RED4ext entry points and Rust camera travel, lift, and drag calculations. |
-| `native/` | Current SDK adapters for the script VM, the existing wardrobe and location services, and the CMake comparison build. Adapter registration preserves long signatures and named output parameters on the game-owned `ScriptableSystem`. |
+| `crates/support/` | Shared Rust RED4ext loader and script VM registration. The bindings preserve long signatures and named outputs on the existing `ScriptableSystem` receiver. |
 | `reds/TransmogEX/` | Wardrobe, preset, location, and HUD integrations, with the shared device controller used during the migration. Preserve the qualified names of save-owned types and documented methods. |
 | `reds/ImmersiveWashroom/` | The camera and fade controllers and the native camera declaration. These stage beside the Washroom DLL in the two-plugin build. |
 | `mod/TransmogEX/` | TransmogEX's game-root overlay, including the CET window, clothing and provider adapters, Input Loader bindings, Equipment-EX replacements, and shared TweakXL prompt records. |
 | `mod/ImmersiveWashroom/` | The Washroom's game-root overlay, including its camera and exit input bindings. |
-| `tooling/` | The uv CLI, asset authoring code, archive and stage assembly, and offline tests. |
+| `tools/` | The uv CLI, asset authoring code, archive and stage assembly, and offline tests. |
 
 TransmogEX owns clothing rules, locations, HUD prompts, and its CET window. Immersive Washroom owns washroom devices, workspots, animations, and camera. When Washroom starts an interaction, the clothing request goes through TransmogEX so preset choice, slot changes, and restoration share one owner. Wardrobe owns the physical wardrobe preset list and validates the selected preset before forwarding it to Equipment-EX. The native location registry supplies fixture identity and resolved prompt and animation anchors. Optional NIF calibration uses those anchors and stores edits in its own project JSON.
 

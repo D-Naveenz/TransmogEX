@@ -1,8 +1,8 @@
 name: Build TransmogEX on Windows
-description: Install verified build tools and run the PowerShell build
+description: Install verified build tools and build the Cargo workspace
 inputs:
   task:
-    description: Build.ps1 task
+    description: Check or Package
     default: Check
   expected-version:
     description: Version that must match the checked-in VERSION file
@@ -29,10 +29,20 @@ runs:
         Invoke-WebRequest "https://github.com/WolvenKit/WolvenKit/releases/download/$tag/WolvenKit.Console-$tag.zip" -OutFile $archive
         $expected = '292185c2f51d1ca85b95e1a7ca63a2d1bc8a3fc5ee387275e9a42ec78103155e'
         if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $expected) { throw 'WolvenKit checksum mismatch.' }
-        Expand-Archive -LiteralPath $archive -DestinationPath "tools/WolvenKit.Console-$tag"
+        Expand-Archive -LiteralPath $archive -DestinationPath "tools/bin/WolvenKit.Console-$tag"
+        $clang = Join-Path $tools 'libclang-22.1.8.zip'
+        Invoke-WebRequest 'https://api.nuget.org/v3-flatcontainer/libclang.runtime.win-x64/22.1.8/libclang.runtime.win-x64.22.1.8.nupkg' -OutFile $clang
+        if ((Get-FileHash -LiteralPath $clang).Hash -ne '676B4AA346BC793AF2FA05D80A9933825202BA65F71230417D5F0BB191DC3662') {
+          throw 'libclang checksum mismatch.'
+        }
+        $clangDir = Join-Path $tools 'libclang'
+        Expand-Archive -LiteralPath $clang -DestinationPath $clangDir
+        $libclang = Get-ChildItem -LiteralPath $clangDir -Filter libclang.dll -Recurse | Select-Object -First 1
+        if (!$libclang) { throw 'The pinned libclang DLL was not found.' }
+        "LIBCLANG_PATH=$($libclang.DirectoryName)" >> $env:GITHUB_ENV
         python -m pip install uv==0.13.5
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        uv sync --project tooling --locked
+        uv sync --project tools --locked
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     - name: Build and test
       shell: pwsh
@@ -45,8 +55,20 @@ runs:
         if (!$vs) { throw 'No Visual Studio installation with MSVC x64 was found.' }
         & (Join-Path $vs 'Common7/Tools/Launch-VsDevShell.ps1') -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
         $cmake = Join-Path $PWD 'out/ci/tools/cmake-4.3.1-windows-x86_64/bin/cmake.exe'
+        $env:Path = "$(Split-Path $cmake);$env:Path"
+        git -C vendor/red4ext-rs apply ../../infrastructure/patches/red4ext-rs-vm.patch
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         & $cmake -S infrastructure/ci -B out/ci/lua -G Ninja -DCMAKE_BUILD_TYPE=Release
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         & $cmake --build out/ci/lua
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        ./scripts/Build.ps1 -Task $env:TRANSMOGEX_TASK -Ninja -CMake $cmake -Lua out/ci/lua/lua.exe -ExpectedVersion $env:TRANSMOGEX_EXPECTED_VERSION
+        uv run --project tools --locked transmogex check --lua out/ci/lua/lua.exe
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        uv run --project tools --locked transmogex build --profile release
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        if ($env:TRANSMOGEX_TASK -eq 'Package') {
+          uv run --project tools --locked transmogex package --output out/releases --expected-version $env:TRANSMOGEX_EXPECTED_VERSION
+        } else {
+          uv run --project tools --locked transmogex stage
+        }
+        exit $LASTEXITCODE

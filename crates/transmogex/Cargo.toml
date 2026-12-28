@@ -18,4 +18,3 @@ save-recovery = ["save-stream-probe"]
 
 [target.'cfg(windows)'.dependencies]
 red4ext-rs = { workspace = true, optional = true }
-

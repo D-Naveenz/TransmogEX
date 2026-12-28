@@ -16,4 +16,3 @@ game = ["dep:red4ext-rs"]
 
 [target.'cfg(windows)'.dependencies]
 red4ext-rs = { workspace = true, optional = true }
-
