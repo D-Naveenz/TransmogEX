@@ -459,7 +459,7 @@ public class ApartmentDevices extends ScriptableSystem {
     if !this.FindStandingFloor(approach, 0.55, floor) || AbsF(floor.Z - fixture.animation.position.Z) > 0.22 {
       return;
     }
-    spec.position = fixture.animation.position;
+    spec.position = this.SeatRootForFixture(fixture);
     spec.orientation = facing;
     spec.tags = [tag];
     spec.alwaysSpawned = true;
@@ -500,6 +500,18 @@ public class ApartmentDevices extends ScriptableSystem {
     Equals(fixture.group, n"Northside")
     && Vector4.Distance(fixture.animation.position, fixture.position) < 0.001
     && Vector4.Dot(Quaternion.GetForward(fixture.animation.orientation), Quaternion.GetForward(fixture.orientation)) < -0.999;
+
+  private func SeatRootForFixture(fixture: ref<LocationInfo>) -> Vector4 {
+    let root = fixture.animation.position;
+    if this.UsesNorthsideApproach(fixture) {
+      // The stock mesh origin is behind the upright seat. The bowl rim
+      // spans 0.29–0.79 m along fixture forward. Center the held pose over
+      // that interval and retain the workspot's floor-level vertical origin.
+      // Explicitly calibrated poses already supply a complete root.
+      root += Quaternion.GetForward(fixture.orientation) * 0.54;
+    }
+    return root;
+  }
 
   private static func NorthsideStandingPoint() -> Vector4 =
     new Vector4(-1506.4128, 2226.7417, 22.2000, 1.0);
@@ -924,7 +936,7 @@ public class ApartmentDevices extends ScriptableSystem {
     this.seatCoverStarted = false;
     this.seatClothingReady = false;
     this.seatUsesNorthsideApproach = this.UsesNorthsideApproach(fixture);
-    this.seatRoot = fixture.animation.position;
+    this.seatRoot = this.SeatRootForFixture(fixture);
     this.seatApproach = standing;
     this.sitConfirmed = false;
     this.exitRequested = false;
@@ -1131,6 +1143,20 @@ public class ApartmentDevices extends ScriptableSystem {
     }
   }
 
+  public func RevealBathroomAfterCut() {
+    if IsDefined(this.bathroomFade) {
+      this.bathroomFade.Reveal(this.SeatTime(), true);
+    }
+  }
+
+  /// CET reports a real outfit change while the scene is still covered.
+  /// Getting ready takes longer than putting the previous outfit back on.
+  public func HoldBathroomForClothing(redressing: Bool) {
+    if IsDefined(this.bathroomFade) {
+      this.bathroomFade.Hold(this.SeatTime(), redressing ? 0.55 : 1.00);
+    }
+  }
+
   public func BathroomCovered() -> Bool = !IsDefined(this.bathroomFade) || this.bathroomFade.Covered();
 
   public func BathroomViewReady() -> Bool = IsDefined(this.bathroomShot) && this.bathroomShot.Ready();
@@ -1309,7 +1335,7 @@ public class ApartmentDevices extends ScriptableSystem {
             }
           } else {
             if this.seatDepartureIssued {
-              this.RevealBathroom();
+              this.RevealBathroomAfterCut();
             }
             if this.DepartSeat(position, now) {
               return;
@@ -1390,7 +1416,7 @@ public class ApartmentDevices extends ScriptableSystem {
       }
       if shower.CanLeave() && this.OwnsPromptSelection() && Equals(name, n"ChoiceApply")
         && Equals(type, gameinputActionType.BUTTON_PRESSED) {
-        shower.Stop(this.GetGameInstance(), true, true);
+        shower.RequestLeave(this.GetGameInstance());
         ListenerActionConsumer.Consume(consumer);
         return true;
       }
@@ -1467,7 +1493,11 @@ public class ApartmentDevices extends ScriptableSystem {
       this.SetBathroomShot(null, false);
       this.TickBathroomShot(true);
     }
-    this.RevealBathroom();
+    if this.seatCompleted {
+      this.RevealBathroomAfterCut();
+    } else {
+      this.RevealBathroom();
+    }
     if IsDefined(this.seatedPlayer) {
       let game = this.GetGameInstance();
       let spots = GameInstance.GetWorkspotSystem(game);

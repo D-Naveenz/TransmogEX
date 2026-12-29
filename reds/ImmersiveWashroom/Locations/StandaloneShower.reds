@@ -2,7 +2,7 @@ module TransmogEX.Locations
 
 import TransmogEX.Diagnostics.Info
 
-private enum ShowerPhase { Idle = 0, Covering = 1, StartingPose = 2, Holding = 3 }
+private enum ShowerPhase { Idle = 0, Covering = 1, StartingPose = 2, Holding = 3, Leaving = 4 }
 
 // Owns one free-roam shower from the accepted scene choice through teardown.
 // CET bridges the existing TransmogEX clothing API while the entry fade is
@@ -77,6 +77,14 @@ public class StandaloneShower extends ScriptableService {
   public func CameraFacing() -> Quaternion = this.poseFacing;
   public func PoseRequested() -> Bool = this.poseStarted;
 
+  public func RequestLeave(game: GameInstance) {
+    if !this.CanLeave() { return; }
+    this.phase = ShowerPhase.Leaving;
+    let devices = ApartmentDevices.Get(game);
+    devices.CoverBathroom();
+    devices.RefreshShowerPrompt();
+  }
+
   // CET omits implicit GameInstance arguments. Expose a parameterless query
   // tied to the player captured when this shower accepted its request.
   public func NeedsClothing() -> Bool =
@@ -103,6 +111,10 @@ public class StandaloneShower extends ScriptableService {
       return;
     }
     let spots = GameInstance.GetWorkspotSystem(game);
+    if Equals(this.phase, ShowerPhase.Leaving) {
+      if devices.BathroomCovered() { this.Stop(game, true, true); }
+      return;
+    }
     if Equals(this.phase, ShowerPhase.Holding) {
       if !spots.IsActorInWorkspot(player) || !IsDefined(this.waterDevice) || devices.BathroomViewFailed() {
         this.Stop(game, false, true);
@@ -215,7 +227,7 @@ public class StandaloneShower extends ScriptableService {
   public func Stop(game: GameInstance, complete: Bool, restorePosition: Bool) {
     if !this.Active() { return; }
     let player = this.player;
-    this.completed = complete && this.CanLeave() && IsDefined(player) && !player.IsDead();
+    this.completed = complete && Equals(this.phase, ShowerPhase.Leaving) && IsDefined(player) && !player.IsDead();
     this.phase = ShowerPhase.Idle;
     if IsDefined(this.waterDevice) && this.waterStarted {
       GameObjectEffectHelper.BreakEffectLoopEvent(this.waterDevice, this.waterEffect);
@@ -243,7 +255,11 @@ public class StandaloneShower extends ScriptableService {
     this.waterStarted = false;
     this.poseStarted = false;
     this.poseAcknowledged = false;
-    devices.RevealBathroom();
+    if this.completed {
+      devices.RevealBathroomAfterCut();
+    } else {
+      devices.RevealBathroom();
+    }
     devices.RefreshShowerPrompt();
   }
 }

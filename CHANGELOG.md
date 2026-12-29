@@ -14,7 +14,9 @@ This file tracks changes that affect players, mod integrators, and people buildi
 - Route the five stock apartments' free-roam shower choices to Immersive Washroom. Use one entry fade, a held shower pose, the interaction camera, and Refreshed on completion. Retain the selected outfit for the towel rack when requested.
 - Resolve the Windows Saved Games folder with the correct known-folder ID so the 2.51 probe can identify restored saves and prepare the Wardrobe catalog.
 - Pass verified save identity to ordinary Wardrobe migration while keeping mixed-catalog recovery opt-in. Fix the CET clothing readiness call during standalone shower entry.
-- Set up the standalone shower camera before starting the pose and keep the fade opaque until the pose and camera are ready.
+- Set up the standalone shower camera before starting the pose, correct a component that reports its local offset as a world position, and keep the fade opaque until the pose and camera are ready.
+- Hide shower and toilet pose cuts behind a fade. Hold the blackout longer for changing into the interaction outfit, and use a shorter hold when restoring clothes on exit.
+- Align the default Northside toilet pose with the bowl in front of its upright seat.
 
 - Expose apartment wardrobe preset listing and selection through the TransmogEX Wardrobe API.
 

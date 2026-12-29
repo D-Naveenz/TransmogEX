@@ -233,7 +233,10 @@ local function updateStandaloneShower(devices, player)
     if not IsDefined(shower) then return false end
     shower:Tick(player)
     if not shower:Active() then
-        if showerHandle and showerHandle > 0 then clothing.finish(showerHandle, shower:Completed()) end
+        if showerHandle and showerHandle > 0 then
+            local completed = shower:Completed()
+            if clothing.finish(showerHandle, completed) and completed then devices:HoldBathroomForClothing(true) end
+        end
         showerHandle = nil
         return false
     end
@@ -243,6 +246,7 @@ local function updateStandaloneShower(devices, player)
     if shower:NeedsClothing() then
         local identity = Game.NameToString(shower:Apartment()) .. ".Shower"
         showerHandle = clothing.begin(player, clothing.Shower, identity, 40)
+        if clothing.changedClothing(showerHandle) then devices:HoldBathroomForClothing(false) end
         shower:ConfirmClothing()
     end
     return true
@@ -264,10 +268,11 @@ local function updateApartmentDevices(player, debugPrompts)
     if devices:SeatNeedsClothing() and not seatHandle then
         local identity = Game.NameToString(devices:CurrentSeatApartment()) .. ".Toilet"
         seatHandle = clothing.begin(player, clothing.Toilet, identity, 40)
+        if clothing.changedClothing(seatHandle) then devices:HoldBathroomForClothing(false) end
         devices:ConfirmSeatClothing()
     end
     if devices:SeatNeedsExitClothing() then
-        if seatHandle and seatHandle > 0 then clothing.finish(seatHandle, true) end
+        if seatHandle and seatHandle > 0 and clothing.finish(seatHandle, true) then devices:HoldBathroomForClothing(true) end
         seatHandle = nil
         devices:ConfirmSeatExitClothing()
     end

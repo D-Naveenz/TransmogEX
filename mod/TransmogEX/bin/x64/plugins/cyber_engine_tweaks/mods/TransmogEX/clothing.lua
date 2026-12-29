@@ -92,14 +92,14 @@ end
 
 local function change(slot, wanted, session, actor, tx)
     local before = itemIn(tx, actor, slot)
-    if not before and not wanted then return end
-    if before and wanted and ItemID.GetTDBID(before) == ItemID.GetTDBID(wanted) then return end
+    if not before and not wanted then return false end
+    if before and wanted and ItemID.GetTDBID(before) == ItemID.GetTDBID(wanted) then return false end
 
     local entry = { slot = slot, before = before }
     session.changes[#session.changes + 1] = entry
     if before then
         tx:RemoveItemFromSlot(actor, slot)
-        if itemIn(tx, actor, slot) then return end
+        if itemIn(tx, actor, slot) then return false end
     end
     if wanted then
         local preview = tx:CreatePreviewItemID(wanted)
@@ -110,6 +110,7 @@ local function change(slot, wanted, session, actor, tx)
         entry.preview = preview
         tx:AddItemToSlot(actor, slot, preview, true)
     end
+    return not sameItem(before, itemIn(tx, actor, slot))
 end
 
 local function restore(session)
@@ -117,6 +118,7 @@ local function restore(session)
     if not IsDefined(actor) then return end
     local tx = Game.GetTransactionSystem()
     local cleanup = {}
+    local redressed = false
     for index = #session.changes, 1, -1 do
         local entry = session.changes[index]
         local ok, failure = pcall(function()
@@ -126,6 +128,7 @@ local function restore(session)
                 if entry.before and not itemIn(tx, actor, entry.slot) and tx:HasItem(actor, entry.before) then
                     tx:AddItemToSlot(actor, entry.slot, entry.before, true)
                 end
+                if not sameItem(now, itemIn(tx, actor, entry.slot)) then redressed = true end
             end
             if entry.created then cleanup[tostring(entry.created)] = entry.created end
         end)
@@ -138,6 +141,7 @@ local function restore(session)
     for _, item in pairs(cleanup) do
         if tx:HasItem(actor, item) then tx:RemoveItem(actor, item, 1) end
     end
+    return redressed
 end
 
 local function appearanceMatches(system, before, wasActive)
@@ -186,6 +190,7 @@ local function retain(session)
         retainedActive = system:IsActive()
     }
     print("[TransmogEX] " .. session.source .. " left an outfit to restore at a towel rack.")
+    return true
 end
 
 function M.canRedress()
@@ -215,12 +220,15 @@ function M.reset()
     pending = nil
 end
 
+-- Return whether the prior outfit was visibly restored. Retaining the device
+-- outfit can replace temporary previews internally while the cut is covered.
 function M.finish(handle, completed)
-    if not active or (handle and active.handle ~= handle) then return end
+    if not active or (handle and active.handle ~= handle) then return false end
     local previous = active
     active = nil
-    restore(previous)
-    if completed and previous.before then retain(previous) end
+    local redressed = restore(previous)
+    if completed and previous.before and retain(previous) then return false end
+    return redressed == true
 end
 
 function M.begin(actor, kind, source, priority)
@@ -242,7 +250,7 @@ function M.begin(actor, kind, source, priority)
     local priorPending = M.canRedress() and pending or nil
     nextHandle = nextHandle + 1
     active = { handle = nextHandle, entity = actor:GetEntityID(), actorID = actorID,
-        kind = kind, source = source, priority = priority, changes = {}, slots = slots }
+        kind = kind, source = source, priority = priority, changes = {}, slots = slots, changed = false }
     local keep = kind == M.Shower and settings.keepShower or kind == M.Toilet and settings.keepToilet
     if keep and IsDefined(system) and not system:IsBlocked() then
         local player = Game.GetPlayer()
@@ -257,14 +265,19 @@ function M.begin(actor, kind, source, priority)
     end
     local tx = Game.GetTransactionSystem()
     for _, slot in ipairs(slots) do
-        local ok, failure = pcall(change, slot, wanted[tostring(slot)], active, actor, tx)
+        local ok, changed = pcall(change, slot, wanted[tostring(slot)], active, actor, tx)
         if not ok then
-            print("[TransmogEX] Clothing change failed: " .. tostring(failure))
+            print("[TransmogEX] Clothing change failed: " .. tostring(changed))
             M.finish()
             return 0
         end
+        active.changed = active.changed or changed
     end
     return nextHandle
+end
+
+function M.changedClothing(handle)
+    return M.isActive(handle) and active.changed
 end
 
 function M.isActive(handle)

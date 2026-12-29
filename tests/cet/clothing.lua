@@ -63,12 +63,13 @@ items, owned = { [legs] = "pants", [chest] = "shirt", [feet] = "shoes" },
     { pants = true, shirt = true, shoes = true }
 local toilet = clothing.begin(actor, clothing.Toilet, "toilet", 25)
 assert(toilet > 0 and items[legs] == nil and items[chest] == "shirt" and items[feet] == "shoes")
+assert(clothing.changedClothing(toilet))
 assert(clothing.begin(actor, clothing.Toilet, "toilet", 25) == toilet)
 assert(clothing.begin(actor, clothing.Shower, "fallback", 10) == 0)
-clothing.finish(toilet + 1)
+assert(not clothing.finish(toilet + 1))
 assert(items[legs] == nil, "stale handles must leave the current interaction alone")
 items[legs] = "new pants"
-clothing.finish(toilet)
+assert(not clothing.finish(toilet))
 assert(items[legs] == "new pants", "later slot changes must survive restoration")
 
 items[legs] = "pants"
@@ -80,10 +81,10 @@ assert(items[legs] == nil and items[chest] == nil and items[feet] == nil)
 items[chest] = "shirt"
 clothing.reapply(shower)
 assert(items[chest] == nil, "the original attachment can reappear during a pose change")
-clothing.finish(shower)
+assert(clothing.changedClothing(shower) and clothing.finish(shower))
 assert(items[legs] == "pants" and items[chest] == "shirt" and items[feet] == "shoes")
 shower = clothing.begin(actor, clothing.Shower, "completed", 20)
-clothing.finish(shower, true)
+assert(not clothing.finish(shower, true), "keeping the outfit does not need the redress hold")
 assert(keptPreset == "TXEX.NUDE", "normal exit can retain a named preset")
 assert(clothing.canRedress() and clothing.redress(), "the towel rack restores a retained outfit")
 assert(keptPreset == "Previous" and not clothing.canRedress(), "redressing consumes the pending outfit")
@@ -99,6 +100,10 @@ assert(not owned["preview:glasses"] and clothing.begin(actor, clothing.Shower, "
 
 allowed = true
 preset = {}
+items = {}
+local unchanged = clothing.begin(actor, clothing.Shower, "already-undressed", 20)
+assert(unchanged > 0 and not clothing.changedClothing(unchanged) and not clothing.finish(unchanged))
+items = { [chest] = "shirt" }
 shower = clothing.begin(actor, clothing.Shower, "replacement", 30)
 actors[entity] = nil
 clothing.check()

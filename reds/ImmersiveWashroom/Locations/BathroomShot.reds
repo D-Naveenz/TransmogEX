@@ -15,6 +15,7 @@ private class BathroomShot {
   private let owner: wref<PlayerPuppet>;
   private let game: GameInstance;
   private let origin: Vector4;
+  private let componentUsesWorldPosition: Bool;
   private let aimPoint: Vector4;
   private let initialPosition: Vector4;
   private let lastPosition: Vector4;
@@ -110,8 +111,8 @@ private class BathroomShot {
       }
       let componentPosition = Matrix.GetTranslation(this.camera.GetLocalToWorld());
       if this.ViewDistance(this.aimPoint, activePosition) <= 3.0
-        && (this.ViewDistance(componentPosition, activePosition) <= 0.55
-          || this.ViewDistance(this.lastPosition, activePosition) <= 0.55) {
+        && (this.ViewDistance(this.lastPosition, activePosition) <= 0.55
+          || toilet && this.ViewDistance(componentPosition, activePosition) <= 0.55) {
         if !this.viewConfirmed {
           this.viewConfirmed = true;
           this.RefreshBody();
@@ -120,6 +121,19 @@ private class BathroomShot {
         if poseSettled {
           this.ShowHints();
         }
+      } else if !toilet && !this.componentUsesWorldPosition && !this.viewConfirmed && now >= this.visibleAfter
+        && this.ViewDistance(this.lastPosition, componentPosition) > 1.0
+        && this.ViewDistance(this.lastPosition - this.origin, componentPosition) <= 0.05 {
+        // In the Glen shower, the entity had its authored world transform, but
+        // the active component published the local offset as its world position.
+        // Use world coordinates for that component for the rest of this shot.
+        // The active view still has to reach the intended position to pass.
+        this.componentUsesWorldPosition = true;
+        this.reclaimed = true;
+        this.ApplyShot(this.initialPosition, Vector4.Normalize(this.aimPoint - this.initialPosition));
+        this.camera.Activate(0.0, true);
+        this.visibleAfter = now + 0.35;
+        Info("BathroomCamera", "corrected a camera component reporting its local offset as world position");
       } else if now < this.poseHandoffUntil {
         this.viewConfirmed = false;
         this.RemoveControls();
@@ -185,7 +199,7 @@ private class BathroomShot {
 
   private func ApplyShot(position: Vector4, direction: Vector4) {
     this.lastPosition = position;
-    let localPosition = position - this.origin;
+    let localPosition = this.componentUsesWorldPosition ? position : position - this.origin;
     localPosition.W = 1.0;
     this.camera.SetLocalPosition(localPosition);
     this.camera.SetLocalOrientation(Quaternion.BuildFromDirectionVector(direction, Vector4.UP()));

@@ -46,12 +46,16 @@ holding = false
 adapters.frameCamera()
 assert(fades == 4 and shots == 2)
 local requested, confirmed = 0, false
+local clothingHolds = {}
 local player = {}
 Game = { GetWorkspotSystem = function() return {} end, NameToString = function(value) return value end }
 device.TakeRedressRequest = function() return false end
 device.SetRedressAvailable = function() end
 device.EnsureNearby = function() end
 device.HasPendingSeat = function() return false end
+device.HoldBathroomForClothing = function(_, redressing)
+    clothingHolds[#clothingHolds + 1] = redressing
+end
 shower.Tick = function(_, actor) assert(actor == player) end
 shower.Active = function() return true end
 shower.Apartment = function() return "Glen" end
@@ -63,6 +67,7 @@ shower.ConfirmClothing = function() confirmed = true end
 local clothing = require("clothing")
 clothing.check = function() end
 clothing.canRedress = function() return false end
+clothing.changedClothing = function(handle) return handle == 1 end
 clothing.begin = function(actor, kind, identity, priority)
     assert(actor == player and kind == clothing.Shower and identity == "Glen.Shower" and priority == 40)
     requested = requested + 1
@@ -70,5 +75,5 @@ clothing.begin = function(actor, kind, identity, priority)
 end
 adapters.update(0.1, player)
 adapters.update(0.1, player)
-assert(confirmed and requested == 1)
+assert(confirmed and requested == 1 and #clothingHolds == 1 and clothingHolds[1] == false)
 print("Bathroom camera lease and shower frame checks passed.")
