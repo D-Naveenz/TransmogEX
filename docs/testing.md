@@ -29,6 +29,14 @@ Run the stock diagnostic with Equipment-EX 1.3.3 and omit `PresetMigration.reds`
 
 ## Manual runtime smoke test
 
+### Framework-only consumer
+
+Create a disposable stage with `transmogex stage --framework-only`. For the local test, copy `tests/runtime/framework-consumer/FrameworkConsumer.reds` to the stage at `red4ext/plugins/TransmogEX/Scripts/Tests/FrameworkConsumer.reds`. Copy its YAML to `r6/tweaks/TransmogEX/FrameworkConsumer.yaml` in the same stage. Deploy with `deploy-probe --framework-only` and retain the rollback directory. The probe skips Washroom and backs up its previous runtime files. The production package does not contain the fixture.
+
+Load a disposable Glen save. Verify that the RED4ext log loads TransmogEX and the redscript log compiles the test script. The fixture registers a point near the physical wardrobe as presence enters The Glen. Enable **Show prompt trigger markers** if needed and aim at the marker near the wardrobe to select **Check TransmogEX framework**. Check for a matching presence snapshot, registration result 1 or 2, and a positive clothing handle in CET's game log. Keep toilet clothing enabled for this check. The consumer immediately releases its handle and repeats the release to exercise stale-handle behavior.
+
+Open the physical wardrobe, then quickload or switch to a second disposable save. Confirm that the presets reflect the active save. Return to the menu and exit. Restore the probe or deploy the staged combined build with the game closed. The combined check covers Washroom prompts, camera, clothing restore or retention, towel rack behavior, and standby on leaving an apartment.
+
 ### Two-plugin Rust probe
 
 Build a probe with `transmogex build --profile release --probe` and stage it with `transmogex stage` from the uv environment. Use an isolated deployment and disposable saves. A replacement must clear the old loose TransmogEX scripts or retire the old mod-manager deployment so only the staged declarations are compiled.

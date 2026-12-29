@@ -73,7 +73,9 @@ def cook(cli: Path, depot: Path, destination: Path, expected: set[Path]) -> None
     packed.replace(destination)
 
 
-def build_assets(cli: Path, destination: Path, *, legacy: bool = False) -> tuple[Path, ...]:
+def build_assets(
+    cli: Path, destination: Path, *, legacy: bool = False, framework_only: bool = False,
+) -> tuple[Path, ...]:
     """Build shared HUD assets and Washroom assets as separate archives.
 
     The packaged names can change independently of the stable game depot paths.
@@ -81,7 +83,7 @@ def build_assets(cli: Path, destination: Path, *, legacy: bool = False) -> tuple
     """
     cli = verify_cli(cli)
     destination.mkdir(parents=True, exist_ok=True)
-    resources = washroom_sources()
+    resources = {} if framework_only else washroom_sources()
     with tempfile.TemporaryDirectory(prefix="cook-", dir=destination) as workspace:
         scratch = Path(workspace)
         framework = scratch / ("TransmogEX_Bathroom" if legacy else "TransmogEX")
@@ -105,10 +107,13 @@ def build_assets(cli: Path, destination: Path, *, legacy: bool = False) -> tuple
             cook(cli, framework, framework_output, icons | resources.keys())
             return (framework_output,)
 
+        cook(cli, framework, framework_output, icons)
+        if framework_only:
+            return (framework_output,)
+
         washroom_output = destination / f"{washroom.name}.archive"
         if icons & resources.keys():
             raise RuntimeError("The two archives provide the same depot path")
-        cook(cli, framework, framework_output, icons)
         cook(cli, washroom, washroom_output, set(resources))
         return framework_output, washroom_output
 

@@ -140,8 +140,7 @@ end
 
 registerForEvent("onUpdate", function(dt)
     if sessionReady then
-        adapters.watchToilet()
-        adapters.frameCamera()
+        adapters.frame()
     end
     tick = tick + dt
     if tick < 0.10 then return end
@@ -217,6 +216,18 @@ end)
 
 local locations = require("locations")
 return {
+    -- Versioned gameplay bridge for consumers that already run a CET adapter.
+    -- TransmogEX retains all settings, slot policy, and the single lease owner.
+    InteractionClothing = {
+        version = 1,
+        Shower = clothing.Shower,
+        Toilet = clothing.Toilet,
+        begin = function(actor, kind, source) return clothing.begin(actor, kind, source, 40) end,
+        finish = clothing.finish,
+        changedClothing = clothing.changedClothing,
+        canRedress = clothing.canRedress,
+        redress = clothing.redress
+    },
     applyBathroomCalibration = locations.applyBathroomCalibration,
     migrateBathroomSeat = locations.migrateBathroomSeat
 }

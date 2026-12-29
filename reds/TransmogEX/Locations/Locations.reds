@@ -136,9 +136,9 @@ public class LocationSystem extends ScriptableSystem {
       animationPosition: Vector4, animationOrientation: Quaternion) -> Bool {
     let result = this.TXEX_CalibrateLocation(apartment, key, hasPrompt, promptPosition,
       promptOrientation, hasAnimation, animationPosition, animationOrientation);
-    let devices = ApartmentDevices.Get(this.GetGameInstance());
+    let devices = LocationPromptHost.Active(this.GetGameInstance());
     if IsDefined(devices) {
-      devices.InvalidateBathroomFixtures();
+      devices.InvalidateFixtures();
     }
     return result;
   }
@@ -150,9 +150,9 @@ public class LocationSystem extends ScriptableSystem {
     let result = this.TXEX_RegisterLocation(location.owner, location.group, location.key, location.kind,
       location.position, location.orientation, location.node, credential);
     if result == 1 {
-      let devices = ApartmentDevices.Get(this.GetGameInstance());
+      let devices = LocationPromptHost.Active(this.GetGameInstance());
       if IsDefined(devices) {
-        devices.InvalidateBathroomFixtures();
+        devices.InvalidateFixtures();
       }
     }
     return result;

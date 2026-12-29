@@ -1,4 +1,7 @@
-package.path = "mod/TransmogEX/bin/x64/plugins/cyber_engine_tweaks/mods/TransmogEX/?.lua;" .. package.path
+local mods = "/bin/x64/plugins/cyber_engine_tweaks/mods/"
+local framework = "mod/TransmogEX" .. mods .. "TransmogEX/"
+local washroom = "mod/ImmersiveWashroom" .. mods .. "ImmersiveWashroom/"
+package.path = framework .. "?.lua;" .. washroom .. "?.lua;" .. package.path
 IsDefined = function(value) return value ~= nil end
 
 local requests, releases = 0, 0
@@ -14,8 +17,7 @@ local provider = {
     end
 }
 GetMod = function(name)
-    assert(name == "immersive_third_person")
-    return { perspective = provider }
+    if name == "immersive_third_person" then return { perspective = provider } end
 end
 
 local camera = require("bathroom_camera")
@@ -34,25 +36,34 @@ local device = {
     TickBathroomFade = function() fades = fades + 1 end,
     TickBathroomShot = function() shots = shots + 1 end
 }
-package.loaded.locations = { devices = function() return device end }
-local adapters = require("adapters")
-adapters.frameCamera()
+local player = {}
+CName = { new = function(name) return name end }
+Game = {
+    GetScriptableSystemsContainer = function()
+        return { Get = function(_, name)
+            assert(name == "TransmogEX.Locations.ApartmentDevices")
+            return device
+        end }
+    end,
+    NameToString = function(value) return value end
+}
+local adapter = assert(loadfile(washroom .. "init.lua"))()
+adapter.frame()
 assert(fades == 1 and shots == 0)
 holding = true
-adapters.frameCamera()
-adapters.frameCamera()
+adapter.frame()
+adapter.frame()
 assert(fades == 3 and shots == 2)
 holding = false
-adapters.frameCamera()
+adapter.frame()
 assert(fades == 4 and shots == 2)
 local requested, confirmed = 0, false
 local clothingHolds = {}
-local player = {}
-Game = { GetWorkspotSystem = function() return {} end, NameToString = function(value) return value end }
 device.TakeRedressRequest = function() return false end
 device.SetRedressAvailable = function() end
 device.EnsureNearby = function() end
 device.HasPendingSeat = function() return false end
+device.CanStartShower = function() return true end
 device.HoldBathroomForClothing = function(_, redressing)
     clothingHolds[#clothingHolds + 1] = redressing
 end
@@ -64,16 +75,23 @@ shower.NeedsClothing = function(_, ...)
     return not confirmed
 end
 shower.ConfirmClothing = function() confirmed = true end
-local clothing = require("clothing")
-clothing.check = function() end
+local clothing = { version = 1, Shower = 1 }
 clothing.canRedress = function() return false end
 clothing.changedClothing = function(handle) return handle == 1 end
-clothing.begin = function(actor, kind, identity, priority)
-    assert(actor == player and kind == clothing.Shower and identity == "Glen.Shower" and priority == 40)
+clothing.begin = function(actor, kind, identity)
+    assert(actor == player and kind == clothing.Shower and identity == "Glen.Shower")
     requested = requested + 1
     return 1
 end
-adapters.update(0.1, player)
-adapters.update(0.1, player)
+local getMod = GetMod
+local ready, busy = adapter.update(0.1, player, false, function() end)
+assert(not ready and not busy and requested == 0)
+GetMod = function(name)
+    if name == "TransmogEX" then return { InteractionClothing = clothing } end
+    return getMod(name)
+end
+ready, busy = adapter.update(0.1, player, false, function() end)
+assert(ready and busy)
+adapter.update(0.1, player, false, function() end)
 assert(confirmed and requested == 1 and #clothingHolds == 1 and clothingHolds[1] == false)
 print("Bathroom camera lease and shower frame checks passed.")

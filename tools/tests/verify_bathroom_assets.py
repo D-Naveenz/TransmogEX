@@ -10,7 +10,7 @@ from src.authoring import (
 )
 
 PROJECT = Path(__file__).resolve().parents[2] / "assets" / "TransmogEX_Bathroom"
-APARTMENTS = PROJECT.parents[1] / "reds" / "TransmogEX" / "Locations" / "ApartmentDevices.reds"
+APARTMENTS = PROJECT.parents[1] / "reds" / "ImmersiveWashroom" / "Locations" / "ApartmentDevices.reds"
 
 
 def verify(variant):

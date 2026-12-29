@@ -12,9 +12,9 @@ function M.system()
     return IsDefined(systems) and systems:Get(CName.new("TransmogEX.Locations.LocationSystem")) or nil
 end
 
-function M.devices()
+function M.promptHost()
     local systems = Game.GetScriptableSystemsContainer()
-    return IsDefined(systems) and systems:Get(CName.new("TransmogEX.Locations.ApartmentDevices")) or nil
+    return IsDefined(systems) and systems:Get(CName.new("TransmogEX.Locations.LocationPromptHost")) or nil
 end
 
 function M.reset()

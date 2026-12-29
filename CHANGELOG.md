@@ -17,6 +17,8 @@ This file tracks changes that affect players, mod integrators, and people buildi
 - Set up the standalone shower camera before starting the pose, correct a component that reports its local offset as a world position, and keep the fade opaque until the pose and camera are ready.
 - Hide shower and toilet pose cuts behind a fade. Hold the blackout longer for changing into the interaction outfit, and use a shorter hold when restoring clothes on exit.
 - Align the default Northside toilet pose with the bowl in front of its upright seat.
+- Split Washroom fixture and camera coordination from the TransmogEX prompt host. Add an internal framework-only staging and deployment check.
+- Include the checked save-source observer in standard builds so ordinary Wardrobe migration can verify the original catalog backup. Keep the proven Codeware session-ending trigger.
 
 - Expose apartment wardrobe preset listing and selection through the TransmogEX Wardrobe API.
 

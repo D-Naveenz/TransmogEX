@@ -36,6 +36,8 @@ Import `TransmogEX.Interactions.{GetApiVersion, Begin, End, Complete}` and `Tran
 
 Call `Begin(actor, kind, source)` with the live actor, `Shower` or `Toilet`, and a stable source name. A positive handle identifies the clothing change. Zero means TransmogEX declined the request or the adapter is unavailable. Keep the same handle through pose changes. Use `Complete(game, handle)` after a normal exit to honor the player's restore preference, and `End(game, handle)` to restore the original appearance. Repeating an end call or passing a stale handle leaves the current interaction alone. Session exit and actor disappearance release the active change.
 
+Consumers that need to time a fade from CET can read `GetMod("TransmogEX").InteractionClothing` after session readiness and check `version == 1`. Call `begin(actor, kind, source)` with the exposed `Shower` or `Toilet` constant and a stable string. `changedClothing(handle)` reports whether entry changed an attachment. `finish(handle, completed)` ends the same lease and returns true if it restored the prior clothing. Pass true on normal exit to honor the player's retention preference. `canRedress()` and `redress()` query and consume the retained outfit. Treat a zero handle as a declined request.
+
 ## Apartment locations
 
 Import `TransmogEX.Locations.{LocationInfo, LocationSystem}`. From redscript, call `LocationSystem.Get(game)`. From CET, resolve `TransmogEX.Locations.LocationSystem` through `Game.GetScriptableSystemsContainer()`. Check that the system is available and that `GetApiVersion()` returns 1.

@@ -16,6 +16,7 @@ OWNED_ROOTS = (
     "red4ext/plugins/TransmogEX/",
     "red4ext/plugins/ImmersiveWashroom/",
     "bin/x64/plugins/cyber_engine_tweaks/mods/TransmogEX/",
+    "bin/x64/plugins/cyber_engine_tweaks/mods/ImmersiveWashroom/",
     "r6/tweaks/TransmogEX/",
 )
 INPUTS = ("r6/input/TransmogEX.xml", "r6/input/ImmersiveWashroom.xml")
@@ -29,8 +30,16 @@ OLD_LAYOUT = (
     "archive/pc/mod/TransmogEX_Bathroom.archive",
     "red4ext/plugins/TransmogEX/Scripts/Locations/BathroomFade.reds",
     "red4ext/plugins/TransmogEX/Scripts/Locations/BathroomShot.reds",
+    "red4ext/plugins/TransmogEX/Scripts/Locations/ApartmentDevices.reds",
+    "bin/x64/plugins/cyber_engine_tweaks/mods/TransmogEX/bathroom_camera.lua",
 )
 EXAMPLE_CALIBRATION = "bin/x64/plugins/cyber_engine_tweaks/mods/TransmogEX/nif/TransmogEX.json"
+FRAMEWORK_FIXTURE = (
+    "red4ext/plugins/TransmogEX/Scripts/Tests/FrameworkConsumer.reds",
+    "r6/tweaks/TransmogEX/FrameworkConsumer.yaml",
+)
+WASHROOM_PLUGIN = "red4ext/plugins/ImmersiveWashroom/"
+WASHROOM_CET = "bin/x64/plugins/cyber_engine_tweaks/mods/ImmersiveWashroom/"
 
 
 def backup_stock(game_root: Path) -> list[Path]:
@@ -71,7 +80,7 @@ def backup_stock(game_root: Path) -> list[Path]:
     return [backup for backup, _, _ in backups]
 
 
-def deploy_probe(stage: Path, game_root: Path, rollback: Path) -> Path:
+def deploy_probe(stage: Path, game_root: Path, rollback: Path, *, framework_only: bool = False) -> Path:
     """Apply the probe's owned files to a closed game and save a rollback.
 
     The Equipment-EX replacements must already match the stage. Preserve
@@ -91,7 +100,16 @@ def deploy_probe(stage: Path, game_root: Path, rollback: Path) -> Path:
             raise ValueError(f"Install the matching TransmogEX Equipment-EX overlay first: {relative}")
         del files[relative]
 
-    for name in ("TransmogEX", "ImmersiveWashroom"):
+    def is_washroom_path(relative: str) -> bool:
+        return relative.startswith((WASHROOM_PLUGIN, WASHROOM_CET)) or relative in (
+            "r6/input/ImmersiveWashroom.xml", "archive/pc/mod/ImmersiveWashroom.archive",
+        )
+
+    if framework_only and any(map(is_washroom_path, files)):
+        raise ValueError("The framework-only probe stage contains Immersive Washroom files")
+    retired = (*OLD_LAYOUT, *ARCHIVES, *FRAMEWORK_FIXTURE)
+    projects = ("TransmogEX",) if framework_only else ("TransmogEX", "ImmersiveWashroom")
+    for name in projects:
         if f"red4ext/plugins/{name}/{name}.dll" not in files:
             raise ValueError(f"Probe stage is missing {name}.dll")
         scripts = f"red4ext/plugins/{name}/Scripts/"
@@ -100,7 +118,7 @@ def deploy_probe(stage: Path, game_root: Path, rollback: Path) -> Path:
         installed_scripts = game_file(game_root, scripts)
         for file in installed_scripts.rglob("*.reds"):
             relative = file.relative_to(game_root).as_posix()
-            if relative not in files and relative not in OLD_LAYOUT:
+            if relative not in files and relative not in retired:
                 raise ValueError(f"Unknown script in the installed plugin tree: {relative}")
 
     changes = {}
@@ -111,7 +129,27 @@ def deploy_probe(stage: Path, game_root: Path, rollback: Path) -> Path:
         if target.is_file() and (relative == EXAMPLE_CALIBRATION or same_file(source, target)):
             continue
         changes[relative] = source
-    for relative in (*OLD_LAYOUT, *ARCHIVES):
+    if framework_only:
+        # Leave user settings and unknown DLLs alone. An unexpected script,
+        # entry point, or DLL must be resolved before claiming isolation.
+        script_root = Path(__file__).resolve().parents[2] / "reds" / "ImmersiveWashroom"
+        known = {
+            WASHROOM_PLUGIN + "Scripts/" + path.relative_to(script_root).as_posix()
+            for path in script_root.rglob("*.reds")
+        }
+        known.update((
+            WASHROOM_PLUGIN + "ImmersiveWashroom.dll",
+            WASHROOM_CET + "init.lua",
+            WASHROOM_CET + "bathroom_camera.lua",
+            "r6/input/ImmersiveWashroom.xml",
+        ))
+        installed = game_file(game_root, WASHROOM_PLUGIN)
+        for path in installed.rglob("*"):
+            if path.suffix.lower() in (".dll", ".reds") and path.relative_to(game_root).as_posix() not in known:
+                raise ValueError(f"Unknown Washroom runtime file: {path.relative_to(game_root)}")
+        retired += tuple(sorted(known))
+
+    for relative in retired:
         if relative not in files and game_file(game_root, relative).is_file():
             changes[relative] = None
 

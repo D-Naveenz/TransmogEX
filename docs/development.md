@@ -14,7 +14,7 @@ uv run --project tools --locked transmogex build --profile release
 uv run --project tools --locked transmogex stage
 ```
 
-The workspace builds `TransmogEX.dll` and `ImmersiveWashroom.dll`. The stage merges `mod/TransmogEX/` and `mod/ImmersiveWashroom/`, copies each tree under `reds/` to the matching plugin's `Scripts/` directory, and puts both archives in `archive/pc/mod/`. Use `--probe` on a development build to observe source fingerprints with save recovery disabled.
+The workspace builds `TransmogEX.dll` and `ImmersiveWashroom.dll`. The stage merges `mod/TransmogEX/` and `mod/ImmersiveWashroom/`, copies each tree under `reds/` to the matching plugin's `Scripts/` directory, and puts both archives in `archive/pc/mod/`. Use `transmogex stage --framework-only` to stage the framework without Washroom for the dependency test. Standard builds include the checked 2.51 save-source observer for ordinary Wardrobe migration. Automatic mixed-catalog recovery remains opt-in through the Cargo feature.
 
 `transmogex package` builds the ZIP from a fresh Release stage with its SHA-256 sidecar. Update `VERSION` and the Cargo workspace version together when preparing a version PR. Keep the matching Release PDBs from the Cargo output directory alongside the test artifacts.
 

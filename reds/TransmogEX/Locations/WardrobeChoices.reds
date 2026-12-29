@@ -99,7 +99,7 @@ private class ApartmentWardrobeChoices extends ScriptableService {
             while slot < 9 {
               let tag = ApartmentWardrobeChoices.Tag(slot);
               if !IsDefined(TweakDBInterface.GetChoiceCaptionIconPartRecord(tag)) {
-                TweakDBManager.CloneRecord(tag, ApartmentDevices.PresetIcon());
+                TweakDBManager.CloneRecord(tag, ApartmentWardrobeChoices.PresetIcon());
               }
               let option = template;
               option.screenplayOptionId.id = nextId;
@@ -260,6 +260,44 @@ private class ApartmentWardrobeChoices extends ScriptableService {
   private cb func OnSessionEnd(event: ref<GameSessionEvent>) {
     this.Clear(GetGameInstance());
   }
+
+  public static func OutfitIcon() -> TweakDBID {
+    let clothing = t"ChoiceCaptionParts.ClothesIcon";
+    return IsDefined(TweakDBInterface.GetChoiceCaptionIconPartRecord(clothing))
+      ? clothing : t"ChoiceCaptionParts.UseIcon";
+  }
+
+  public static func PresetIcon() -> TweakDBID {
+    let icon = TweakDBInterface.GetUIIconRecord(t"TransmogEX.UIIcon.Preset");
+    return IsDefined(icon) && GameInstance.GetResourceDepot().ResourceExists(icon.AtlasResourcePath())
+      && IsDefined(TweakDBInterface.GetChoiceCaptionIconPartRecord(t"TransmogEX.ChoiceCaption.Preset"))
+      ? t"TransmogEX.ChoiceCaption.Preset" : ApartmentWardrobeChoices.OutfitIcon();
+  }
+
+  public static func IsApartmentWardrobe(game: GameInstance, id: EntityID) -> Bool {
+    let locations = LocationSystem.Get(game);
+    let entity = GameInstance.FindEntityByID(game, id) as GameObject;
+    if !IsDefined(locations) || !IsDefined(entity) {
+      return false;
+    }
+    // WardrobeControllerPS can ask for its actions before the Washroom tick
+    // has populated the bathroom fixture cache, including after a restore.
+    let position = entity.GetWorldPosition();
+    for apartment in [n"H10", n"Northside", n"Japantown", n"Glen", n"CorpoPlaza"] {
+      let fixture = locations.GetApartmentLocation(apartment, n"Wardrobe");
+      if IsDefined(fixture) && Vector4.Distance(position, fixture.position) < 0.75 {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  public static func EquipQuickPreset(game: GameInstance, id: CName) -> Bool {
+    let wardrobe = WardrobeSystem.Get(game);
+    let equipped = IsDefined(wardrobe) && wardrobe.EquipApartmentPreset(id);
+    Info("Wardrobe", s"apartment_preset_selection id=\(id) applied=\(equipped)");
+    return equipped;
+  }
 }
 
 @wrapMethod(InteractionUIBase)
@@ -274,7 +312,7 @@ protected cb func OnDialogsData(value: Variant) -> Bool {
   if IsDefined(service) {
     data = service.Render(data, game);
   }
-  let devices = ApartmentDevices.Get(game);
+  let devices = LocationPromptHost.Active(game);
   if IsDefined(devices) {
     data = devices.RenderPrompt(data);
   }
@@ -283,4 +321,111 @@ protected cb func OnDialogsData(value: Variant) -> Bool {
     devices.SyncPromptSelection(data);
   }
   return result;
+}
+
+public class TXEX_ApartmentAction extends ActionBool {
+  public let kind: Int32;
+  public let preset: CName;
+  public let page: Int32;
+
+  public func SetupChoice(kind: Int32, label: String, preset: CName, page: Int32) {
+    this.kind = kind;
+    this.preset = preset;
+    this.page = page;
+    this.actionName = StringToName("TXEX_Apartment_" + ToString(kind) + "_" + NameToString(preset) + "_" + ToString(page));
+    let text = StringToName(label);
+    this.prop = DeviceActionPropertyFunctions.SetUpProperty_Bool(this.actionName, true, text, text);
+    this.CreateInteraction();
+    this.interactionChoice.caption = label;
+    InteractionChoiceCaption.Clear(this.interactionChoice.captionParts);
+    InteractionChoiceCaption.AddTextPart(this.interactionChoice.captionParts, label);
+    let icon = TweakDBInterface.GetChoiceCaptionIconPartRecord(kind == 4 ? ApartmentWardrobeChoices.PresetIcon() : ApartmentWardrobeChoices.OutfitIcon());
+    if IsDefined(icon) {
+      InteractionChoiceCaption.AddPartFromRecord(this.interactionChoice.captionParts, icon);
+    }
+  }
+}
+
+@addField(WardrobeControllerPS)
+private let txexQuickPage: Int32;
+
+@addMethod(WardrobeControllerPS)
+private func TXEX_AppendChoice(out actions: array<ref<DeviceAction>>, player: ref<PlayerPuppet>,
+    kind: Int32, label: String, id: CName, page: Int32) {
+  let action = new TXEX_ApartmentAction();
+  action.clearanceLevel = 2;
+  action.SetUp(this);
+  action.SetExecutor(player);
+  action.SetupChoice(kind, label, id, page);
+  ArrayPush(actions, action);
+}
+
+@wrapMethod(WardrobeControllerPS)
+public func GetActions(out actions: array<ref<DeviceAction>>, context: GetActionsContext) -> Bool {
+  let id = PersistentID.ExtractEntityID(this.GetID());
+  let baseResult = wrappedMethod(actions, context);
+  let game = this.GetGameInstance();
+  let player = GetPlayer(game);
+  let devices = LocationPromptHost.GetDefault(game);
+  if !IsDefined(player) || !IsDefined(devices) || context.processInitiatorObject != player
+    || NotEquals(context.requestType, gamedeviceRequestType.Direct) || player.IsDead() || player.IsInCombat() {
+    return baseResult;
+  }
+  let nativeWardrobe = false;
+  for action in actions {
+    if IsDefined(action as OpenWardrobeUI) {
+      nativeWardrobe = true;
+    }
+  }
+  if !nativeWardrobe || !ApartmentWardrobeChoices.IsApartmentWardrobe(game, id) {
+    return baseResult;
+  }
+  let wardrobe = WardrobeSystem.Get(game);
+  let names = devices.QuickPresets();
+  if !IsDefined(wardrobe) || ArraySize(names) == 0 {
+    return baseResult;
+  }
+  let nude = wardrobe.ResolvePresetId(n"TXEX.NUDE");
+  if ArrayRemove(names, nude) {
+    this.TXEX_AppendChoice(actions, player, 4, wardrobe.GetPhysicalWardrobeTitle(nude), nude, 0);
+  }
+  if this.txexQuickPage * 6 >= ArraySize(names) {
+    this.txexQuickPage = 0;
+  }
+  let index = this.txexQuickPage * 6;
+  let stop = index + 6;
+  while index < stop && index < ArraySize(names) {
+    let preset = names[index];
+    this.TXEX_AppendChoice(actions, player, 4, wardrobe.GetPhysicalWardrobeTitle(preset), preset, 0);
+    index += 1;
+  }
+  if this.txexQuickPage > 0 {
+    this.TXEX_AppendChoice(actions, player, 5, "Previous outfits", n"", this.txexQuickPage - 1);
+  }
+  if index < ArraySize(names) {
+    this.TXEX_AppendChoice(actions, player, 5, "More outfits", n"", this.txexQuickPage + 1);
+  }
+  return true;
+}
+
+@addMethod(WardrobeControllerPS)
+public func OnTXEX_ApartmentAction(event: ref<TXEX_ApartmentAction>) -> EntityNotificationType {
+  let game = this.GetGameInstance();
+  let player = GetPlayer(game);
+  let id = PersistentID.ExtractEntityID(this.GetID());
+  let devices = LocationPromptHost.GetDefault(game);
+  if !IsDefined(player) || !IsDefined(devices) || event.GetExecutor() != player || player.IsDead() || player.IsInCombat() {
+    return EntityNotificationType.DoNotNotifyEntity;
+  }
+  if ApartmentWardrobeChoices.IsApartmentWardrobe(game, id) {
+    if event.kind == 4 {
+      ApartmentWardrobeChoices.EquipQuickPreset(game, event.preset);
+    } else {
+      if event.kind == 5 {
+        this.txexQuickPage = event.page;
+      }
+    }
+  }
+  this.UseNotifier(event);
+  return EntityNotificationType.DoNotNotifyEntity;
 }

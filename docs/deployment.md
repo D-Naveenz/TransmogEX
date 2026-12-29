@@ -13,7 +13,7 @@ Use the restore command with the game closed to roll back the probe. The manifes
 
 ## Create a local stage
 
-Use the same game-root layout for local testing and release. The stage contains both archives under `archive/pc/mod/`, each DLL and its scripts under its own `red4ext/plugins/` directory, and the CET adapter under `bin/`. The `r6/` directory contains the input XML, TweakXL prompt catalog, and mandatory Equipment-EX replacements. Install using the [Vortex or manual instructions](../README.md#install).
+Use the same game-root layout for local testing and release. The stage contains both archives under `archive/pc/mod/`, each DLL and its scripts under its own `red4ext/plugins/` directory, and a CET directory for each mod under `bin/x64/plugins/cyber_engine_tweaks/mods/`. The `r6/` directory contains both input XML files, the TransmogEX TweakXL prompt catalog, and the two mandatory Equipment-EX replacements. Install using the [Vortex or manual instructions](../README.md#install).
 
 ```powershell
 uv run --project tools --locked transmogex build
@@ -23,6 +23,12 @@ $stage = uv run --project tools --locked transmogex stage
 ## Upgrade from an older layout
 
 If Vortex managed the previous TransmogEX installation, replace that version. If the old PowerShell deployer or a manual copy placed loose files in the game, close Cyberpunk, save a copy of the TransmogEX preset backups, and remove the old TransmogEX plugin directory, CET mod directory, input XML, and any legacy `r6/scripts/TransmogEX/` folder. Reinstall Equipment-EX 1.3.3 before installing the new TransmogEX ZIP. Removing the old plugin directory clears superseded scripts under its `Scripts/Wardrobe/` folder that a copy-over upgrade would leave behind.
+
+When upgrading from an earlier two-DLL probe, remove the superseded `TransmogEX/Scripts/Locations/ApartmentDevices.reds` under RED4ext and `TransmogEX/bathroom_camera.lua` under the CET mods directory. The Washroom ships both files in its own directories. Preserve CET settings, preset backups, and the edited NIF project. `deploy-probe` recognizes those two migrated paths and backs them up before replacement.
+
+## Remove a manual install
+
+Follow the save preparation in the [uninstall instructions](../README.md#uninstall), then close Cyberpunk and keep a copy of the preset backups. Remove the `TransmogEX` and `ImmersiveWashroom` directories from `red4ext/plugins/` and the CET mods directory. Remove both named archives from `archive/pc/mod/`, both named XML files from `r6/input/`, and the TransmogEX catalog from `r6/tweaks/TransmogEX/`. Reinstall Equipment-EX 1.3.3 to restore its original scripts.
 
 ## Capture and restore stock scripts for development
 

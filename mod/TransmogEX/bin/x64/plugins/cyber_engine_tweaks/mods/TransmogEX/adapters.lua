@@ -1,7 +1,6 @@
 local clothing = require("clothing")
 local presets = require("presets")
 local locations = require("locations")
-local camera = require("bathroom_camera")
 local M = {}
 local optionalProviders = false
 
@@ -13,8 +12,6 @@ local showerWorkspotActor, showerWorkspotFixture
 local choiceBoard, choiceKey, choiceHandle, choiceProxy
 local playerSession, immersiveSession, pendingImmersive, refreshPlayer
 local storyFixture, showcaseActor, showcaseSeen
-local seatHandle, seatWatch, seatRevealAt
-local showerHandle
 
 local showerEntries = {
     elm_shower_stand1 = { elm_shower_stand1 = true },
@@ -179,7 +176,6 @@ local function updatePlayer(player, bridge, workspots)
     local kind, source, priority, apartment = playerInteraction(player, bridge, workspots)
     local key = actorKey(player)
     local fixture = apartment or kind and locations.nearest(kind == clothing.Shower and 2 or 3, player:GetWorldPosition(), 2, 1)
-    camera.coordinate(false)
     local identity = locations.identity(fixture) or source
     if playerSession then
         local current = key == playerSession.actor and clothing.isActive(playerSession.handle)
@@ -208,91 +204,25 @@ local function updatePlayer(player, bridge, workspots)
     refreshPlayer = nil
 end
 
-function M.watchToilet()
-    if not IsDefined(seatWatch) then return end
-    seatWatch:CheckSeatPosition()
-    if not seatWatch:HasPendingSeat() then
-        if seatHandle and seatHandle > 0 then clothing.finish(seatHandle, seatWatch:CompletedSeat()) end
-        seatHandle, seatWatch, seatRevealAt = nil, nil, nil
-    end
+-- The optional provider owns its scene loop. The framework only supplies the
+-- ordering with its existing stock-provider compatibility updates.
+local function washroomProvider()
+    local provider = GetMod("ImmersiveWashroom")
+    if type(provider) == "table" and provider.version == 1 then return provider end
 end
 
-function M.frameCamera()
-    local devices = locations.devices()
-    if not IsDefined(devices) then return end
-    devices:TickBathroomFade()
-    local shower = devices:GetStandaloneShower()
-    if IsDefined(shower) and shower:CanLeave() then devices:TickBathroomShot() end
-end
-
--- The mod-owned scene supplies the exact fixture and completion result.
--- Clothing is still owned by the TransmogEX interaction API and optional.
-local function updateStandaloneShower(devices, player)
-    if not IsDefined(devices) then return false end
-    local shower = devices:GetStandaloneShower()
-    if not IsDefined(shower) then return false end
-    shower:Tick(player)
-    if not shower:Active() then
-        if showerHandle and showerHandle > 0 then
-            local completed = shower:Completed()
-            if clothing.finish(showerHandle, completed) and completed then devices:HoldBathroomForClothing(true) end
-        end
-        showerHandle = nil
-        return false
-    end
-    if playerSession then clothing.finish(playerSession.handle); playerSession = nil end
-    choiceExpiry = 0
-    camera.coordinate(true, clock)
-    if shower:NeedsClothing() then
-        local identity = Game.NameToString(shower:Apartment()) .. ".Shower"
-        showerHandle = clothing.begin(player, clothing.Shower, identity, 40)
-        if clothing.changedClothing(showerHandle) then devices:HoldBathroomForClothing(false) end
-        shower:ConfirmClothing()
-    end
-    return true
-end
-
-local function updateApartmentDevices(player, debugPrompts)
-    local devices = locations.devices()
-    if not IsDefined(devices) then return false end
-    if devices:TakeRedressRequest() then clothing.redress() end
-    devices:SetRedressAvailable(clothing.canRedress())
-    devices:EnsureNearby(player, debugPrompts == true)
-    if not devices:HasPendingSeat() then
-        M.watchToilet()
-        return false
-    end
-    seatWatch = devices
-    camera.coordinate(true, clock)
-    M.watchToilet()
-    if devices:SeatNeedsClothing() and not seatHandle then
-        local identity = Game.NameToString(devices:CurrentSeatApartment()) .. ".Toilet"
-        seatHandle = clothing.begin(player, clothing.Toilet, identity, 40)
-        if clothing.changedClothing(seatHandle) then devices:HoldBathroomForClothing(false) end
-        devices:ConfirmSeatClothing()
-    end
-    if devices:SeatNeedsExitClothing() then
-        if seatHandle and seatHandle > 0 and clothing.finish(seatHandle, true) then devices:HoldBathroomForClothing(true) end
-        seatHandle = nil
-        devices:ConfirmSeatExitClothing()
-    end
-    if devices:ConfirmSeat() then
-        seatRevealAt = seatRevealAt or clock + 1.30
-        if clock >= seatRevealAt or devices:BathroomViewReady() then
-            devices:RevealBathroom()
-        end
-    end
-    return true
+function M.frame()
+    local provider = washroomProvider()
+    if provider then provider.frame() end
 end
 
 function M.reset()
-    camera.reset()
+    local provider = washroomProvider()
+    if provider then provider.reset() end
     local board, listener = choiceBoard, choiceHandle
     choiceBoard, choiceKey, choiceHandle, choiceProxy = nil, nil, nil, nil
     playerSession, immersiveSession, pendingImmersive, refreshPlayer = nil, nil, nil, nil
     storyFixture, showcaseActor, showcaseSeen = nil, nil, nil
-    seatHandle, seatWatch, seatRevealAt = nil, nil, nil
-    showerHandle = nil
     locations.reset()
     choiceExpiry = 0
     showerWorkspotActor, showerWorkspotFixture = nil, nil
@@ -304,7 +234,7 @@ function M.reset()
         if not ok then print("[TransmogEX] Shower listener cleanup failed: " .. tostring(failure)) end
     end
     clothing.reset()
-    local devices = locations.devices()
+    local devices = locations.promptHost()
     if IsDefined(devices) then devices:Reset() end
 end
 
@@ -319,8 +249,19 @@ function M.update(elapsed, player, bridge, debugPrompts)
         end
     end
     clothing.check()
-    if updateApartmentDevices(player, debugPrompts) then return end
-    if updateStandaloneShower(locations.devices(), player) then return end
+    local provider = washroomProvider()
+    local hosted, busy
+    if provider then
+        hosted, busy = provider.update(elapsed, player, debugPrompts, function()
+            if playerSession then clothing.finish(playerSession.handle); playerSession = nil end
+            choiceExpiry = 0
+        end)
+    end
+    if not hosted then
+        local host = locations.promptHost()
+        if IsDefined(host) then host:EnsureNearby(player, debugPrompts == true) end
+    end
+    if busy then return end
     updateImmersive(workspots)
     updatePlayer(player, bridge, workspots)
 end

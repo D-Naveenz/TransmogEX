@@ -1,30 +1,6 @@
 module TransmogEX.Locations
 
 import TransmogEX.Diagnostics.Info
-import TransmogEX.Wardrobe.WardrobeSystem
-
-public class TXEX_ApartmentAction extends ActionBool {
-  public let kind: Int32;
-  public let preset: CName;
-  public let page: Int32;
-
-  public func SetupChoice(kind: Int32, label: String, preset: CName, page: Int32) {
-    this.kind = kind;
-    this.preset = preset;
-    this.page = page;
-    this.actionName = StringToName("TXEX_Apartment_" + ToString(kind) + "_" + NameToString(preset) + "_" + ToString(page));
-    let text = StringToName(label);
-    this.prop = DeviceActionPropertyFunctions.SetUpProperty_Bool(this.actionName, true, text, text);
-    this.CreateInteraction();
-    this.interactionChoice.caption = label;
-    InteractionChoiceCaption.Clear(this.interactionChoice.captionParts);
-    InteractionChoiceCaption.AddTextPart(this.interactionChoice.captionParts, label);
-    let icon = TweakDBInterface.GetChoiceCaptionIconPartRecord(kind == 4 ? ApartmentDevices.PresetIcon() : ApartmentDevices.OutfitIcon());
-    if IsDefined(icon) {
-      InteractionChoiceCaption.AddPartFromRecord(this.interactionChoice.captionParts, icon);
-    }
-  }
-}
 
 private class ApartmentDeviceTracker extends ScriptableService {
   private cb func OnLoad() {
@@ -52,73 +28,15 @@ private class ApartmentFlushTarget {
   public let used: Bool;
 }
 
-private class ApartmentUseMarker {
-  public let fixture: ref<LocationInfo>;
-  public let position: Vector4;
-  public let debug: Bool;
-  public let id: NewMappinID;
-}
-
-private class ApartmentUseMarkerData extends MappinScriptData {
-  public let icon: TweakDBID;
-  public let debug: Bool;
-}
-
-@wrapMethod(WorldMappinsContainerController)
-public func CreateMappinUIProfile(mappin: wref<IMappin>, mappinVariant: gamedataMappinVariant,
-    customData: ref<MappinControllerCustomData>) -> MappinUIProfile {
-  if IsDefined(mappin) {
-    let data = mappin.GetScriptData() as ApartmentUseMarkerData;
-    if IsDefined(data) {
-      let spawn = data.debug ? t"MappinUISpawnProfile.MediumRange" : t"MappinUISpawnProfile.TransmogEXDevice";
-      return MappinUIProfile.Create(r"base\\gameplay\\gui\\widgets\\mappins\\quest\\default_mappin.inkwidget",
-        spawn, t"WorldMappinUIProfile.TransmogEX");
-    }
-  }
-  return wrappedMethod(mappin, mappinVariant, customData);
-}
-
-@wrapMethod(QuestMappinController)
-protected func UpdateIcon() -> Void {
-  wrappedMethod();
-  let mappin = this.GetMappin();
-  if IsDefined(mappin) {
-    let data = mappin.GetScriptData() as ApartmentUseMarkerData;
-    if !IsDefined(data) {
-      return;
-    }
-    let icon = TweakDBInterface.GetUIIconRecord(data.icon);
-    if IsDefined(icon) {
-      inkImageRef.SetAtlasResource(this.iconWidget, icon.AtlasResourcePath());
-      inkImageRef.SetTexturePart(this.iconWidget, icon.AtlasPartName());
-    }
-    let widget = inkWidgetRef.Get(this.iconWidget);
-    if IsDefined(widget) {
-      widget.BindProperty(n"tintColor", n"MainColors.Blue");
-    }
-  }
-}
-
-public class ApartmentDevices extends ScriptableSystem {
+public class ApartmentDevices extends LocationPromptHost {
   private let seatedPlayer: wref<PlayerPuppet>;
   private let sitConfirmed: Bool;
   private let exitRequested: Bool;
   private let toiletsEnabled: Bool;
   private let reportedMissingSeatAssets: Bool;
-  private let fixtures: array<ref<LocationInfo>>;
   private let handles: array<EntityID>;
-  private let useMarkers: array<ref<ApartmentUseMarker>>;
-  private let activatedDevice: wref<LocationInfo>;
-  private let activatedDeviceUntil: Float;
-  private let refreshFixtures: Bool;
-  private let focused: ref<LocationInfo>;
   private let redressAvailable: Bool;
   private let redressRequested: Bool;
-  private let promptDefinitions: array<ref<PromptDefinition>>;
-  private let configuredRows: array<ref<PromptDefinition>>;
-  private let hub: ListChoiceHubData;
-  private let cursor: Int32;
-  private let promptPlayer: wref<PlayerPuppet>;
   private let seatStarted: Bool;
   private let seatGroup: CName;
   private let seatReturnPosition: Vector4;
@@ -152,26 +70,9 @@ public class ApartmentDevices extends ScriptableSystem {
   private let shotPlayer: wref<PlayerPuppet>;
   private let shotForToilet: Bool;
   private let seatRoot: Vector4;
-  private let nativePromptVisible: Bool;
-  private let promptRendered: Bool;
   private let washroomPresenceReady: Bool;
   private let washroomApartment: CName;
-  private let hasExternalFixtures: Bool;
   private let flushTargets: array<ref<ApartmentFlushTarget>>;
-
-  public static func OutfitIcon() -> TweakDBID {
-    let clothing = t"ChoiceCaptionParts.ClothesIcon";
-    return IsDefined(TweakDBInterface.GetChoiceCaptionIconPartRecord(clothing))
-      ? clothing : t"ChoiceCaptionParts.UseIcon";
-  }
-
-  public static func PresetIcon() -> TweakDBID {
-    let icon = TweakDBInterface.GetUIIconRecord(t"TransmogEX.UIIcon.Preset");
-    return IsDefined(icon) && GameInstance.GetResourceDepot().ResourceExists(icon.AtlasResourcePath())
-      && IsDefined(TweakDBInterface.GetChoiceCaptionIconPartRecord(t"TransmogEX.ChoiceCaption.Preset"))
-      ? t"TransmogEX.ChoiceCaption.Preset" : ApartmentDevices.OutfitIcon();
-  }
-
   public static func ToiletIcon() -> TweakDBID {
     let toilet = t"ChoiceCaptionParts.ToiletIcon";
     return IsDefined(TweakDBInterface.GetChoiceCaptionIconPartRecord(toilet))
@@ -186,99 +87,16 @@ public class ApartmentDevices extends ScriptableSystem {
   }
 
   // Keep the device entry point for existing prompt consumers.
-  public func QuickPresets() -> array<CName> {
-    let names: array<CName>;
-    let wardrobe = WardrobeSystem.Get(this.GetGameInstance());
-    return IsDefined(wardrobe) ? wardrobe.ListApartmentPresets() : names;
-  }
 
   private static func SeatMarker() -> ResRef =
     r"transmogex\\bathroom\\seat.ent";
 
   // Forward displacement of both authored standing endpoints.
+
   private static func SeatStandDistance() -> Float = 0.60;
 
   private static func SeatTag(apartment: CName) -> CName =
     StringToName("TXEX_Bench_" + NameToString(apartment));
-
-  public func EnsureNearby(player: ref<PlayerPuppet>, opt debugPrompts: Bool) {
-    let game = this.GetGameInstance();
-    let entities = GameInstance.GetDynamicEntitySystem();
-    let locations = LocationSystem.Get(game);
-    if !IsDefined(locations) || !IsDefined(entities) || !entities.IsReady() || !IsDefined(player) {
-      return;
-    }
-    let sampled = locations.HasApartmentPresenceSample();
-    let apartment = locations.GetCurrentApartment();
-    if sampled && (!this.washroomPresenceReady || NotEquals(apartment, this.washroomApartment)) {
-      Info("Locations", IsNameValid(apartment) ? s"washroom active apartment=\(apartment)" : "washroom standby");
-    }
-    this.washroomPresenceReady = sampled;
-    this.washroomApartment = apartment;
-    if !this.toiletsEnabled && this.HasActiveApartmentWork() {
-      this.toiletsEnabled = this.CheckSeatAssets();
-    }
-    if this.refreshFixtures && !this.HasPendingSeat() {
-      this.ClearMarkers();
-      this.ClearUseMarkers();
-      ArrayClear(this.fixtures);
-      this.hasExternalFixtures = false;
-      this.refreshFixtures = false;
-    }
-    if ArraySize(this.fixtures) == 0 {
-      let apartments = [n"H10", n"Northside", n"Japantown", n"Glen", n"CorpoPlaza"];
-      for apartment in apartments {
-        for fixture in locations.ListLocations(n"TXEX", apartment) {
-          ArrayPush(this.fixtures, fixture);
-        }
-      }
-      this.promptDefinitions = PromptDefinition.Load();
-      for definition in this.promptDefinitions {
-        if !Equals(definition.owner, n"TXEX") && !this.HasConfiguredFixture(definition) {
-          let fixture = definition.ResolveLocation(locations);
-          if IsDefined(fixture) {
-            ArrayPush(this.fixtures, fixture);
-            this.hasExternalFixtures = true;
-          }
-        }
-      }
-    }
-    let presets = this.QuickPresets();
-    let choices = ApartmentWardrobeChoices.Get();
-    if IsDefined(choices) {
-      choices.Refresh(game, presets);
-    }
-    if !IsDefined(this.promptPlayer) {
-      this.promptPlayer = player;
-      player.RegisterInputListener(this, n"ChoiceApply");
-      player.RegisterInputListener(this, n"ChoiceScrollDown");
-      player.RegisterInputListener(this, n"ChoiceScrollUp");
-      player.RegisterInputListener(this, n"back");
-    }
-    let position = player.GetWorldPosition();
-    if this.toiletsEnabled {
-      for fixture in this.fixtures {
-        if Equals(fixture.owner, n"TXEX") && this.AllowsFixtureWork(fixture)
-          && fixture.kind == 3 && Vector4.Distance(position, fixture.position) < 15.0 {
-          this.EnsureSeatMarker(entities, fixture);
-        }
-      }
-    }
-    this.TryStartSeat();
-    if this.toiletsEnabled {
-      this.SuspendNativeFlushPrompts();
-    } else {
-      this.RestoreNativeFlushPrompts();
-    }
-    this.UpdatePrompt(player);
-    this.UpdateUseMarkers(position, !player.IsDead() && !player.IsInCombat(), debugPrompts);
-    let nativeVisible = this.NativePromptActive();
-    if NotEquals(nativeVisible, this.nativePromptVisible) {
-      this.nativePromptVisible = nativeVisible;
-      this.RefreshPrompt();
-    }
-    this.RecoverPromptFocus();
-  }
 
   private func CheckSeatAssets() -> Bool {
     let depot = GameInstance.GetResourceDepot();
@@ -295,75 +113,19 @@ public class ApartmentDevices extends ScriptableSystem {
     return true;
   }
 
-  private func HasConfiguredFixture(definition: ref<PromptDefinition>) -> Bool {
-    for fixture in this.fixtures {
-      if definition.Matches(fixture) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  private func HasConfiguredRows(fixture: ref<LocationInfo>) -> Bool {
-    for row in this.promptDefinitions {
-      if row.Matches(fixture) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  private func UpdateUseMarkers(position: Vector4, enabled: Bool, debugPrompts: Bool) {
-    let mappins = GameInstance.GetMappinSystem(this.GetGameInstance());
-    let i = ArraySize(this.useMarkers) - 1;
-    while i >= 0 {
-      let marker = this.useMarkers[i];
-      let outOfRange = Vector4.Distance(position, marker.position) > (marker.debug ? 6.0 : 12.5);
-      if !enabled || outOfRange || !this.AllowsFixtureWork(marker.fixture)
-        || (marker.debug ? !debugPrompts : !this.ShowDeviceMarker(marker.fixture, position)) {
-        mappins.UnregisterMappin(marker.id);
-        ArrayErase(this.useMarkers, i);
-      }
-      i -= 1;
-    }
-    if !enabled || !this.HasActiveApartmentWork() && !this.hasExternalFixtures {
-      return;
-    }
-    for fixture in this.fixtures {
-      let awake = this.AllowsFixtureWork(fixture);
-      let builtIn = Equals(fixture.owner, n"TXEX");
-      let device = awake && builtIn && (fixture.kind == 4 || fixture.kind == 3 && this.toiletsEnabled);
-      if device {
-        let anchor = fixture.position;
-        if fixture.kind == 3 {
-          anchor += Quaternion.GetForward(fixture.orientation) * 0.60;
-          anchor.Z = fixture.position.Z + 0.68;
-          anchor.W = 1.0;
-        }
-        if Vector4.Distance(position, anchor) < 11.0 && this.ShowDeviceMarker(fixture, position) {
-          let icon = fixture.kind == 3 ? t"TransmogEX.UIIcon.Toilet" : t"TransmogEX.UIIcon.TowelRack";
-          this.EnsureUseMarker(mappins, fixture, anchor, icon, false);
-        }
-      }
-      if debugPrompts && awake && (device || this.HasConfiguredRows(fixture))
-        && Vector4.Distance(position, fixture.prompt.position) < 5.5 {
-        this.EnsureUseMarker(mappins, fixture, fixture.prompt.position, t"ChoiceIcons.UseIcon", true);
-      }
-    }
-  }
-
-  // An already-started seat sequence keeps its own apartment active until
-  // clothing, workspot and camera cleanup finish, even after a teleport.
   private func HasActiveApartmentWork() -> Bool =
     !this.washroomPresenceReady || IsNameValid(this.washroomApartment) || this.HasPendingSeat();
 
   private func AllowsWashroomWork(apartment: CName) -> Bool =
     !this.washroomPresenceReady || Equals(apartment, this.washroomApartment) || Equals(apartment, this.seatGroup);
 
-  private func AllowsFixtureWork(fixture: ref<LocationInfo>) -> Bool =
+  protected func AllowsFixtureWork(fixture: ref<LocationInfo>) -> Bool =
     !Equals(fixture.owner, n"TXEX") || this.AllowsWashroomWork(fixture.group);
 
-  private func ShowDeviceMarker(fixture: ref<LocationInfo>, position: Vector4) -> Bool {
+  protected func ShowsDeviceMarker(fixture: ref<LocationInfo>, position: Vector4) -> Bool {
+    if !this.IsDeviceFixture(fixture) {
+      return false;
+    }
     if fixture.kind == 4 && !this.redressAvailable {
       return false;
     }
@@ -411,41 +173,6 @@ public class ApartmentDevices extends ScriptableSystem {
     this.activatedDeviceUntil = this.SeatTime() + 0.35;
   }
 
-  private func EnsureUseMarker(mappins: ref<MappinSystem>, fixture: ref<LocationInfo>, position: Vector4, icon: TweakDBID, debug: Bool) {
-    for marker in this.useMarkers {
-      if marker.fixture == fixture && Equals(marker.debug, debug) {
-        return;
-      }
-    }
-    let record = TweakDBInterface.GetUIIconRecord(icon);
-    if !IsDefined(record) || !GameInstance.GetResourceDepot().ResourceExists(record.AtlasResourcePath()) {
-      return;
-    }
-    let pin: MappinData;
-    pin.mappinType = t"Mappins.DefaultStaticMappin";
-    pin.variant = gamedataMappinVariant.UseVariant;
-    pin.active = true;
-    pin.visibleThroughWalls = !debug;
-    let data = new ApartmentUseMarkerData();
-    data.icon = icon;
-    data.debug = debug;
-    pin.scriptData = data;
-    let marker = new ApartmentUseMarker();
-    marker.fixture = fixture;
-    marker.position = position;
-    marker.debug = debug;
-    marker.id = mappins.RegisterMappin(pin, position);
-    ArrayPush(this.useMarkers, marker);
-  }
-
-  private func ClearUseMarkers() {
-    let mappins = GameInstance.GetMappinSystem(this.GetGameInstance());
-    for marker in this.useMarkers {
-      mappins.UnregisterMappin(marker.id);
-    }
-    ArrayClear(this.useMarkers);
-  }
-
   private func EnsureSeatMarker(entities: ref<DynamicEntitySystem>, fixture: ref<LocationInfo>) {
     let tag = ApartmentDevices.SeatTag(fixture.group);
     if entities.IsPopulated(tag) {
@@ -473,6 +200,7 @@ public class ApartmentDevices extends ScriptableSystem {
   // The three uncalibrated roots at fixture origin inherit an animation
   // rotation opposite the prompt-side floor. Use the fixture's outward
   // rotation for those roots. H10 and Glen have separately authored roots.
+
   private func SeatFacingForFixture(fixture: ref<LocationInfo>) -> Quaternion {
     let facing = fixture.animation.orientation;
     let group = fixture.group;
@@ -487,6 +215,7 @@ public class ApartmentDevices extends ScriptableSystem {
   // The Northside stock bowl has an upright seat. Its shared 0.60 m
   // endpoint fails the floor test. Use a standing point observed in the
   // December 28 trace for the stock root. Calibrated roots retain their offset.
+
   private func SeatStandingPoint(fixture: ref<LocationInfo>, facing: Quaternion) -> Vector4 {
     if this.UsesNorthsideApproach(fixture) {
       return ApartmentDevices.NorthsideStandingPoint();
@@ -617,12 +346,14 @@ public class ApartmentDevices extends ScriptableSystem {
 
   public func GetStandaloneShower() -> ref<StandaloneShower> = StandaloneShower.Get();
 
+  public func CanStartShower() -> Bool = this.HasActiveApartmentWork();
+
   private func ShowerActive() -> Bool {
     let shower = StandaloneShower.Get();
     return IsDefined(shower) && shower.Active();
   }
 
-  private func OwnsExitChoice() -> Bool = this.ShowStandChoice() || this.ShowShowerExit();
+  protected func OwnsExitChoice() -> Bool = this.ShowStandChoice() || this.ShowShowerExit();
 
   public func RefreshShowerPrompt() {
     // Retain the normal TransmogEX hub routing and leave row input selection.
@@ -630,124 +361,6 @@ public class ApartmentDevices extends ScriptableSystem {
     this.cursor = 0;
     this.RefreshPrompt();
   }
-
-  public func RenderPrompt(data: DialogChoiceHubs) -> DialogChoiceHubs {
-    let standing = this.OwnsExitChoice();
-    if this.HasPendingSeat() || this.ShowerActive() {
-      ArrayClear(data.choiceHubs);
-    }
-    this.promptRendered = standing || ArraySize(data.choiceHubs) == 0 && !this.NativePromptActive()
-      && !this.ShowerActive() && IsDefined(this.focused) && ArraySize(this.hub.choices) > 0;
-    if this.promptRendered {
-      let hub = this.hub;
-      if standing {
-        let stand: ListChoiceData;
-        let showerExit = this.ShowShowerExit();
-        stand.localizedName = showerExit ? "Leave Shower" : "Get up";
-        ChoiceTypeWrapper.SetType(stand.type, gameinteractionsChoiceType.QuestImportant);
-        let icon = TweakDBInterface.GetChoiceCaptionIconPartRecord(showerExit ? t"ChoiceCaptionParts.ShowerIcon" : ApartmentDevices.ToiletIcon());
-        if IsDefined(icon) {
-          InteractionChoiceCaption.AddPartFromRecord(stand.captionParts, icon);
-        }
-        hub.title = showerExit ? "Shower" : "Toilet";
-        hub.activityState = EVisualizerActivityState.Active;
-        hub.choices = [stand];
-      }
-      let i = 0;
-      while i < ArraySize(hub.choices) {
-        let choice = hub.choices[i];
-        choice.inputActionName = i == this.cursor ? n"ChoiceApply" : n"None";
-        hub.choices[i] = choice;
-        i += 1;
-      }
-      ArrayPush(data.choiceHubs, hub);
-    }
-    return data;
-  }
-
-  public func SyncPromptSelection(data: DialogChoiceHubs) {
-    let board = this.Board();
-    if !IsDefined(board) {
-      return;
-    }
-    let defs = GetAllBlackboardDefs().UIInteractions;
-    let key = defs.ActiveChoiceHubID;
-    let ownsHub = ArraySize(data.choiceHubs) == 1 && data.choiceHubs[0].id == this.hub.id
-      && (IsDefined(this.focused) || this.OwnsExitChoice());
-    let active = board.GetInt(key);
-    if ownsHub {
-      if active != this.hub.id {
-        board.SetInt(key, this.hub.id, true);
-      }
-      board.SetInt(defs.SelectedIndex, this.cursor, true);
-    } else {
-      if !ownsHub && this.hub.id != 0 && active == this.hub.id {
-        board.SetInt(key, ArraySize(data.choiceHubs) > 0 ? data.choiceHubs[0].id : -1, true);
-      }
-    }
-  }
-
-  private func Board() -> ref<IBlackboard> =
-    GameInstance.GetBlackboardSystem(this.GetGameInstance()).Get(GetAllBlackboardDefs().UIInteractions);
-
-  private func NativePromptActive() -> Bool {
-    let board = this.Board();
-    let nativeHub: InteractionChoiceHubData;
-    if IsDefined(board) {
-      let defs = GetAllBlackboardDefs().UIInteractions;
-      nativeHub = FromVariant<InteractionChoiceHubData>(board.GetVariant(defs.InteractionChoiceHub));
-      let loot = FromVariant<LootData>(board.GetVariant(defs.LootData));
-      return nativeHub.active || loot.isActive;
-    }
-    return false;
-  }
-
-  private func RefreshPrompt() {
-    let board = this.Board();
-    let key = GetAllBlackboardDefs().UIInteractions.DialogChoiceHubs;
-    if IsDefined(board) {
-      board.SetVariant(key, board.GetVariant(key), true);
-    }
-  }
-
-  private func RecoverPromptFocus() {
-    let standing = this.OwnsExitChoice();
-    if !standing && (!IsDefined(this.focused) || ArraySize(this.hub.choices) == 0 || this.NativePromptActive()) {
-      return;
-    }
-    let board = this.Board();
-    if !IsDefined(board) {
-      return;
-    }
-    let defs = GetAllBlackboardDefs().UIInteractions;
-    let raw = FromVariant<DialogChoiceHubs>(board.GetVariant(defs.DialogChoiceHubs));
-    if (standing || ArraySize(raw.choiceHubs) == 0)
-      && (board.GetInt(defs.ActiveChoiceHubID) != this.hub.id || board.GetInt(defs.SelectedIndex) != this.cursor) {
-      this.RefreshPrompt();
-    }
-  }
-
-  public func OwnsPromptSelection() -> Bool {
-    if !this.promptRendered {
-      return false;
-    }
-    let board = this.Board();
-    if !IsDefined(board) {
-      return false;
-    }
-    let defs = GetAllBlackboardDefs().UIInteractions;
-    if this.OwnsExitChoice() {
-      return board.GetInt(defs.ActiveChoiceHubID) == this.hub.id;
-    }
-    if !IsDefined(this.focused) || this.NativePromptActive() {
-      return false;
-    }
-    let raw = FromVariant<DialogChoiceHubs>(board.GetVariant(defs.DialogChoiceHubs));
-    return ArraySize(raw.choiceHubs) == 0;
-  }
-
-  public func SelectedPromptIndex() -> Int32 = this.cursor;
-  public func FocusedPromptID() -> Int32 = this.hub.id;
 
   public func SetRedressAvailable(available: Bool) {
     this.redressAvailable = available;
@@ -757,143 +370,6 @@ public class ApartmentDevices extends ScriptableSystem {
     let requested = this.redressRequested;
     this.redressRequested = false;
     return requested;
-  }
-
-  private func FindPrompt(player: ref<PlayerPuppet>) -> ref<LocationInfo> {
-    let shower = StandaloneShower.Get();
-    if !this.HasActiveApartmentWork() && !this.hasExternalFixtures
-      || player.IsDead() || player.IsInCombat() || this.HasPendingSeat() || IsDefined(shower) && shower.Active()
-      || GameInstance.GetWorkspotSystem(this.GetGameInstance()).IsActorInWorkspot(player) {
-      return null;
-    }
-    let game = this.GetGameInstance();
-    let ui = GetAllBlackboardDefs().UI_System;
-    let state = GameInstance.GetBlackboardSystem(game).Get(ui);
-    if IsDefined(state) && state.GetBool(ui.IsInMenu) {
-      return null;
-    }
-    let camera = GameInstance.GetCameraSystem(game);
-    let view: Transform;
-    if !camera.GetActiveCameraWorldTransform(view) {
-      return null;
-    }
-    let origin = Transform.GetPosition(view);
-    let forward = camera.GetActiveCameraForward();
-    let feet = player.GetWorldPosition();
-    let best: ref<LocationInfo>;
-    let bestDot = 0.68;
-    for fixture in this.fixtures {
-      let builtIn = Equals(fixture.owner, n"TXEX");
-      if this.AllowsFixtureWork(fixture) && (builtIn && (fixture.kind == 4 && this.redressAvailable
-        || fixture.kind == 3 && this.CanOfferSeat()) || this.HasConfiguredRows(fixture)) {
-        let delta = fixture.prompt.position - origin;
-        delta.W = 0.0;
-        let dot = Vector4.Dot(Vector4.Normalize(delta), forward);
-        let held = fixture == this.focused;
-        let minDot = held ? 0.68 : 0.78;
-        let reach = held ? 2.20 : 2.0;
-        if Vector4.Distance(feet, fixture.prompt.position) < reach && dot > minDot && dot > bestDot {
-          best = fixture;
-          bestDot = dot;
-        }
-      }
-    }
-    return best;
-  }
-
-  private func UpdatePrompt(player: ref<PlayerPuppet>) {
-    let next = this.FindPrompt(player);
-    if next != this.focused {
-      this.focused = next;
-      this.cursor = 0;
-      this.BuildPrompt();
-    } else {
-      if IsDefined(next) {
-        this.BuildPrompt();
-      }
-    }
-  }
-
-  private func BuildPrompt() {
-    let last = this.hub.choices;
-    ArrayClear(this.hub.choices);
-    ArrayClear(this.configuredRows);
-    if IsDefined(this.focused) {
-      this.hub.id = -72031;
-      this.hub.activityState = EVisualizerActivityState.Active;
-      this.hub.title = NameToString(this.focused.key);
-      if Equals(this.focused.owner, n"TXEX") && this.focused.kind == 3 && this.CanOfferSeat() {
-        this.hub.title = "Toilet";
-        this.AddPromptRow("Use toilet", ApartmentDevices.ToiletIcon());
-        let target = this.FindFlushTarget(this.focused.group);
-        if IsDefined(target) {
-          this.AddPromptRow("Flush", t"ChoiceCaptionParts.UseIcon", target.used);
-        }
-      } else if Equals(this.focused.owner, n"TXEX") && this.focused.kind == 4 {
-        this.hub.title = "Towel Rack";
-        if this.redressAvailable {
-          this.AddPromptRow("Wear clothes", ApartmentDevices.OutfitIcon());
-        }
-      }
-      for row in this.promptDefinitions {
-        if row.Matches(this.focused) {
-          this.AddPromptRow(row.label, row.icon, row.used, row.important);
-          ArrayPush(this.configuredRows, row);
-        }
-      }
-    }
-    let changed = ArraySize(last) != ArraySize(this.hub.choices);
-    let i = 0;
-    while !changed && i < ArraySize(last) {
-      changed = !Equals(last[i].localizedName, this.hub.choices[i].localizedName);
-      i += 1;
-    }
-    if changed {
-      this.cursor = 0;
-      this.RefreshPrompt();
-    }
-  }
-
-  private func AddPromptRow(label: String, icon: TweakDBID, opt used: Bool, opt important: Bool) {
-    let choice: ListChoiceData;
-    choice.localizedName = label;
-    choice.inputActionName = n"None";
-    let record = TweakDBInterface.GetChoiceCaptionIconPartRecord(icon);
-    if IsDefined(record) {
-      InteractionChoiceCaption.AddPartFromRecord(choice.captionParts, record);
-    }
-    ChoiceTypeWrapper.SetType(choice.type, important
-      ? gameinteractionsChoiceType.QuestImportant : gameinteractionsChoiceType.Blueline);
-    if used {
-      ChoiceTypeWrapper.SetType(choice.type, gameinteractionsChoiceType.AlreadyRead);
-    }
-    ArrayPush(this.hub.choices, choice);
-  }
-
-  public func IsApartmentWardrobe(id: EntityID) -> Bool {
-    let game = this.GetGameInstance();
-    let locations = LocationSystem.Get(game);
-    let entity = GameInstance.FindEntityByID(game, id) as GameObject;
-    if !IsDefined(locations) || !IsDefined(entity) {
-      return false;
-    }
-    // WardrobeControllerPS can ask for its actions before the Washroom tick
-    // has populated the bathroom fixture cache, including after a restore.
-    let position = entity.GetWorldPosition();
-    for apartment in [n"H10", n"Northside", n"Japantown", n"Glen", n"CorpoPlaza"] {
-      let fixture = locations.GetApartmentLocation(apartment, n"Wardrobe");
-      if IsDefined(fixture) && Vector4.Distance(position, fixture.position) < 0.75 {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  public func EquipQuickPreset(id: CName) -> Bool {
-    let wardrobe = WardrobeSystem.Get(this.GetGameInstance());
-    let equipped = IsDefined(wardrobe) && wardrobe.EquipApartmentPreset(id);
-    Info("Wardrobe", s"apartment_preset_selection id=\(id) applied=\(equipped)");
-    return equipped;
   }
 
   public func CanOfferSeat() -> Bool = this.toiletsEnabled && !this.HasPendingSeat();
@@ -1151,6 +627,7 @@ public class ApartmentDevices extends ScriptableSystem {
 
   /// CET reports a real outfit change while the scene is still covered.
   /// Getting ready takes longer than putting the previous outfit back on.
+
   public func HoldBathroomForClothing(redressing: Bool) {
     if IsDefined(this.bathroomFade) {
       this.bathroomFade.Hold(this.SeatTime(), redressing ? 0.55 : 1.00);
@@ -1404,90 +881,6 @@ public class ApartmentDevices extends ScriptableSystem {
     this.CoverBathroom();
   }
 
-  protected cb func OnAction(action: ListenerAction, consumer: ListenerActionConsumer) -> Bool {
-    let name = ListenerAction.GetName(action);
-    let type = ListenerAction.GetType(action);
-    let shower = StandaloneShower.Get();
-    if IsDefined(shower) && shower.Active() {
-      if Equals(name, n"back") && Equals(type, gameinputActionType.BUTTON_RELEASED) {
-        shower.Stop(this.GetGameInstance(), false, true);
-        ListenerActionConsumer.Consume(consumer);
-        return true;
-      }
-      if shower.CanLeave() && this.OwnsPromptSelection() && Equals(name, n"ChoiceApply")
-        && Equals(type, gameinputActionType.BUTTON_PRESSED) {
-        shower.RequestLeave(this.GetGameInstance());
-        ListenerActionConsumer.Consume(consumer);
-        return true;
-      }
-      return false;
-    }
-    if IsDefined(this.seatedPlayer) && (Equals(name, n"TXEX_LeaveToilet") || Equals(name, n"back"))
-      && Equals(type, gameinputActionType.BUTTON_RELEASED) {
-      this.RequestStand();
-      ListenerActionConsumer.Consume(consumer);
-      return true;
-    }
-    if this.ShowStandChoice() && this.OwnsPromptSelection() && Equals(name, n"ChoiceApply")
-      && Equals(type, gameinputActionType.BUTTON_PRESSED) {
-      this.RequestStand();
-      ListenerActionConsumer.Consume(consumer);
-      return true;
-    }
-    if !IsDefined(this.focused) || !IsDefined(this.promptPlayer) || this.NativePromptActive() {
-      return false;
-    }
-    let defs = GetAllBlackboardDefs().UIInteractions;
-    let board = this.Board();
-    if !IsDefined(board) {
-      return false;
-    }
-    let raw = FromVariant<DialogChoiceHubs>(board.GetVariant(defs.DialogChoiceHubs));
-    if ArraySize(raw.choiceHubs) > 0 || board.GetInt(defs.ActiveChoiceHubID) != this.hub.id {
-      return false;
-    }
-    if Equals(type, gameinputActionType.BUTTON_PRESSED) && (Equals(name, n"ChoiceScrollDown") || Equals(name, n"ChoiceScrollUp")) {
-      let count = ArraySize(this.hub.choices);
-      if count > 1 {
-        this.cursor = Clamp(this.cursor + (Equals(name, n"ChoiceScrollDown") ? 1 : -1), 0, count - 1);
-        this.RefreshPrompt();
-        ListenerActionConsumer.Consume(consumer);
-        return true;
-      }
-    }
-    if NotEquals(name, n"ChoiceApply") || NotEquals(type, gameinputActionType.BUTTON_PRESSED)
-      || this.FindPrompt(this.promptPlayer) != this.focused {
-      return false;
-    }
-    let configuredIndex = this.cursor - (ArraySize(this.hub.choices) - ArraySize(this.configuredRows));
-    if configuredIndex >= 0 && configuredIndex < ArraySize(this.configuredRows) {
-      this.configuredRows[configuredIndex].Select(this.promptPlayer, this.focused);
-      this.MarkDeviceAction(this.focused);
-      this.BuildPrompt();
-      this.RefreshPrompt();
-    } else if this.focused.kind == 3 {
-      let target = this.FindFlushTarget(this.focused.group);
-      if IsDefined(target) && this.cursor == 1 {
-        let state = target.toilet.GetDevicePS();
-        if IsDefined(state) && state.TXEX_QueueFlush(this.promptPlayer) {
-          this.MarkDeviceAction(this.focused);
-          target.used = true;
-          this.BuildPrompt();
-          this.RefreshPrompt();
-        }
-      } else {
-        this.StartToilet(this.promptPlayer, this.focused.group);
-      }
-    } else {
-      this.redressRequested = this.redressAvailable;
-      if this.redressRequested {
-        this.MarkDeviceAction(this.focused);
-      }
-    }
-    ListenerActionConsumer.Consume(consumer);
-    return true;
-  }
-
   public func ClearSeat(opt leavePlayerInPlace: Bool) {
     if this.shotForToilet {
       this.SetBathroomShot(null, false);
@@ -1526,10 +919,151 @@ public class ApartmentDevices extends ScriptableSystem {
     this.RefreshPrompt();
   }
 
+  public func EnsureNearby(player: ref<PlayerPuppet>, opt debugPrompts: Bool) {
+    let game = this.GetGameInstance();
+    let entities = GameInstance.GetDynamicEntitySystem();
+    let locations = LocationSystem.Get(game);
+    if !IsDefined(locations) || !IsDefined(entities) || !entities.IsReady() || !IsDefined(player) {
+      return;
+    }
+    let sampled = locations.HasApartmentPresenceSample();
+    let apartment = locations.GetCurrentApartment();
+    if sampled && (!this.washroomPresenceReady || NotEquals(apartment, this.washroomApartment)) {
+      Info("Locations", IsNameValid(apartment) ? s"washroom active apartment=\(apartment)" : "washroom standby");
+    }
+    this.washroomPresenceReady = sampled;
+    this.washroomApartment = apartment;
+    if !this.toiletsEnabled && this.HasActiveApartmentWork() {
+      this.toiletsEnabled = this.CheckSeatAssets();
+    }
+    this.ActivateProvider();
+    if this.refreshFixtures && !this.BlocksLocationPrompts() { this.ClearMarkers(); }
+    this.PreparePromptHost(player);
+    let position = player.GetWorldPosition();
+    if this.toiletsEnabled && this.HasActiveApartmentWork() {
+      for fixture in this.fixtures {
+        if Equals(fixture.owner, n"TXEX") && this.AllowsFixtureWork(fixture)
+          && fixture.kind == 3 && Vector4.Distance(position, fixture.position) < 15.0 {
+          this.EnsureSeatMarker(entities, fixture);
+        }
+      }
+      this.TryStartSeat();
+      this.SuspendNativeFlushPrompts();
+    } else {
+      this.RestoreNativeFlushPrompts();
+    }
+    this.TickPromptHost(player, debugPrompts);
+  }
+
+  protected func LoadBuiltInFixtures(locations: ref<LocationSystem>) {
+    for apartment in [n"H10", n"Northside", n"Japantown", n"Glen", n"CorpoPlaza"] {
+      for fixture in locations.ListLocations(n"TXEX", apartment) { ArrayPush(this.fixtures, fixture); }
+    }
+  }
+
+  protected func BlocksLocationPrompts() -> Bool = this.HasPendingSeat() || this.ShowerActive();
+
+  protected func OffersDeviceRows(fixture: ref<LocationInfo>) -> Bool =
+    Equals(fixture.owner, n"TXEX") && (fixture.kind == 4 && this.redressAvailable || fixture.kind == 3 && this.CanOfferSeat());
+
+  protected func IsDeviceFixture(fixture: ref<LocationInfo>) -> Bool =
+    Equals(fixture.owner, n"TXEX") && (fixture.kind == 4 || fixture.kind == 3 && this.toiletsEnabled);
+
+  protected func DeviceMarkerPosition(fixture: ref<LocationInfo>) -> Vector4 {
+    let anchor = fixture.position;
+    if fixture.kind == 3 {
+      anchor += Quaternion.GetForward(fixture.orientation) * 0.60;
+      anchor.Z = fixture.position.Z + 0.68;
+      anchor.W = 1.0;
+    }
+    return anchor;
+  }
+
+  protected func DeviceMarkerIcon(fixture: ref<LocationInfo>) -> TweakDBID =
+    fixture.kind == 3 ? t"TransmogEX.UIIcon.Toilet" : t"TransmogEX.UIIcon.TowelRack";
+
+  protected func AddExitChoice(out hub: ListChoiceHubData) {
+    let stand: ListChoiceData;
+    let showerExit = this.ShowShowerExit();
+    stand.localizedName = showerExit ? "Leave Shower" : "Get up";
+    ChoiceTypeWrapper.SetType(stand.type, gameinteractionsChoiceType.QuestImportant);
+    let icon = TweakDBInterface.GetChoiceCaptionIconPartRecord(showerExit ? t"ChoiceCaptionParts.ShowerIcon" : ApartmentDevices.ToiletIcon());
+    if IsDefined(icon) {
+      InteractionChoiceCaption.AddPartFromRecord(stand.captionParts, icon);
+    }
+    hub.title = showerExit ? "Shower" : "Toilet";
+    hub.activityState = EVisualizerActivityState.Active;
+    hub.choices = [stand];
+  }
+
+  protected func AppendDeviceRows(fixture: ref<LocationInfo>) {
+  if Equals(fixture.owner, n"TXEX") && fixture.kind == 3 && this.CanOfferSeat() {
+    this.hub.title = "Toilet";
+    this.AddPromptRow("Use toilet", ApartmentDevices.ToiletIcon());
+    let target = this.FindFlushTarget(fixture.group);
+    if IsDefined(target) {
+      this.AddPromptRow("Flush", t"ChoiceCaptionParts.UseIcon", target.used);
+    }
+  } else if Equals(fixture.owner, n"TXEX") && fixture.kind == 4 {
+    this.hub.title = "Towel Rack";
+    if this.redressAvailable {
+      this.AddPromptRow("Wear clothes", ApartmentWardrobeChoices.OutfitIcon());
+    }
+  }
+  }
+
+  protected func HandleSceneInput(name: CName, type: gameinputActionType) -> Bool {
+    let shower = StandaloneShower.Get();
+    if IsDefined(shower) && shower.Active() {
+      if Equals(name, n"back") && Equals(type, gameinputActionType.BUTTON_RELEASED) {
+        shower.Stop(this.GetGameInstance(), false, true);
+        return true;
+      }
+      if shower.CanLeave() && this.OwnsPromptSelection() && Equals(name, n"ChoiceApply")
+        && Equals(type, gameinputActionType.BUTTON_PRESSED) {
+        shower.RequestLeave(this.GetGameInstance());
+        return true;
+      }
+      return false;
+    }
+    if IsDefined(this.seatedPlayer) && (Equals(name, n"TXEX_LeaveToilet") || Equals(name, n"back"))
+      && Equals(type, gameinputActionType.BUTTON_RELEASED) {
+      this.RequestStand();
+      return true;
+    }
+    if this.ShowStandChoice() && this.OwnsPromptSelection() && Equals(name, n"ChoiceApply")
+      && Equals(type, gameinputActionType.BUTTON_PRESSED) {
+      this.RequestStand();
+      return true;
+    }
+    return false;
+  }
+
+  protected func ActivateDeviceRow(fixture: ref<LocationInfo>) {
+    if fixture.kind == 3 {
+      let target = this.FindFlushTarget(fixture.group);
+      if IsDefined(target) && this.cursor == 1 {
+        let state = target.toilet.GetDevicePS();
+        if IsDefined(state) && state.TXEX_QueueFlush(this.promptPlayer) {
+          this.MarkDeviceAction(fixture);
+          target.used = true;
+          this.BuildPrompt();
+          this.RefreshPrompt();
+        }
+      } else {
+        this.StartToilet(this.promptPlayer, fixture.group);
+      }
+    } else {
+      this.redressRequested = this.redressAvailable;
+      if this.redressRequested {
+        this.MarkDeviceAction(fixture);
+      }
+    }
+  }
+
   public func Reset() {
     this.washroomPresenceReady = false;
     this.washroomApartment = n"";
-    this.hasExternalFixtures = false;
     if IsDefined(this.bathroomShot) {
       this.bathroomShot.Close(true);
       this.bathroomShot = null;
@@ -1539,29 +1073,16 @@ public class ApartmentDevices extends ScriptableSystem {
     if IsDefined(this.bathroomFade) {
       this.bathroomFade.Close();
     }
-    if IsDefined(this.promptPlayer) {
-      this.promptPlayer.UnregisterInputListener(this);
-    }
-    this.promptPlayer = null;
-    this.focused = null;
-    this.BuildPrompt();
+    this.ResetPromptHost();
     this.redressAvailable = false;
     this.redressRequested = false;
     this.activatedDevice = null;
     this.activatedDeviceUntil = 0.0;
     this.ClearMarkers();
-    this.ClearUseMarkers();
     this.RestoreNativeFlushPrompts();
-    this.nativePromptVisible = false;
-    this.promptRendered = false;
-    ArrayClear(this.fixtures);
-    ArrayClear(this.promptDefinitions);
     this.toiletsEnabled = false;
-    let choices = ApartmentWardrobeChoices.Get();
-    if IsDefined(choices) {
-      choices.Clear(this.GetGameInstance());
-    }
   }
+
 }
 
 @wrapMethod(PlayerPuppet)
@@ -1585,18 +1106,6 @@ protected final func OnTick(timeDelta: Float, stateContext: ref<StateContext>, s
   if IsDefined(devices) {
     devices.ApplySeatAlignment(scriptInterface.executionOwner, stateContext);
   }
-}
-
-@wrapMethod(dialogWidgetGameController)
-protected cb func OnDialogsSelectIndex(index: Int32) -> Bool {
-  let devices = ApartmentDevices.Get(GetGameInstance());
-  return wrappedMethod(IsDefined(devices) && devices.OwnsPromptSelection() ? devices.SelectedPromptIndex() : index);
-}
-
-@wrapMethod(dialogWidgetGameController)
-protected cb func OnDialogsActivateHub(id: Int32) -> Bool {
-  let devices = ApartmentDevices.Get(GetGameInstance());
-  return wrappedMethod(IsDefined(devices) && devices.OwnsPromptSelection() ? devices.FocusedPromptID() : id);
 }
 
 @wrapMethod(ToiletControllerPS)
@@ -1635,86 +1144,3 @@ public func TXEX_QueueFlush(player: ref<PlayerPuppet>) -> Bool {
   return true;
 }
 
-@addField(WardrobeControllerPS)
-private let txexQuickPage: Int32;
-
-@addMethod(WardrobeControllerPS)
-private func TXEX_AppendChoice(out actions: array<ref<DeviceAction>>, player: ref<PlayerPuppet>,
-    kind: Int32, label: String, id: CName, page: Int32) {
-  let action = new TXEX_ApartmentAction();
-  action.clearanceLevel = 2;
-  action.SetUp(this);
-  action.SetExecutor(player);
-  action.SetupChoice(kind, label, id, page);
-  ArrayPush(actions, action);
-}
-
-@wrapMethod(WardrobeControllerPS)
-public func GetActions(out actions: array<ref<DeviceAction>>, context: GetActionsContext) -> Bool {
-  let id = PersistentID.ExtractEntityID(this.GetID());
-  let baseResult = wrappedMethod(actions, context);
-  let game = this.GetGameInstance();
-  let player = GetPlayer(game);
-  let devices = ApartmentDevices.Get(game);
-  if !IsDefined(player) || !IsDefined(devices) || context.processInitiatorObject != player
-    || NotEquals(context.requestType, gamedeviceRequestType.Direct) || player.IsDead() || player.IsInCombat() {
-    return baseResult;
-  }
-  let nativeWardrobe = false;
-  for action in actions {
-    if IsDefined(action as OpenWardrobeUI) {
-      nativeWardrobe = true;
-    }
-  }
-  if !nativeWardrobe || !devices.IsApartmentWardrobe(id) {
-    return baseResult;
-  }
-  let wardrobe = WardrobeSystem.Get(game);
-  let names = devices.QuickPresets();
-  if !IsDefined(wardrobe) || ArraySize(names) == 0 {
-    return baseResult;
-  }
-  let nude = wardrobe.ResolvePresetId(n"TXEX.NUDE");
-  if ArrayRemove(names, nude) {
-    this.TXEX_AppendChoice(actions, player, 4, wardrobe.GetPhysicalWardrobeTitle(nude), nude, 0);
-  }
-  if this.txexQuickPage * 6 >= ArraySize(names) {
-    this.txexQuickPage = 0;
-  }
-  let index = this.txexQuickPage * 6;
-  let stop = index + 6;
-  while index < stop && index < ArraySize(names) {
-    let preset = names[index];
-    this.TXEX_AppendChoice(actions, player, 4, wardrobe.GetPhysicalWardrobeTitle(preset), preset, 0);
-    index += 1;
-  }
-  if this.txexQuickPage > 0 {
-    this.TXEX_AppendChoice(actions, player, 5, "Previous outfits", n"", this.txexQuickPage - 1);
-  }
-  if index < ArraySize(names) {
-    this.TXEX_AppendChoice(actions, player, 5, "More outfits", n"", this.txexQuickPage + 1);
-  }
-  return true;
-}
-
-@addMethod(WardrobeControllerPS)
-public func OnTXEX_ApartmentAction(event: ref<TXEX_ApartmentAction>) -> EntityNotificationType {
-  let game = this.GetGameInstance();
-  let player = GetPlayer(game);
-  let id = PersistentID.ExtractEntityID(this.GetID());
-  let devices = ApartmentDevices.Get(game);
-  if !IsDefined(player) || !IsDefined(devices) || event.GetExecutor() != player || player.IsDead() || player.IsInCombat() {
-    return EntityNotificationType.DoNotNotifyEntity;
-  }
-  if devices.IsApartmentWardrobe(id) {
-    if event.kind == 4 {
-      devices.EquipQuickPreset(event.preset);
-    } else {
-      if event.kind == 5 {
-        this.txexQuickPage = event.page;
-      }
-    }
-  }
-  this.UseNotifier(event);
-  return EntityNotificationType.DoNotNotifyEntity;
-}

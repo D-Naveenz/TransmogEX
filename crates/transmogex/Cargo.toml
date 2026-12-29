@@ -11,7 +11,7 @@ name = "TransmogEX"
 crate-type = ["cdylib", "rlib"]
 
 [features]
-default = ["game"]
+default = ["game", "save-stream-probe"]
 game = ["dep:red4ext-rs"]
 save-stream-probe = ["game"]
 save-recovery = ["save-stream-probe"]

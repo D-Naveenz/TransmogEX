@@ -40,6 +40,7 @@ def main() -> None:
     deploy.add_argument("stage", type=Path)
     deploy.add_argument("game_root", type=Path)
     deploy.add_argument("--rollback", type=Path, required=True)
+    deploy.add_argument("--framework-only", action="store_true", help="Temporarily suspend the installed Washroom runtime")
     restore = commands.add_parser("restore-probe", help="Restore the files replaced for a probe")
     restore.add_argument("rollback", type=Path)
     restore.add_argument("game_root", type=Path)
@@ -53,6 +54,7 @@ def main() -> None:
             output.add_argument("--expected-version")
         else:
             output.add_argument("--debug", action="store_true", help="Accept explicitly selected debug DLLs")
+            output.add_argument("--framework-only", action="store_true", help="Stage TransmogEX alone for a dependency test")
     args = parser.parse_args()
 
     try:
@@ -75,7 +77,7 @@ def main() -> None:
             for backup in deployment.backup_stock(args.game_root):
                 print(backup)
         elif args.command == "deploy-probe":
-            print(deployment.deploy_probe(args.stage, args.game_root, args.rollback))
+            print(deployment.deploy_probe(args.stage, args.game_root, args.rollback, framework_only=args.framework_only))
         elif args.command == "restore-probe":
             deployment.restore_probe(args.rollback, args.game_root)
         else:
@@ -84,6 +86,7 @@ def main() -> None:
             staged = release.stage(
                 args.binaries.resolve(), args.stage_dir, args.wolvenkit,
                 symbols=not getattr(args, "debug", False),
+                framework_only=getattr(args, "framework_only", False),
             )
             if args.command == "package":
                 print(release.package(staged, args.output, expected_version=args.expected_version))

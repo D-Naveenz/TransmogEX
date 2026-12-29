@@ -116,6 +116,7 @@ def add_file(source: Path, destination: Path, claimed: set[str], stage: Path) ->
 
 def stage(
     binaries: Path, destination: Path, wolvenkit: Path, *, symbols: bool = True,
+    framework_only: bool = False,
 ) -> Path:
     """Create a fresh stage and combine the independently owned mod inputs."""
     version()
@@ -123,7 +124,8 @@ def stage(
     if not destination.is_relative_to(ROOT):
         raise ValueError("Keep staging inside the TransmogEX checkout")
     destination.mkdir(parents=True, exist_ok=True)
-    for name in PROJECTS:
+    projects = PROJECTS[:1] if framework_only else PROJECTS
+    for name in projects:
         verify_dll(binaries / f"{name}.dll", symbols=symbols)
 
     final = destination / uuid4().hex
@@ -131,9 +133,9 @@ def stage(
         assembly = Path(scratch)
         game = assembly / "game"
         game.mkdir()
-        cooked = archives.build_assets(wolvenkit, assembly / "archives")
+        cooked = archives.build_assets(wolvenkit, assembly / "archives", framework_only=framework_only)
         claimed = set()
-        for name, archive in zip(PROJECTS, cooked, strict=True):
+        for name, archive in zip(projects, cooked, strict=True):
             mirror = ROOT / "mod" / name
             scripts = ROOT / "reds" / name
             plugin = game / "red4ext" / "plugins" / name

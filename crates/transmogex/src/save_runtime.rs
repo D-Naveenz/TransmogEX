@@ -1,4 +1,4 @@
-//! Optional 2.51 save-stream probe. Only the checked container vtable may be
+//! Read save provenance on the supported 2.51 build. Only the checked container vtable may be
 //! hooked, and only the checked load-stream vtable may supply a save name.
 //! See docs/evidence/2.51-save-stream.md for the executable and MSVC ABI.
 

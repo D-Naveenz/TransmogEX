@@ -100,6 +100,38 @@ class ProbeDeploymentTests(unittest.TestCase):
         self.assertFalse(self.rollback.exists())
         self.assertFalse((self.game / "red4ext/plugins/TransmogEX/TransmogEX.dll").exists())
 
+    def test_moved_washroom_controller_and_camera_are_restored_on_rollback(self):
+        old_controller = self.write(
+            self.game, "red4ext/plugins/TransmogEX/Scripts/Locations/ApartmentDevices.reds", b"old controller",
+        )
+        old_camera = self.write(
+            self.game, "bin/x64/plugins/cyber_engine_tweaks/mods/TransmogEX/bathroom_camera.lua", b"old camera",
+        )
+        washroom_camera = "bin/x64/plugins/cyber_engine_tweaks/mods/ImmersiveWashroom/bathroom_camera.lua"
+        self.write(self.stage, washroom_camera, b"new camera")
+        deployment.deploy_probe(self.stage, self.game, self.rollback)
+        self.assertFalse(old_controller.exists())
+        self.assertFalse(old_camera.exists())
+        self.assertEqual((self.game / washroom_camera).read_bytes(), b"new camera")
+        deployment.restore_probe(self.rollback, self.game)
+        self.assertEqual(old_controller.read_bytes(), b"old controller")
+        self.assertEqual(old_camera.read_bytes(), b"old camera")
+        self.assertFalse((self.game / washroom_camera).exists())
+
+    def test_framework_probe_suspends_owned_washroom_runtime_and_restores_it(self):
+        washroom = "red4ext/plugins/ImmersiveWashroom/ImmersiveWashroom.dll"
+        (self.stage / washroom).unlink()
+        (self.stage / "red4ext/plugins/ImmersiveWashroom/Scripts/Test.reds").unlink()
+        installed = self.write(self.game, washroom, b"installed washroom")
+        settings = self.write(
+            self.game, "bin/x64/plugins/cyber_engine_tweaks/mods/ImmersiveWashroom/settings.json", b"local settings",
+        )
+        deployment.deploy_probe(self.stage, self.game, self.rollback, framework_only=True)
+        self.assertFalse(installed.exists())
+        self.assertEqual(settings.read_bytes(), b"local settings")
+        deployment.restore_probe(self.rollback, self.game)
+        self.assertEqual(installed.read_bytes(), b"installed washroom")
+
     def test_restore_refuses_to_lose_an_edit_made_after_deployment(self):
         deployment.deploy_probe(self.stage, self.game, self.rollback)
         changed = self.write(self.game, "red4ext/plugins/TransmogEX/TransmogEX.dll", b"other build")

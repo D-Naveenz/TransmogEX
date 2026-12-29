@@ -1,6 +1,6 @@
 # TransmogEX
 
-TransmogEX (Transmog Extended) is a Cyberpunk 2077 mod for wardrobe editing and temporary outfit changes during showers and seated toilet interactions.
+TransmogEX (Transmog Extended) extends Equipment-EX with wardrobe editing, temporary outfit rules, and APIs for apartment locations and HUD prompts. The same ZIP includes **Immersive Washroom**, which uses TransmogEX for apartment showers, seated toilets, and towel racks.
 
 The first core feature suppresses V's built-in default underwear when **Nudity Censor** is off. It uses the game's setting and leaves custom garments and the original item records available. The [compatibility notes](https://github.com/D-Naveenz/TransmogEX/blob/master/docs/compatibility.md#default-underwear-removal) track in-game verification by view and mod.
 
@@ -25,7 +25,7 @@ Open **Features** in the TransmogEX CET window to choose a shower preset and tog
 
 **Hide wardrobe in the inventory window** is off by default. Open Inventory again after changing it to refresh the Equipment-EX shortcuts.
 
-At a toilet, choose **Use toilet**, then **Stand Up** or press **Back** to get up. With Immersive Third Person 2.0.1, TransmogEX can keep and reframe an active third-person view during the toilet interaction or a supported shower. Start in third person to use this integration and allow requests for TransmogEX under the camera mod’s API permissions.
+At an apartment toilet, choose **Use toilet**, then **Get up** or press **Back**. For a shower, choose **Take Shower**, then **Leave Shower** to finish and receive Refreshed. The **Keep outfit** settings control whether V restores the prior outfit on exit. The towel rack can restore an outfit that was kept. Immersive Washroom requests a camera lease from Immersive Third Person when its compatibility API is available.
 
 ### Optional bathroom calibration
 
@@ -37,7 +37,7 @@ In the NIF editor, use **Icon Position** to adjust a freestanding prompt and **W
 
 Close Wardrobe, open **Settings** in the TransmogEX CET window, and choose **Prepare for Uninstall**. Make a manual save and wait for **Ready to remove**. Prepare each save you want to keep playing that still has reserved presets.
 
-Exit the game and disable any mods that require TransmogEX. In Vortex, disable TransmogEX and redeploy with Equipment-EX enabled. For manual removal, save a copy of the preset backups, remove the TransmogEX plugin directory, its CET mod directory, `r6/input/TransmogEX.xml`, `r6/tweaks/TransmogEX/TransmogEX.PromptV1.yaml`, and `archive/pc/mod/TransmogEX_Bathroom.archive`, then reinstall Equipment-EX 1.3.3 to restore its stock scripts. Continue from the prepared save.
+Exit the game and disable any mods that require TransmogEX. In Vortex, disable the bundle and redeploy with Equipment-EX enabled. For manual removal, save a copy of the preset backups, then remove the files listed in the deployment guide and reinstall Equipment-EX 1.3.3 to restore its stock scripts. Continue from the prepared save. [Deployment guide](docs/deployment.md)
 
 See the [changelog](CHANGELOG.md) for project changes.
 
