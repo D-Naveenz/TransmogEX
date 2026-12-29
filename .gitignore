@@ -226,4 +226,8 @@ Cargo.lock
 /assets/TransmogEX_Bathroom/packed/
 /assets/TransmogEX_Bathroom/reference/
 /assets/TransmogEX_Bathroom/source/archive/
-/assets/TransmogEX_Bathroom/source/raw
+/assets/TransmogEX_Bathroom/source/raw/**
+!/assets/TransmogEX_Bathroom/source/raw/transmogex/
+!/assets/TransmogEX_Bathroom/source/raw/transmogex/bathroom/
+!/assets/TransmogEX_Bathroom/source/raw/transmogex/bathroom/shower.ent.json
+!/assets/TransmogEX_Bathroom/source/raw/transmogex/bathroom/shower.workspot.json

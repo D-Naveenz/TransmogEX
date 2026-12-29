@@ -119,3 +119,13 @@ expected.update(
     for entry in tree["finalAnimsets"] for handle in entry["loadingHandles"]
 )
 assert checked == expected, "Seat availability must check the currently referenced animation sets"
+
+shower_path = workspot.with_name("shower.workspot.json")
+shower_tree = json.loads(shower_path.read_bytes())["Data"]["RootChunk"]["workspotTree"]["Data"]
+shower_root = shower_tree["rootEntry"]["Data"]
+assert shower_root["loopInfinitely"] == 1
+assert [entry["Data"]["animName"]["$value"] for entry in shower_root["list"]] == [shower_root["idleAnim"]["$value"]]
+assert [tag["$value"] for tag in shower_tree["tags"]["tags"]] == ["TXEX_BathroomShower"]
+assert not shower_tree["initialActions"]
+shower_rigs = {entry["rig"]["DepotPath"]["$value"].split("\\")[-1] for entry in shower_tree["finalAnimsets"]}
+assert shower_rigs == rigs

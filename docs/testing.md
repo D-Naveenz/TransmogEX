@@ -45,7 +45,7 @@ For the presence probe, enter and exit H10, Northside, Japantown, The Glen, and 
 
 For towel restore, enable **Keep outfit after shower** or the equivalent toilet setting, finish the interaction, and check for a retained outfit before using the rack. For Northside, Japantown, and Corpo Plaza, verify the toilet approach, outward turn, seated pose, and exit independently. Note which stage failed if the sequence stops.
 
-At Northside, verify foot placement before the turn and check seated clearance from the upright seat. Use the stock shower prompt at Northside and The Glen and look for the Washroom fade, camera cut, and outfit handling. On exit, confirm the camera and clothing return to the expected state.
+At Northside, verify foot placement before the turn and check seated clearance from the upright seat. At all five stock apartments, select **Take Shower** from its stock-looking row. Check for one entry fade, the configured outfit, V's held pose, water, and the interaction camera. **Leave Shower** should restore control and grant Refreshed once. Repeat with **Back**, quickload, and return to the main menu to verify cleanup and that cancellation does not grant Refreshed. Repeat with **Keep outfit after shower** enabled, then use the towel rack to restore the prior outfit. The logs distinguish the accepted choice, camera readiness, and completion or cancellation.
 
 Scroll through the **Toilet** menu and a **Towel Rack** menu with multiple outfits. Verify that the interaction key or controller glyph appears beside the highlighted row and moves with it.
 

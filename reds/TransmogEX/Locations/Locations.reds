@@ -45,25 +45,23 @@ public class LocationSystem extends ScriptableSystem {
 
   // A stock device can use a different workspot component and origin from
   // its shower's player anchor. Match the streamed instance by NodeRef.
+  public func GetApartmentShowerDevice(apartment: CName) -> EntityID {
+    let shower = this.GetApartmentLocation(apartment, n"Shower");
+    let node = IsDefined(shower) ? shower.node : n"None";
+    if Equals(apartment, n"Glen") {
+      node = n"#dlc6_apart_hey_gle_dvc_shower";
+    }
+    if !IsNameValid(node) { return new EntityID(); }
+    return Cast<EntityID>(ResolveNodeRef(CreateNodeRef(NameToString(node)), Cast<GlobalNodeRef>(GlobalNodeID.GetRoot())));
+  }
+
   public func FindApartmentShowerDevice(id: EntityID) -> ref<LocationInfo> {
     if !EntityID.IsDefined(id) {
       return null;
     }
-    let root = Cast<GlobalNodeRef>(GlobalNodeID.GetRoot());
     for apartment in [n"H10", n"Northside", n"Japantown", n"Glen", n"CorpoPlaza"] {
-      let shower = this.GetApartmentLocation(apartment, n"Shower");
-      if IsDefined(shower) {
-        let node = shower.node;
-        if Equals(apartment, n"Glen") {
-          node = n"#dlc6_apart_hey_gle_dvc_shower";
-        } else {
-          if Equals(apartment, n"CorpoPlaza") {
-            node = n"#dlc6_apart_cct_dtn_dvc_shower";
-          }
-        }
-        if IsNameValid(node) && Cast<EntityID>(ResolveNodeRef(CreateNodeRef(NameToString(node)), root)) == id {
-          return shower;
-        }
+      if this.GetApartmentShowerDevice(apartment) == id {
+        return this.GetApartmentLocation(apartment, n"Shower");
       }
     }
     return null;

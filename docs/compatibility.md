@@ -33,6 +33,8 @@ The feature reads `IsNudityAllowed()` at readiness and main-menu character creat
 
 ## Apartment fixture evidence
 
+The December 29 SDK 1.1.0 probe loaded both DLLs and compiled redscript on game 2.51. The Glen toilet and its camera completed, and presence recovered on quickload. Both loads deferred Wardrobe initialization after the native Saved Games lookup failed. The same run showed the stock shower taking the camera back. The follow-up routes the five free-roam apartment choices to the Washroom and uses the corrected Windows SDK known-folder ID. Runtime verification of the follow-up is pending. [December 29 test and follow-up](evidence/rust-cutover-probe.md#december-29-glen-follow-up)
+
 On 2.51, the H10 doorway test confirmed that `Districts.VApartment` activates the Washroom and that leaving restores the stock flush prompt. The four rental apartments have distinct stock player-channel notifiers in their quest sectors. Their district IDs were verified offline. Live doorway and restore behavior remain pending. [H10 launch evidence](evidence/rust-cutover-probe.md#h10-presence-probe) · [Rental trigger evidence](evidence/rust-cutover-probe.md#rental-apartment-presence-probe)
 
 Interaction Camera uses the game’s stock `MouseX`, `MouseY`, `PhotoMode_MouseMove`, and `PhotoMode_MouseRotation` mappings from the local 2.51 input configuration. TransmogEX registers its actions in Exploration and InteractionActions and only handles them while it owns the bathroom shot. The live workspot still needs verification for mouse delivery, movement isolation, and callback cleanup.

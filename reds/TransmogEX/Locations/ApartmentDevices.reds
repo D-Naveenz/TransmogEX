@@ -253,6 +253,7 @@ public class ApartmentDevices extends ScriptableSystem {
       player.RegisterInputListener(this, n"ChoiceApply");
       player.RegisterInputListener(this, n"ChoiceScrollDown");
       player.RegisterInputListener(this, n"ChoiceScrollUp");
+      player.RegisterInputListener(this, n"back");
     }
     let position = player.GetWorldPosition();
     if this.toiletsEnabled {
@@ -455,7 +456,7 @@ public class ApartmentDevices extends ScriptableSystem {
     let floor: Vector4;
     let facing = this.SeatFacingForFixture(fixture);
     let approach = this.SeatStandingPoint(fixture, facing);
-    if !this.FindSeatFloor(approach, 0.55, floor) || AbsF(floor.Z - fixture.animation.position.Z) > 0.22 {
+    if !this.FindStandingFloor(approach, 0.55, floor) || AbsF(floor.Z - fixture.animation.position.Z) > 0.22 {
       return;
     }
     spec.position = fixture.animation.position;
@@ -503,7 +504,7 @@ public class ApartmentDevices extends ScriptableSystem {
   private static func NorthsideStandingPoint() -> Vector4 =
     new Vector4(-1506.4128, 2226.7417, 22.2000, 1.0);
 
-  private func FindSeatFloor(position: Vector4, distance: Float, out floor: Vector4) -> Bool {
+  public func FindStandingFloor(position: Vector4, distance: Float, out floor: Vector4) -> Bool {
     let spatial = GameInstance.GetSpatialQueriesSystem(this.GetGameInstance());
     let trace: TraceResult;
     let start = position + new Vector4(0.0, 0.0, 0.18, 0.0);
@@ -597,24 +598,46 @@ public class ApartmentDevices extends ScriptableSystem {
 
   private func ShowStandChoice() -> Bool = this.sitConfirmed && !this.exitRequested && IsDefined(this.seatedPlayer);
 
+  private func ShowShowerExit() -> Bool {
+    let shower = StandaloneShower.Get();
+    return IsDefined(shower) && shower.CanLeave();
+  }
+
+  public func GetStandaloneShower() -> ref<StandaloneShower> = StandaloneShower.Get();
+
+  private func ShowerActive() -> Bool {
+    let shower = StandaloneShower.Get();
+    return IsDefined(shower) && shower.Active();
+  }
+
+  private func OwnsExitChoice() -> Bool = this.ShowStandChoice() || this.ShowShowerExit();
+
+  public func RefreshShowerPrompt() {
+    // Retain the normal TransmogEX hub routing and leave row input selection.
+    this.hub.id = -72031;
+    this.cursor = 0;
+    this.RefreshPrompt();
+  }
+
   public func RenderPrompt(data: DialogChoiceHubs) -> DialogChoiceHubs {
-    let standing = this.ShowStandChoice();
-    if this.HasPendingSeat() {
+    let standing = this.OwnsExitChoice();
+    if this.HasPendingSeat() || this.ShowerActive() {
       ArrayClear(data.choiceHubs);
     }
     this.promptRendered = standing || ArraySize(data.choiceHubs) == 0 && !this.NativePromptActive()
-      && IsDefined(this.focused) && ArraySize(this.hub.choices) > 0;
+      && !this.ShowerActive() && IsDefined(this.focused) && ArraySize(this.hub.choices) > 0;
     if this.promptRendered {
       let hub = this.hub;
       if standing {
         let stand: ListChoiceData;
-        stand.localizedName = "Get up";
+        let showerExit = this.ShowShowerExit();
+        stand.localizedName = showerExit ? "Leave Shower" : "Get up";
         ChoiceTypeWrapper.SetType(stand.type, gameinteractionsChoiceType.QuestImportant);
-        let icon = TweakDBInterface.GetChoiceCaptionIconPartRecord(ApartmentDevices.ToiletIcon());
+        let icon = TweakDBInterface.GetChoiceCaptionIconPartRecord(showerExit ? t"ChoiceCaptionParts.ShowerIcon" : ApartmentDevices.ToiletIcon());
         if IsDefined(icon) {
           InteractionChoiceCaption.AddPartFromRecord(stand.captionParts, icon);
         }
-        hub.title = "Toilet";
+        hub.title = showerExit ? "Shower" : "Toilet";
         hub.activityState = EVisualizerActivityState.Active;
         hub.choices = [stand];
       }
@@ -638,7 +661,7 @@ public class ApartmentDevices extends ScriptableSystem {
     let defs = GetAllBlackboardDefs().UIInteractions;
     let key = defs.ActiveChoiceHubID;
     let ownsHub = ArraySize(data.choiceHubs) == 1 && data.choiceHubs[0].id == this.hub.id
-      && (IsDefined(this.focused) || this.ShowStandChoice());
+      && (IsDefined(this.focused) || this.OwnsExitChoice());
     let active = board.GetInt(key);
     if ownsHub {
       if active != this.hub.id {
@@ -676,7 +699,7 @@ public class ApartmentDevices extends ScriptableSystem {
   }
 
   private func RecoverPromptFocus() {
-    let standing = this.ShowStandChoice();
+    let standing = this.OwnsExitChoice();
     if !standing && (!IsDefined(this.focused) || ArraySize(this.hub.choices) == 0 || this.NativePromptActive()) {
       return;
     }
@@ -701,7 +724,7 @@ public class ApartmentDevices extends ScriptableSystem {
       return false;
     }
     let defs = GetAllBlackboardDefs().UIInteractions;
-    if this.ShowStandChoice() {
+    if this.OwnsExitChoice() {
       return board.GetInt(defs.ActiveChoiceHubID) == this.hub.id;
     }
     if !IsDefined(this.focused) || this.NativePromptActive() {
@@ -725,8 +748,9 @@ public class ApartmentDevices extends ScriptableSystem {
   }
 
   private func FindPrompt(player: ref<PlayerPuppet>) -> ref<LocationInfo> {
+    let shower = StandaloneShower.Get();
     if !this.HasActiveApartmentWork() && !this.hasExternalFixtures
-      || player.IsDead() || player.IsInCombat() || this.HasPendingSeat()
+      || player.IsDead() || player.IsInCombat() || this.HasPendingSeat() || IsDefined(shower) && shower.Active()
       || GameInstance.GetWorkspotSystem(this.GetGameInstance()).IsActorInWorkspot(player) {
       return null;
     }
@@ -873,7 +897,7 @@ public class ApartmentDevices extends ScriptableSystem {
     }
     let standing = player.GetWorldPosition();
     let floor: Vector4;
-    if !this.FindSeatFloor(standing, 0.40, floor) {
+    if !this.FindStandingFloor(standing, 0.40, floor) {
       Info("Toilet", NameToString(apartment) + " seat selection declined because V has no floor beneath them");
       return;
     }
@@ -909,7 +933,6 @@ public class ApartmentDevices extends ScriptableSystem {
     this.cursor = 0;
     this.BuildPrompt();
     player.RegisterInputListener(this, n"TXEX_LeaveToilet");
-    player.RegisterInputListener(this, n"back");
     let fixturePosition = fixture.position;
     let prompt = fixture.prompt.position;
     this.TraceSeat(s"requested; fixture (\(fixturePosition.X), \(fixturePosition.Y), \(fixturePosition.Z)), prompt (\(prompt.X), \(prompt.Y), \(prompt.Z))");
@@ -993,7 +1016,7 @@ public class ApartmentDevices extends ScriptableSystem {
       : device.GetWorldPosition() + Quaternion.GetForward(facing) * ApartmentDevices.SeatStandDistance();
     approach.W = 1.0;
     let floor: Vector4;
-    if !this.FindSeatFloor(approach, 0.55, floor) || AbsF(floor.Z - (this.seatReturnPosition.Z - 0.08)) > 0.16 {
+    if !this.FindStandingFloor(approach, 0.55, floor) || AbsF(floor.Z - (this.seatReturnPosition.Z - 0.08)) > 0.16 {
       this.TraceSeat(s"approach has no matching floor at (\(approach.X), \(approach.Y), \(approach.Z))");
       return false;
     }
@@ -1111,6 +1134,8 @@ public class ApartmentDevices extends ScriptableSystem {
   public func BathroomCovered() -> Bool = !IsDefined(this.bathroomFade) || this.bathroomFade.Covered();
 
   public func BathroomViewReady() -> Bool = IsDefined(this.bathroomShot) && this.bathroomShot.Ready();
+
+  public func BathroomViewFailed() -> Bool = IsDefined(this.bathroomShot) && this.bathroomShot.Failed();
 
   public func TickBathroomFade() {
     if IsDefined(this.bathroomFade) {
@@ -1311,7 +1336,7 @@ public class ApartmentDevices extends ScriptableSystem {
       let goal = this.seatApproach + forward * distance;
       goal.W = 1.0;
       let floor: Vector4;
-      if this.FindSeatFloor(goal, 0.40, floor) && AbsF(floor.Z - this.seatFloor) <= 0.13
+      if this.FindStandingFloor(goal, 0.40, floor) && AbsF(floor.Z - this.seatFloor) <= 0.13
         && this.SeatPathClear(position, floor, Quaternion.GetRight(this.seatFacing)) {
         this.seatDepartureTarget = floor;
         this.seatDepartureUntil = now + Vector4.Distance(position, floor) / 1.15 + 0.20;
@@ -1350,6 +1375,21 @@ public class ApartmentDevices extends ScriptableSystem {
   protected cb func OnAction(action: ListenerAction, consumer: ListenerActionConsumer) -> Bool {
     let name = ListenerAction.GetName(action);
     let type = ListenerAction.GetType(action);
+    let shower = StandaloneShower.Get();
+    if IsDefined(shower) && shower.Active() {
+      if Equals(name, n"back") && Equals(type, gameinputActionType.BUTTON_RELEASED) {
+        shower.Stop(this.GetGameInstance(), false, true);
+        ListenerActionConsumer.Consume(consumer);
+        return true;
+      }
+      if shower.CanLeave() && this.OwnsPromptSelection() && Equals(name, n"ChoiceApply")
+        && Equals(type, gameinputActionType.BUTTON_PRESSED) {
+        shower.Stop(this.GetGameInstance(), true, true);
+        ListenerActionConsumer.Consume(consumer);
+        return true;
+      }
+      return false;
+    }
     if IsDefined(this.seatedPlayer) && (Equals(name, n"TXEX_LeaveToilet") || Equals(name, n"back"))
       && Equals(type, gameinputActionType.BUTTON_RELEASED) {
       this.RequestStand();
@@ -1437,6 +1477,7 @@ public class ApartmentDevices extends ScriptableSystem {
         this.promptPlayer.RegisterInputListener(this, n"ChoiceApply");
         this.promptPlayer.RegisterInputListener(this, n"ChoiceScrollDown");
         this.promptPlayer.RegisterInputListener(this, n"ChoiceScrollUp");
+        this.promptPlayer.RegisterInputListener(this, n"back");
       }
     }
     this.seatStarted = false;
@@ -1493,6 +1534,10 @@ protected cb func OnWorkspotStartedEvent(event: ref<WorkspotStartedEvent>) -> Bo
   let devices = ApartmentDevices.Get(this.GetGame());
   if IsDefined(devices) {
     devices.OnSeatWorkspotStarted(this, event);
+  }
+  let shower = StandaloneShower.Get();
+  if IsDefined(shower) {
+    shower.AcknowledgePose(this, event);
   }
   return result;
 }

@@ -14,7 +14,7 @@ local choiceBoard, choiceKey, choiceHandle, choiceProxy
 local playerSession, immersiveSession, pendingImmersive, refreshPlayer
 local storyFixture, showcaseActor, showcaseSeen
 local seatHandle, seatWatch, seatRevealAt
-local showerFade
+local showerHandle
 
 local showerEntries = {
     elm_shower_stand1 = { elm_shower_stand1 = true },
@@ -109,17 +109,7 @@ local function onChoice(value)
     for _, part in ipairs(attempted.choice.captionParts.parts) do
         if part:IsA("gameinteractionsChoiceCaptionIconPart") and IsDefined(part.iconRecord)
             and part.iconRecord:GetID() == showerIcon then
-            local player, devices = Game.GetPlayer(), locations.devices()
-            local nearby = IsDefined(player) and apartmentShowerAt(player)
             if not playerSession then choiceExpiry = clock + 8 end
-            if not nearby or not IsDefined(devices) then return end
-            if showerFade and playerSession then
-                showerFade.phase, showerFade.untilTime = "leaving", clock + 3.0
-                devices:CoverBathroom()
-            elseif not showerFade then
-                showerFade = { phase = "requested", untilTime = clock + 2.2 }
-                devices:CoverBathroom()
-            end
             return
         end
     end
@@ -187,50 +177,9 @@ end
 local function updatePlayer(player, bridge, workspots)
     bindChoice()
     local kind, source, priority, apartment = playerInteraction(player, bridge, workspots)
-    local devices = locations.devices()
     local key = actorKey(player)
-    local shower = apartment ~= nil
     local fixture = apartment or kind and locations.nearest(kind == clothing.Shower and 2 or 3, player:GetWorldPosition(), 2, 1)
-    if IsDefined(devices) then
-        if shower and not showerFade then
-            showerFade = { phase = "entering", untilTime = clock + 2.2 }
-            devices:CoverBathroom()
-            print("[TransmogEX] Interaction Camera entry at " .. locations.identity(apartment))
-        elseif shower and showerFade.phase == "requested" then
-            showerFade.phase, showerFade.untilTime = "entering", clock + 2.2
-            print("[TransmogEX] Interaction Camera entry at " .. locations.identity(apartment))
-        elseif not shower and showerFade and showerFade.phase ~= "leaving" and showerFade.phase ~= "requested" then
-            showerFade.phase, showerFade.untilTime = "leaving", clock + 3.0
-            devices:CoverBathroom()
-        end
-        if showerFade then
-            if showerFade.phase == "requested" then
-                if clock < showerFade.untilTime then return end
-                showerFade = nil
-                devices:RevealBathroom()
-            elseif showerFade.phase == "entering" then
-                if not devices:BathroomCovered() and clock < showerFade.untilTime then return end
-                if devices:BathroomViewReady() or clock >= showerFade.untilTime then
-                    showerFade.phase = "using"
-                    devices:RevealBathroom()
-                end
-            elseif showerFade.phase == "leaving" then
-                if not devices:BathroomCovered() and clock < showerFade.untilTime then return end
-                camera.update(devices, nil, false)
-                local inWorkspot = workspots:IsActorInWorkspot(player)
-                if inWorkspot and clock < showerFade.untilTime then return end
-                if playerSession then
-                    clothing.finish(playerSession.handle, not inWorkspot and not player:IsDead())
-                    playerSession = nil
-                end
-                choiceExpiry = 0
-                showerFade = nil
-                devices:RevealBathroom()
-            end
-        end
-    end
-    camera.coordinate(shower or showerFade ~= nil, clock)
-    camera.update(devices, shower and player or nil, false)
+    camera.coordinate(false)
     local identity = locations.identity(fixture) or source
     if playerSession then
         local current = key == playerSession.actor and clothing.isActive(playerSession.handle)
@@ -269,9 +218,34 @@ function M.watchToilet()
 end
 
 function M.frameCamera()
-    camera.frame()
     local devices = locations.devices()
-    if IsDefined(devices) then devices:TickBathroomFade() end
+    if not IsDefined(devices) then return end
+    devices:TickBathroomFade()
+    local shower = devices:GetStandaloneShower()
+    if IsDefined(shower) and shower:CanLeave() then devices:TickBathroomShot() end
+end
+
+-- The mod-owned scene supplies the exact fixture and completion result.
+-- Clothing is still owned by the TransmogEX interaction API and optional.
+local function updateStandaloneShower(devices, player)
+    if not IsDefined(devices) then return false end
+    local shower = devices:GetStandaloneShower()
+    if not IsDefined(shower) then return false end
+    shower:Tick(player)
+    if not shower:Active() then
+        if showerHandle and showerHandle > 0 then clothing.finish(showerHandle, shower:Completed()) end
+        showerHandle = nil
+        return false
+    end
+    if playerSession then clothing.finish(playerSession.handle); playerSession = nil end
+    choiceExpiry = 0
+    camera.coordinate(true, clock)
+    if shower:NeedsClothing(player:GetGame()) then
+        local identity = Game.NameToString(shower:Apartment()) .. ".Shower"
+        showerHandle = clothing.begin(player, clothing.Shower, identity, 40)
+        shower:ConfirmClothing()
+    end
+    return true
 end
 
 local function updateApartmentDevices(player, debugPrompts)
@@ -313,7 +287,7 @@ function M.reset()
     playerSession, immersiveSession, pendingImmersive, refreshPlayer = nil, nil, nil, nil
     storyFixture, showcaseActor, showcaseSeen = nil, nil, nil
     seatHandle, seatWatch, seatRevealAt = nil, nil, nil
-    showerFade = nil
+    showerHandle = nil
     locations.reset()
     choiceExpiry = 0
     showerWorkspotActor, showerWorkspotFixture = nil, nil
@@ -341,6 +315,7 @@ function M.update(elapsed, player, bridge, debugPrompts)
     end
     clothing.check()
     if updateApartmentDevices(player, debugPrompts) then return end
+    if updateStandaloneShower(locations.devices(), player) then return end
     updateImmersive(workspots)
     updatePlayer(player, bridge, workspots)
 end
@@ -356,7 +331,7 @@ function M.install()
         if IsDefined(actor) and actorKey(actor) == showerWorkspotActor then
             showerWorkspotActor, showerWorkspotFixture = nil, nil
         end
-        if not showerFade and playerSession and playerSession.source == "ShowerChoice" and actorKey(actor) == playerSession.actor then
+        if playerSession and playerSession.source == "ShowerChoice" and actorKey(actor) == playerSession.actor then
             clothing.finish(playerSession.handle, true)
             playerSession = nil
             choiceExpiry = 0

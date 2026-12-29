@@ -3,12 +3,9 @@
 //! See docs/evidence/2.51-save-stream.md for the executable and MSVC ABI.
 
 use std::{
-    ffi::{OsString, c_void},
+    ffi::c_void,
     mem::{MaybeUninit, size_of},
-    os::windows::ffi::OsStringExt,
-    path::PathBuf,
     ptr::{self, null_mut},
-    slice,
     sync::{
         Mutex,
         atomic::{AtomicPtr, AtomicUsize, Ordering},
@@ -25,6 +22,7 @@ use crate::{
     plugin::Framework,
     preset_backup,
     save_source::{SaveSource, parse_save_slot},
+    saved_games::saved_games,
 };
 
 const CONTAINER_VTABLE: usize = 0x47B22B0;
@@ -53,34 +51,10 @@ struct Page {
     kind: u32,
 }
 
-#[repr(C)]
-struct Guid(u32, u16, u16, [u8; 8]);
-const SAVED_GAMES: Guid = Guid(
-    0x4C5C32FF,
-    0xBB9D,
-    0x43B0,
-    [0xBF, 0x7D, 0x6A, 0x32, 0x27, 0xF5, 0x0A, 0x40],
-);
-
 #[link(name = "kernel32")]
 unsafe extern "system" {
     fn GetModuleHandleW(name: *const u16) -> *mut c_void;
     fn VirtualQuery(address: *const c_void, page: *mut Page, length: usize) -> usize;
-}
-
-#[link(name = "shell32")]
-unsafe extern "system" {
-    fn SHGetKnownFolderPath(
-        folder: *const Guid,
-        flags: u32,
-        token: *mut c_void,
-        path: *mut *mut u16,
-    ) -> i32;
-}
-
-#[link(name = "ole32")]
-unsafe extern "system" {
-    fn CoTaskMemFree(pointer: *mut c_void);
 }
 
 pub(crate) fn install(handle: PluginHandle, sdk: &Sdk) {
@@ -137,27 +111,6 @@ pub(crate) fn install(handle: PluginHandle, sdk: &Sdk) {
         }
         env.error("preset_source phase=hook installed=0 reason=attach_failed");
     }
-}
-
-fn saved_games() -> Option<PathBuf> {
-    let mut directory = null_mut();
-    let status = unsafe { SHGetKnownFolderPath(&SAVED_GAMES, 0, null_mut(), &mut directory) };
-    let path = if status >= 0 && !directory.is_null() {
-        let mut length = 0;
-        // SHGetKnownFolderPath owns this NUL-terminated buffer until CoTaskMemFree.
-        unsafe {
-            while directory.add(length).read() != 0 {
-                length += 1;
-            }
-            Some(PathBuf::from(OsString::from_wide(slice::from_raw_parts(
-                directory, length,
-            ))))
-        }
-    } else {
-        None
-    };
-    unsafe { CoTaskMemFree(directory.cast()) };
-    path
 }
 
 /// # Safety

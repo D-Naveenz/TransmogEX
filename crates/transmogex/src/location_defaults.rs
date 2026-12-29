@@ -200,6 +200,11 @@ pub(super) fn fixtures() -> Vec<Location> {
             orientation: fixture.orientation,
         };
         fixture.animation = fixture.prompt;
+        if fixture.kind == 2 {
+            // The authored world anchor is at floor height. Several streamed
+            // shower entities use a nozzle or mesh origin well above V's feet.
+            fixture.animation.source = 2;
+        }
         if fixture.kind == 4 {
             let position = match fixture.group.as_str() {
                 "H10" => [-1381.50, 1275.73, 124.05],

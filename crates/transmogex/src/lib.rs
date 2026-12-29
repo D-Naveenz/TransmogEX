@@ -30,3 +30,5 @@ mod preset_backup;
 mod preset_bindings;
 #[cfg(all(windows, feature = "save-stream-probe", not(test)))]
 mod save_runtime;
+#[cfg(all(windows, any(feature = "save-stream-probe", test)))]
+mod saved_games;
