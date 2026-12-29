@@ -8,7 +8,6 @@ The uv project lives in `tools/`. Its `transmogex` command loads `src.cli` from 
 
 ```powershell
 git submodule update --init --recursive vendor/red4ext-rs
-./infrastructure/ci/Initialize-Red4ext.ps1
 uv sync --project tools --locked
 uv run --project tools --locked transmogex check
 uv run --project tools --locked transmogex build --profile release
@@ -21,7 +20,7 @@ The workspace builds `TransmogEX.dll` and `ImmersiveWashroom.dll`. The stage mer
 
 ## Test runner and bindings
 
-Cargo builds both first-party DLLs from Rust. MSVC, CMake, and libclang build and bind the C++ SDK inside the `red4ext-rs` dependency. Run `Initialize-Red4ext.ps1` after initializing the submodules. It selects the pinned 2.51 SDK revision and applies the tracked binding fixes. CI runs the same setup. Rerun it if a recursive submodule update resets the nested SDK to the fork's older revision.
+Cargo builds both first-party DLLs from Rust. MSVC, CMake, and libclang build and bind the C++ SDK inside the `red4ext-rs` dependency. A recursive submodule checkout supplies the fork's Rust bindings and the pinned 2.51 SDK. CI uses the same submodule revisions.
 
 The CMake preset runs the same workspace checks through CTest without building a separate plugin.
 

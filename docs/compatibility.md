@@ -7,7 +7,7 @@ TransmogEX targets Cyberpunk 2077 2.51, executable version `3.0.88.65183`, and E
 | Component | Version or interface | Evidence |
 | --- | --- | --- |
 | Cyberpunk 2077 | 2.51, executable `3.0.88.65183` | Fixed numeric file version and the December 17 20:54 RED4ext log. |
-| RED4ext | 1.32.1, loader API v1 | The same loader log. The plugin registers its adjacent `Scripts/` directory through the loader script API. |
+| RED4ext | 1.32.1 prerelease baseline, 1.32.3 observed locally, loader API v1 | The December 28 16:24 loader log reports 1.32.3 and game 2.51. The plugin registers its adjacent `Scripts/` directory through the loader script API. |
 | RED4ext SDK | 1.1.0, `f9b8e142ef2c151025190fa0ab8210f3d94429bc` | Includes the 2.51 runtime constant. Native callbacks receive `const rtti::IType*` for the return type. |
 | Equipment-EX | 1.3.3 | Installed scripts and the two pinned stock hashes in the development backup command. The patched bridge uses `OutfitSystem` and delegates its left Wardrobe panel to TransmogEX. |
 | redscript | 0.5.32 | Copied installed compiler. Stock and patched 2.51 stacks compiled offline with the public API consumers. |
@@ -23,7 +23,7 @@ Resolve `OutfitSystem.GetInstance(game)` after `Session/Ready`. `GetOutfits()`, 
 
 ## Rust cutover
 
-The workspace uses the `red4ext-rs` fork at `6f3141eae55d` with a tracked binding patch. The setup script selects SDK `f9b8e142` because the published fork revision still pins the SDK used for 2.50. Both DLLs use Rust VM callbacks on Windows x64. The patch includes named `out` argument decoding, fallible CName lookup, and length-aware engine string access. The December 27 probe verified earlier DLLs and live script compilation. With Codeware 1.23.0, Wardrobe detach arrived about a second after `Session/BeforeEnd` on both tested exit routes, so Wardrobe keeps the earlier callback. [Rust cutover evidence](evidence/rust-cutover-probe.md#first-party-rust-cutover) · [Probe launch evidence](evidence/rust-cutover-probe.md#runtime-verification)
+The workspace pins the `red4ext-rs` fork at `b2b6de67576b` and its nested SDK at `f9b8e142`. The fork supplies the 2.51 VM callback signature, named `out` argument decoding, fallible CName lookup, and length-aware engine string access. The December 27 probe verified earlier DLLs and live script compilation. With Codeware 1.23.0, Wardrobe detach arrived about a second after `Session/BeforeEnd` on both tested exit routes, so Wardrobe keeps the earlier callback. [SDK 2.51 verification](evidence/rust-cutover-probe.md#sdk-110-for-game-251) · [Probe launch evidence](evidence/rust-cutover-probe.md#runtime-verification)
 
 Installed ArchiveXL 1.29.4 logged the successful mount of `red4ext/plugins/mod_settings/ModSettings.archive` on December 26, 2026. TransmogEX's own attempt to register adjacent archives on December 27 hit a missing engine string-constructor address in the pinned Rust SDK. The current stage uses `archive/pc/mod/` for both archives. [Probe launch evidence](evidence/rust-cutover-probe.md#runtime-verification) · [ArchiveXL registration support](https://github.com/psiberx/cp2077-archive-xl/blob/v1.29.4/support/red4ext/ArchiveXL.hpp)
 
