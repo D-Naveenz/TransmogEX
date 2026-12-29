@@ -33,6 +33,10 @@ The feature reads `IsNudityAllowed()` at readiness and main-menu character creat
 
 ## Apartment fixture evidence
 
+The December 29 21:15 probe confirmed Wardrobe migration on 2.51. The Glen standalone shower accepted both choices and entered the fade, then rejected the camera because the active view was far from the fixture. The revised camera handoff needs a live retest. [Glen shower camera](evidence/rust-cutover-probe.md#december-29-glen-shower-camera)
+
+The December 29 21:07 probe confirmed the corrected save-path lookup on 2.51. The wardrobe still deferred migration because the verified fingerprint was withheld when recovery was disabled. That gate now applies only to mixed-catalog recovery. The same launch recorded a CET argument error during shower entry and a native population-pooling crash. Causation for the native crash is unresolved. [December 29 follow-up](evidence/rust-cutover-probe.md#december-29-glen-follow-up)
+
 The December 29 SDK 1.1.0 probe loaded both DLLs and compiled redscript on game 2.51. The Glen toilet and its camera completed, and presence recovered on quickload. Both loads deferred Wardrobe initialization after the native Saved Games lookup failed. The same run showed the stock shower taking the camera back. The follow-up routes the five free-roam apartment choices to the Washroom and uses the corrected Windows SDK known-folder ID. Runtime verification of the follow-up is pending. [December 29 test and follow-up](evidence/rust-cutover-probe.md#december-29-glen-follow-up)
 
 On 2.51, the H10 doorway test confirmed that `Districts.VApartment` activates the Washroom and that leaving restores the stock flush prompt. The four rental apartments have distinct stock player-channel notifiers in their quest sectors. Their district IDs were verified offline. Live doorway and restore behavior remain pending. [H10 launch evidence](evidence/rust-cutover-probe.md#h10-presence-probe) · [Rental trigger evidence](evidence/rust-cutover-probe.md#rental-apartment-presence-probe)

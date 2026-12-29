@@ -166,6 +166,9 @@ fn prepare(operation: Operation, backup_original: bool) -> bool {
 }
 
 fn recover(linked: CName) -> bool {
+    if !cfg!(feature = "save-recovery") {
+        return false;
+    }
     TX.with_borrow_mut(|tx| {
         let (Some(key), Some(cache)) = (tx.fingerprint.clone(), cache()) else {
             return false;
@@ -400,6 +403,9 @@ pub(crate) extern "C" fn register() {
         }),
         method!(c"TXEX_HasPresetSource", Some("Bool"), bool, (), {
             TX.with_borrow(|tx| tx.fingerprint.is_some())
+        }),
+        method!(c"TXEX_IsPresetRecoveryEnabled", Some("Bool"), bool, (), {
+            cfg!(feature = "save-recovery")
         }),
         method!(c"TXEX_ClassifyPresetLoad", Some("Int32"), i32, (
             input stock: i32 => "Int32", c"stock"; input saved: i32 => "Int32", c"saved"; input matches: bool => "Bool", c"matches";

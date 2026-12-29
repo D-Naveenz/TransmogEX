@@ -30,7 +30,7 @@ private class BathroomShot {
   private let viewConfirmed: Bool;
   private let declined: Bool;
   private let reclaimed: Bool;
-  private let seatHandoffUntil: Float;
+  private let poseHandoffUntil: Float;
   private let initialForward: Vector4;
   private let initialPitch: Float;
   private let yaw: Float;
@@ -44,8 +44,8 @@ private class BathroomShot {
   private let loggedInput: Bool;
   private let loggedObstruction: Bool;
 
-  public func Update(player: ref<PlayerPuppet>, enabled: Bool, toilet: Bool, opt seatRoot: Vector4, opt seatFacing: Quaternion,
-    opt seatStarted: Bool, opt seatConfirmed: Bool) {
+  public func Update(player: ref<PlayerPuppet>, enabled: Bool, toilet: Bool, opt poseRoot: Vector4, opt poseFacing: Quaternion,
+    opt poseRequested: Bool, opt poseSettled: Bool) {
     if !enabled || !IsDefined(player) || player.IsDead() || player.IsInCombat() {
       this.Close(false);
       this.declined = false;
@@ -62,7 +62,7 @@ private class BathroomShot {
       this.Close(true);
     }
     this.game = player.GetGame();
-    let target = (toilet ? seatRoot : player.GetWorldPosition()) + new Vector4(0.0, 0.0, toilet ? 1.08 : 1.30, 0.0);
+    let target = poseRoot + new Vector4(0.0, 0.0, toilet ? 1.08 : 1.30, 0.0);
     let now = this.Now();
     let active: Transform;
     if !GameInstance.GetCameraSystem(this.game).GetActiveCameraWorldTransform(active) {
@@ -72,7 +72,7 @@ private class BathroomShot {
     let activePosition = Transform.GetPosition(active);
     let entities = GameInstance.GetDynamicEntitySystem();
     if !EntityID.IsDefined(this.entityID) {
-      let forward = toilet ? Quaternion.GetForward(seatFacing) : player.GetWorldForward();
+      let forward = Quaternion.GetForward(poseFacing);
       forward.Z = 0.0;
       forward.W = 0.0;
       this.viewHeading = Vector4.Length(forward) > 0.05 ? Vector4.Normalize(forward) : player.GetWorldForward();
@@ -104,8 +104,8 @@ private class BathroomShot {
       }
     }
     if this.running {
-      if toilet && seatStarted && this.seatHandoffUntil == 0.0 {
-        this.seatHandoffUntil = now + 1.0;
+      if poseRequested && this.poseHandoffUntil == 0.0 {
+        this.poseHandoffUntil = now + 1.0;
         this.visibleAfter = now;
       }
       let componentPosition = Matrix.GetTranslation(this.camera.GetLocalToWorld());
@@ -117,10 +117,10 @@ private class BathroomShot {
           this.RefreshBody();
           Info("BathroomCamera", "interaction view confirmed");
         }
-        if !toilet || seatConfirmed {
+        if poseSettled {
           this.ShowHints();
         }
-      } else if now < this.seatHandoffUntil {
+      } else if now < this.poseHandoffUntil {
         this.viewConfirmed = false;
         this.RemoveControls();
         if now >= this.visibleAfter {
@@ -129,16 +129,16 @@ private class BathroomShot {
           this.camera.Deactivate(0.0, false);
           this.camera.Activate(0.0, true);
           this.visibleAfter = now + 0.18;
-          Info("BathroomCamera", "reasserting the front view after toilet workspot camera takeover");
+          Info("BathroomCamera", "reasserting the interaction view after workspot camera takeover");
         }
       } else if now >= this.visibleAfter {
-        if this.seatHandoffUntil == 0.0 && !this.reclaimed && !this.viewConfirmed {
+        if this.poseHandoffUntil == 0.0 && !this.reclaimed && !this.viewConfirmed {
           this.reclaimed = true;
           this.camera.Activate(0.0, true);
           this.visibleAfter = now + 0.35;
           Info("BathroomCamera", "retrying the interaction camera cut");
         } else {
-          this.Decline(s"view mismatch; active (\(activePosition.X), \(activePosition.Y), \(activePosition.Z)), component (\(componentPosition.X), \(componentPosition.Y), \(componentPosition.Z))");
+          this.Decline(s"view mismatch; active (\(activePosition.X), \(activePosition.Y), \(activePosition.Z)), component (\(componentPosition.X), \(componentPosition.Y), \(componentPosition.Z)), origin (\(this.origin.X), \(this.origin.Y), \(this.origin.Z)), target (\(this.aimPoint.X), \(this.aimPoint.Y), \(this.aimPoint.Z))");
         }
       }
       return;
@@ -169,7 +169,7 @@ private class BathroomShot {
     this.initialForward = Vector4.Normalize(new Vector4(direction.X, direction.Y, 0.0, 0.0));
     this.initialPitch = AsinF(ClampF(direction.Z, -1.0, 1.0));
     this.reclaimed = false;
-    this.seatHandoffUntil = 0.0;
+    this.poseHandoffUntil = 0.0;
     this.yaw = 0.0;
     this.pitch = this.initialPitch;
     this.ApplyShot(position, direction);

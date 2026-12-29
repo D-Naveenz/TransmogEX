@@ -212,9 +212,7 @@ pub(crate) fn session(ready: bool, restored: bool) -> Option<String> {
             "preset_source phase=session_ending cleared_attempt={attempt}"
         ));
     }
-    if cfg!(feature = "save-recovery") && ready {
-        fingerprint
-    } else {
-        None
-    }
+    // A verified source is also required to back up an original stock catalog.
+    // The separate mixed-catalog recovery gate lives in the preset bindings.
+    if ready { fingerprint } else { None }
 }

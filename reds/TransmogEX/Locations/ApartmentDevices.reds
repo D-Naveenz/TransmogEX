@@ -1179,7 +1179,13 @@ public class ApartmentDevices extends ScriptableSystem {
     if !IsDefined(this.bathroomShot) {
       this.bathroomShot = new BathroomShot();
     }
-    this.bathroomShot.Update(player, true, this.shotForToilet, this.seatRoot, this.seatFacing, this.seatStarted, this.sitConfirmed);
+    if this.shotForToilet {
+      this.bathroomShot.Update(player, true, true, this.seatRoot, this.seatFacing, this.seatStarted, this.sitConfirmed);
+    } else {
+      let shower = StandaloneShower.Get();
+      this.bathroomShot.Update(player, true, false, shower.CameraRoot(), shower.CameraFacing(),
+        shower.PoseRequested(), shower.CanLeave());
+    }
     this.bathroomShot.TickInput(this);
     return true;
   }

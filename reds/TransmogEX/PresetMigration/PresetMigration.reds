@@ -204,6 +204,10 @@ private func CommitRecoveredCatalog(system: ref<OutfitSystem>, stock: ref<TXEX_S
 
 private func RecoverMixedCatalog(system: ref<OutfitSystem>, stock: ref<TXEX_StockCatalog>,
     service: ref<WardrobeSystem>) {
+  if !service.TXEX_IsPresetRecoveryEnabled() {
+    service.TXEX_LogCatalogStep(n"recovery_deferred_disabled", 1, ArraySize(stock.outfits), service.GetSavedPresetCount());
+    return;
+  }
   if !service.TXEX_HasPresetSource() {
     service.TXEX_LogCatalogStep(n"recovery_deferred_save_identity", 1, ArraySize(stock.outfits), service.GetSavedPresetCount());
     return;

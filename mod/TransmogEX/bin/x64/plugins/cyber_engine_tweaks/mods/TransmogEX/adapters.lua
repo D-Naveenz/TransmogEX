@@ -240,7 +240,7 @@ local function updateStandaloneShower(devices, player)
     if playerSession then clothing.finish(playerSession.handle); playerSession = nil end
     choiceExpiry = 0
     camera.coordinate(true, clock)
-    if shower:NeedsClothing(player:GetGame()) then
+    if shower:NeedsClothing() then
         local identity = Game.NameToString(shower:Apartment()) .. ".Shower"
         showerHandle = clothing.begin(player, clothing.Shower, identity, 40)
         shower:ConfirmClothing()

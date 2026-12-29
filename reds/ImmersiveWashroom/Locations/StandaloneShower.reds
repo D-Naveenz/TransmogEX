@@ -17,6 +17,8 @@ public class StandaloneShower extends ScriptableService {
   private let marker: EntityID;
   private let entryPosition: Vector4;
   private let entryOrientation: EulerAngles;
+  private let poseRoot: Vector4;
+  private let poseFacing: Quaternion;
   private let clothesReady: Bool;
   private let poseStarted: Bool;
   private let poseAcknowledged: Bool;
@@ -69,8 +71,17 @@ public class StandaloneShower extends ScriptableService {
   public func Completed() -> Bool = this.completed;
   public func Apartment() -> CName = this.apartment;
 
-  public func NeedsClothing(game: GameInstance) -> Bool =
-    Equals(this.phase, ShowerPhase.Covering) && !this.clothesReady && ApartmentDevices.Get(game).BathroomCovered();
+  // Use the authored pose transform throughout the camera handoff. The
+  // player's transform can change while the workspot acquires the actor.
+  public func CameraRoot() -> Vector4 = this.poseRoot;
+  public func CameraFacing() -> Quaternion = this.poseFacing;
+  public func PoseRequested() -> Bool = this.poseStarted;
+
+  // CET omits implicit GameInstance arguments. Expose a parameterless query
+  // tied to the player captured when this shower accepted its request.
+  public func NeedsClothing() -> Bool =
+    Equals(this.phase, ShowerPhase.Covering) && !this.clothesReady && IsDefined(this.player)
+    && ApartmentDevices.Get(this.player.GetGame()).BathroomCovered();
 
   public func ConfirmClothing() { this.clothesReady = true; }
 
@@ -99,28 +110,38 @@ public class StandaloneShower extends ScriptableService {
       return;
     }
     if now > this.deadline || devices.BathroomViewFailed() {
-      Info("Shower", NameToString(this.apartment) + " entry timed out or camera declined");
+      Info("Shower", NameToString(this.apartment) + (devices.BathroomViewFailed() ? " camera declined"
+        : s" entry timed out; phase=\(EnumInt(this.phase)) clothing=\(this.clothesReady) poseAck=\(this.poseAcknowledged)"));
       this.Stop(game, false, true);
       return;
     }
     if Equals(this.phase, ShowerPhase.Covering) {
       let marker = GameInstance.GetDynamicEntitySystem().GetEntity(this.marker) as GameObject;
       if !this.clothesReady || !devices.BathroomCovered() || !IsDefined(marker) { return; }
+      // Establish the world camera while the actor still has the gameplay
+      // camera. Keep the fade opaque through the subsequent workspot handoff.
+      devices.SetBathroomShot(player, false);
+      devices.TickBathroomShot();
+      if !devices.BathroomViewReady() || devices.BathroomViewFailed() { return; }
       if spots.IsActorInWorkspot(player) || !IsDefined(marker.FindComponentByName(n"TXEX_Shower")) {
+        Info("Shower", NameToString(this.apartment) + " pose unavailable at camera handoff");
         this.Stop(game, false, true);
         return;
       }
       this.phase = ShowerPhase.StartingPose;
       this.poseStarted = true;
+      Info("Shower", NameToString(this.apartment) + " camera ready; requesting standalone pose");
       spots.PlayInDeviceSimple(marker, player, true, n"TXEX_Shower", n"TXEX_Shower", n"", 0.0,
         WorkspotSlidingBehaviour.PlayAtResourcePosition);
       return;
     }
+    devices.TickBathroomShot();
     if this.poseAcknowledged && spots.IsActorInWorkspot(player) {
-      devices.SetBathroomShot(player, false);
-      devices.TickBathroomShot();
+      let pose = spots.GetExtendedInfo(player);
+      if !IsDefined(pose) || !pose.isActive || pose.entering || pose.exiting || pose.inMotion { return; }
       if devices.BathroomViewReady() && !devices.BathroomViewFailed() {
         this.phase = ShowerPhase.Holding;
+        devices.TickBathroomShot();
         GameObjectEffectHelper.StartEffectEvent(this.waterDevice, this.waterEffect, true);
         GameObject.PlaySound(player, n"q001_sc_01_shower_start_loop");
         this.waterStarted = true;
@@ -171,6 +192,8 @@ public class StandaloneShower extends ScriptableService {
     this.waterEffect = Equals(apartment, n"Glen") || Equals(apartment, n"CorpoPlaza") ? n"shower" : n"water";
     this.entryPosition = standing;
     this.entryOrientation = Quaternion.ToEulerAngles(player.GetWorldOrientation());
+    this.poseRoot = floor;
+    this.poseFacing = fixture.animation.orientation;
     this.clothesReady = false;
     this.completed = false;
     this.deadline = now + 4.0;

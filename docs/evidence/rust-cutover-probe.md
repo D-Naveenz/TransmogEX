@@ -98,3 +98,15 @@ Manual load and quickload both reported `saved_games_unavailable`, then `fingerp
 WolvenKit 10.0.0-beta.1 decoded the five apartment interaction scenes. Each has **Take Shower** at node 47, the normal rearm hub at node 179, and a Refreshed reward on the stock leave branch. The follow-up keeps the stock choice and routes its accepted output through an Immersive Washroom fact to the rearm hub. Its standalone workspot references the installed standing shower pose by asset path and uses the registered fixture's pose anchor and a checked standing floor. The archive and redscript were verified offline. Fixture placement, clothing, effects, and exit behavior need a game test.
 
 The follow-up probe passed CTest, the CET Lua fixtures, and the offline compile against the copied 2.51 script bundle and installed dependency set. The local deployment verified the eight changed runtime paths against the stage and saved rollback data in `out/rollback/standalone-showers/`. The save-stream observer is enabled and automatic save recovery is disabled for this test.
+
+The 21:07 launch resolved `QuickSave-8` and carried its fingerprint to session readiness, but Wardrobe still deferred the ten stock outfits. The probe had been using the recovery feature flag to discard the fingerprint before ordinary migration. The fix preserves the verified identity for normal backup and migration and keeps mixed-catalog recovery behind its own gate. CET also logged `NeedsClothing requires 0 parameter(s)` on shower entry. The adapter now calls the parameterless query. The crash reporter's faulting stack was in population pooling and listed Johnny's hair rig and a CrT archive override. It does not establish why the native fault occurred.
+
+## December 29 Glen shower camera
+
+The 21:15 Cyberpunk 2077 2.51 probe migrated 10 Equipment-EX outfits after verifying the backup and mounted the Wardrobe panel at 21:17:20. The toilet confirmed its camera before the workspot started, reclaimed the view after the workspot took over, and completed the exit.
+
+Both shower choices at 21:18 reached the standalone entry and workspot acknowledgment. After activation, both the camera component and the active view reported approximately `(-0.059, -1.249, 0.338)`, far from The Glen. The camera rejected the transform and the entry cancelled, which explains the fade back to first person. The logs do not establish why the component reported an offset near the world origin.
+
+The follow-up establishes the camera relative to the authored shower pose before requesting the workspot. It checks the camera again during the workspot handoff and reveals the view once the owned pose is active and settled. Rejection logs include the camera origin and intended target. The revised handoff needs a live retest.
+
+CTest, the CET fixtures, and offline compilation against the copied 2.51 script bundle passed. The local deployment verified the three changed scripts and saved their previous copies in `out/rollback/shower-camera-handoff/`.

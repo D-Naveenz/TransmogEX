@@ -13,6 +13,8 @@ This file tracks changes that affect players, mod integrators, and people buildi
 - Give Northside's stock toilet a separate standing approach and recognize apartment showers by their streamed device identity or an accepted nearby shower choice.
 - Route the five stock apartments' free-roam shower choices to Immersive Washroom. Use one entry fade, a held shower pose, the interaction camera, and Refreshed on completion. Retain the selected outfit for the towel rack when requested.
 - Resolve the Windows Saved Games folder with the correct known-folder ID so the 2.51 probe can identify restored saves and prepare the Wardrobe catalog.
+- Pass verified save identity to ordinary Wardrobe migration while keeping mixed-catalog recovery opt-in. Fix the CET clothing readiness call during standalone shower entry.
+- Set up the standalone shower camera before starting the pose and keep the fade opaque until the pose and camera are ready.
 
 - Expose apartment wardrobe preset listing and selection through the TransmogEX Wardrobe API.
 

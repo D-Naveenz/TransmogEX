@@ -66,6 +66,9 @@ public native func TXEX_SetPresetSession(ready: Bool, restored: Bool) -> Void;
 public native func TXEX_HasPresetSource() -> Bool;
 
 @addMethod(ScriptableSystem)
+public native func TXEX_IsPresetRecoveryEnabled() -> Bool;
+
+@addMethod(ScriptableSystem)
 public native func TXEX_ClassifyPresetLoad(stock: Int32, saved: Int32, matches: Bool) -> Int32;
 
 @addMethod(ScriptableSystem)
