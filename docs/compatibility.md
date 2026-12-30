@@ -182,3 +182,7 @@ The revised clips use the 2.51 player bench motion from the push-off, with the t
 The player confirmed the hand distortion in earlier in-game builds. The updated brace points the palm normals toward the thighs and applies most of the roll around the forearm axis. The offline checks cover palm direction, continuous wrist and forearm rotation, and the position of both hands. Live review of the updated clips remains pending.
 
 The reusable Blender character uses the installed Hyst Angel 3.0.0 torso, arms, and foot meshes with the stock female V head. The Vortex and deployed Angel archives have matching SHA-256 hashes. The character carries the 2.51 player, body deformation, and head bones with the original skin weights. The local reference models do not evaluate the REDengine corrective deformation graph or VTK's automatic footwear switching.
+
+### December 31 Wardrobe follow-up
+
+The last live build accepted preset clicks but lost selection and rejected appearance capture on creation. The revised companion scripts compile with stock Equipment-EX 1.3.3. Selection, creation and the split edit controls await a runtime check. [Wardrobe log and deployment evidence](evidence/rust-cutover-probe.md#december-31-wardrobe-selection-and-editing)

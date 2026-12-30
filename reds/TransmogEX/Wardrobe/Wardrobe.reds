@@ -6,7 +6,7 @@ import TransmogEX.Utilities.ReadScriptableField
 import TransmogEX.Player.{NudityPermission, ReadNudityPermission}
 import TransmogEX.Features.Underwear.ReadGameplaySnapshot
 import Codeware.UI.{CustomPopupManager, HubTextInput}
-import EquipmentEx.{OutfitPart, OutfitSystem, TXEX_ReadAppearance}
+import EquipmentEx.{OutfitPart, OutfitSystem, TXEX_ReadAppearance, TXEX_ActivePartCount}
 import TransmogEX.EquipmentExOverrides.ApplyAvailableOutfitParts
 
 @if(ModuleExists("TransmogEX.PresetMigration"))
@@ -421,7 +421,7 @@ public class WardrobeSystem extends ScriptableSystem {
     snapshot.name = this.GetAppliedPreset();
     if snapshot.active {
       let parts = TXEX_ReadAppearance(this.GetGameInstance(), system);
-      if ArraySize(parts) != ArraySize(system.GetUsedSlots()) {
+      if ArraySize(parts) != TXEX_ActivePartCount(system) {
         return null;
       }
       for source in parts {
@@ -913,7 +913,7 @@ public class WardrobeSystem extends ScriptableSystem {
       return false;
     }
     let parts = this.GetPresetParts(id);
-    if ArraySize(parts) != ArraySize(system.GetUsedSlots()) {
+    if ArraySize(parts) != TXEX_ActivePartCount(system) {
       return false;
     }
     for part in parts {
@@ -927,8 +927,12 @@ public class WardrobeSystem extends ScriptableSystem {
   private func SaveAppearance(id: CName, overwrite: Bool) -> Bool {
     let system = OutfitSystem.GetInstance(this.GetGameInstance());
     let parts = this.ReadAppearance();
-    if !IsDefined(system) || (system.IsActive() && ArraySize(parts) != ArraySize(system.GetUsedSlots())) {
-      Info("Wardrobe", "preset_write_rejected reason=appearance_unavailable");
+    if !IsDefined(system) || system.IsBlocked() {
+      return false;
+    }
+    let expected = TXEX_ActivePartCount(system);
+    if system.IsActive() && ArraySize(parts) != expected {
+      Info("Wardrobe", s"preset_write_rejected reason=appearance_unavailable expected=\(expected) captured=\(ArraySize(parts))");
       return false;
     }
     return this.StoreParts(id, parts, overwrite);

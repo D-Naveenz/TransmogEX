@@ -2,6 +2,7 @@ module EquipmentEx
 
 import TransmogEX.Wardrobe.{GetTransmogWardrobeSystem, PresetInfo, WardrobeSystem, WardrobeOutfitSnapshot, HideInventoryWardrobe}
 import Codeware.UI.*
+import TransmogEX.Features.Wardrobe.{WardrobeEditControls, WardrobePanelUpdate}
 import TransmogEX.Diagnostics.Info
 
 // Codeware exposes the resolved instance before Ink attaches the widget.
@@ -57,13 +58,15 @@ private class TXEX_PresetManager extends OutfitManagerController {
   private let editing: CName;
   private let rowRevision: Uint32;
   private let hasEditAction: Bool;
-  private let editError: String;
+  private let controls: ref<WardrobeEditControls>;
 
   public func Setup(system: wref<OutfitSystem>, screen: wref<WardrobeScreenController>, hints: wref<ButtonHints>) {
     this.catalog = GetTransmogWardrobeSystem();
     if IsDefined(this.catalog) {
       this.catalog.InitializePresetSelection(system);
     }
+    this.controls = new WardrobeEditControls();
+    this.controls.Attach(this, screen, this.catalog);
     super.Setup(system, screen, hints);
     if IsDefined(this.catalog) {
       let requested = this.catalog.TakePendingPresetEdit();
@@ -71,12 +74,11 @@ private class TXEX_PresetManager extends OutfitManagerController {
         this.BeginEdit(requested);
       }
     }
-    screen.RegisterToGlobalInputCallback(n"OnPreOnRelease", this, n"OnPresetInput");
   }
 
   protected cb func OnUninitialize() -> Bool {
-    if IsDefined(this.m_wardrobeScreen) {
-      this.m_wardrobeScreen.UnregisterFromGlobalInputCallback(n"OnPreOnRelease", this, n"OnPresetInput");
+    if IsDefined(this.controls) {
+      this.controls.Detach();
     }
     if IsDefined(this.draft) {
       this.catalog.RetryClosedWardrobeRestore(this.m_outfitSystem, this.draft);
@@ -92,7 +94,7 @@ private class TXEX_PresetManager extends OutfitManagerController {
     super.InitializeLayout();
     let title = this.GetChildWidgetByPath(n"header/title") as inkText;
     if IsDefined(title) {
-      title.SetText("TransmogEX Presets");
+      title.SetText("TransmogEX Outfits");
     }
   }
 
@@ -104,7 +106,7 @@ private class TXEX_PresetManager extends OutfitManagerController {
     row.Action = action;
     if Equals(action, OutfitListAction.Unequip) {
       row.IsSelectable = true;
-      row.IsSelected = !this.m_outfitSystem.IsActive();
+      row.IsSelected = !IsDefined(this.draft) && !this.m_outfitSystem.IsActive();
     } else {
       row.Color = n"MainColors.ActiveBlue";
     }
@@ -114,33 +116,75 @@ private class TXEX_PresetManager extends OutfitManagerController {
   protected func PopulateList() {
     this.rowRevision += 1u;
     this.m_outfitListDataSource.Clear();
-    this.hasEditAction = false;
-    if IsDefined(this.catalog) {
-      if IsDefined(this.draft) {
-        this.ActionRow(Equals(this.editError, "") ? "Save Outfit" : this.editError, 1, OutfitListAction.Save);
-        this.ActionRow("Cancel Editing", 2, OutfitListAction.Save);
-        this.PresetRow(this.editing, this.editing, false);
-      } else {
-        let selected = this.catalog.GetAppliedPreset();
-        if this.catalog.CanWriteReservedPresets() {
-          this.ActionRow("Create Preset", 1, OutfitListAction.Save);
-          this.hasEditAction = this.CanEdit(selected);
-          if this.hasEditAction {
-            this.ActionRow("Edit Outfit", 2, OutfitListAction.Save);
-          }
-        }
-        this.ActionRow(GetLocalizedTextByKey(n"UI-Wardrobe-NoOutfit"), 3, OutfitListAction.Unequip);
-        for id in this.catalog.ListPresets() {
-          this.PresetRow(id, selected, this.catalog.CanWriteReservedPresets() && this.CanEdit(id));
-        }
-      }
+    if !IsDefined(this.catalog) {
+      return;
+    }
+    let editing = IsDefined(this.draft);
+    let selected = editing ? this.editing : this.catalog.GetAppliedPreset();
+    let writable = this.catalog.CanWriteReservedPresets();
+    this.hasEditAction = writable && this.CanEdit(selected);
+    this.controls.SetState(this.hasEditAction, editing, this.editing);
+    if writable || editing {
+      let title = editing ? "Save Outfit" : this.hasEditAction ? "Edit Outfit" : "Create Outfit";
+      this.ActionRow(title, 1, OutfitListAction.Save);
+    }
+    this.ActionRow(GetLocalizedTextByKey(n"UI-Wardrobe-NoOutfit"), 2, OutfitListAction.Unequip);
+    for id in this.catalog.ListPresets() {
+      this.PresetRow(id, selected, !editing && writable && this.CanEdit(id));
     }
     this.m_outfitListDataView.UpdateView();
-    // Virtual rows can keep their controllers when the sorted list is rebuilt.
-    this.QueueEvent(new OutfitListRefresh());
+    this.RefreshList();
+    this.ShowButtonHints(null);
+    this.m_buttonHints.RemoveButtonHint(n"back");
+    this.m_buttonHints.AddButtonHint(n"back", editing ? "Cancel Editing" : this.catalog.GetWardrobeCloseLabel());
+  }
+
+  protected func ShowButtonHints(entry: wref<OutfitListEntryData>) {
+    let editing = IsDefined(this.draft);
+    super.ShowButtonHints(editing ? null : entry);
     this.m_buttonHints.RemoveButtonHint(n"TXEX_EditOutfit");
-    if IsDefined(this.draft) || this.hasEditAction {
-      this.m_buttonHints.AddButtonHint(n"TXEX_EditOutfit", IsDefined(this.draft) ? "Save Outfit" : "Edit Outfit");
+    if editing || this.hasEditAction {
+      this.m_buttonHints.AddButtonHint(n"TXEX_EditOutfit", editing ? "Save" : "Edit");
+    }
+    if !editing && IsDefined(entry) && Equals(entry.Action, OutfitListAction.Save) {
+      this.m_buttonHints.AddButtonHint(n"click", entry.Title);
+    }
+  }
+
+  // Ink recycles stock controllers as the list scrolls. Resolve their current
+  // data after a refresh, so the split buttons follow the action row and only
+  // the draft keeps its checkmark while the clothing grid changes.
+  private func DrawVisibleRows() {
+    let rows: array<ref<inkLogicController>>;
+    inkWidgetHelper.GetControllersByType(this.GetRootWidget(), n"EquipmentEx.OutfitListEntryController", rows);
+    for controller in rows {
+      let row = controller as OutfitListEntryController;
+      let data = IsDefined(row) ? row.m_data as TXEX_PresetRow : null;
+      if IsDefined(data) && data.revision == this.rowRevision {
+        let action = Equals(data.Action, OutfitListAction.Save);
+        this.controls.DrawKnownRow(row, action, data.Name);
+        this.controls.ApplyKnownRowState(row, action);
+      }
+    }
+  }
+
+  protected cb func OnWardrobePanelUpdate(event: ref<WardrobePanelUpdate>) {
+    let source: wref<WardrobeEditControls> = this.controls;
+    if !IsDefined(source) || NotEquals(event.source, source) {
+      return;
+    }
+    this.controls.PanelUpdateStarted();
+    let command = this.controls.TakeAction();
+    if command != 0 && !this.catalog.HasWardrobePopup(this) {
+      if command == 1 {
+        this.BeginEdit(this.catalog.GetAppliedPreset());
+      } else {
+        this.FinishEdit(command == 2);
+      }
+    }
+    this.DrawVisibleRows();
+    if this.controls.PrepareSplitRow() {
+      this.DrawVisibleRows();
     }
   }
 
@@ -189,7 +233,7 @@ private class TXEX_PresetManager extends OutfitManagerController {
     }
     this.draft = before;
     this.editing = id;
-    this.editError = "";
+    Info("Wardrobe", s"preset_edit_started id=\(id)");
     this.catalog.SetPanelEditing(true);
     this.PopulateList();
   }
@@ -197,7 +241,6 @@ private class TXEX_PresetManager extends OutfitManagerController {
   private func EndEdit() {
     this.draft = null;
     this.editing = n"";
-    this.editError = "";
     this.catalog.SetPanelEditing(false);
   }
 
@@ -207,8 +250,7 @@ private class TXEX_PresetManager extends OutfitManagerController {
     }
     if save {
       if !this.catalog.SavePanelPreset(this.editing) {
-        this.editError = "Couldn’t save. Retry";
-        this.PopulateList();
+        Info("Wardrobe", "preset_edit_save_rejected");
         return;
       }
     } else {
@@ -217,52 +259,13 @@ private class TXEX_PresetManager extends OutfitManagerController {
         return;
       }
     }
+    Info("Wardrobe", s"preset_edit_finished id=\(this.editing) saved=\(save)");
     this.EndEdit();
     this.PopulateList();
   }
 
   public func CancelFor(host: ref<inkIGameController>) -> Bool {
-    if !IsDefined(this.draft) || !IsDefined(host) || !IsDefined(this.m_wardrobeScreen) {
-      return false;
-    }
-    let root: wref<inkWidget> = host.GetRootWidget();
-    let widget: wref<inkWidget> = this.m_wardrobeScreen.GetRootWidget();
-    while IsDefined(widget) && NotEquals(widget, root) {
-      widget = widget.GetParentWidget();
-    }
-    if !IsDefined(widget) || this.catalog.HasWardrobePopup(this) {
-      return false;
-    }
-    if this.catalog.IsWardrobeSearchFocused(this.m_wardrobeScreen) {
-      this.m_wardrobeScreen.RequestSetFocus(null);
-    } else {
-      this.FinishEdit(false);
-    }
-    return true;
-  }
-
-  private cb func OnPresetInput(event: ref<inkPointerEvent>) -> Bool {
-    if !IsDefined(this.catalog) || this.catalog.IsWardrobeSearchFocused(this.m_wardrobeScreen)
-      || this.catalog.HasWardrobePopup(this) {
-      return false;
-    }
-    if IsDefined(this.draft) && event.IsAction(n"back") {
-      this.FinishEdit(false);
-    } else {
-      if !event.IsAction(n"TXEX_EditOutfit") {
-        return false;
-      }
-      if IsDefined(this.draft) {
-        this.FinishEdit(true);
-      } else {
-        if !this.hasEditAction {
-          return false;
-        }
-        this.BeginEdit(this.catalog.GetAppliedPreset());
-      }
-    }
-    event.Consume();
-    return true;
+    return IsDefined(this.controls) && this.controls.HandleHostBack(host);
   }
 
   protected cb func OnOutfitListEntryClick(event: ref<OutfitListEntryClick>) {
@@ -283,8 +286,8 @@ private class TXEX_PresetManager extends OutfitManagerController {
       return;
     }
     if IsDefined(this.draft) {
-      if Equals(entry.Action, OutfitListAction.Save) {
-        this.FinishEdit(entry.Postition == 1);
+      if Equals(entry.Action, OutfitListAction.Save) && this.controls.UsesStockDraftRow() {
+        this.FinishEdit(true);
       }
       return;
     }
@@ -297,14 +300,14 @@ private class TXEX_PresetManager extends OutfitManagerController {
         }
         let selected = this.catalog.GetAppliedPreset();
         Info("Wardrobe", s"preset_toggle requested=\(entry.Name) selected=\(selected) active=\(this.m_outfitSystem.IsActive())");
-        this.RefreshList(true);
+        this.PopulateList();
         break;
       case OutfitListAction.Unequip:
         this.DeselectPreset();
-        this.RefreshList(true);
+        this.PopulateList();
         break;
       case OutfitListAction.Save:
-        if entry.Postition == 1 {
+        if !this.hasEditAction {
           TXEX_PresetNamePopup.Show(this.m_wardrobeScreen, this.catalog, this);
         } else {
           this.BeginEdit(this.catalog.GetAppliedPreset());
@@ -346,6 +349,7 @@ private class TXEX_PresetManager extends OutfitManagerController {
       }
     }
     this.QueueEvent(new OutfitListRefresh());
+    this.controls.RequestPanelUpdate();
   }
 }
 
@@ -365,7 +369,7 @@ private class TXEX_PresetNamePopup extends InMenuPopup {
   protected cb func OnCreate() {
     super.OnCreate();
     this.content = InMenuPopupContent.Create();
-    this.content.SetTitle("Create Preset");
+    this.content.SetTitle("Create Outfit");
     this.content.Reparent(this);
     this.input = HubTextInput.Create();
     this.input.SetMaxLength(80);
@@ -394,16 +398,17 @@ private class TXEX_PresetNamePopup extends InMenuPopup {
       return;
     }
     if !this.catalog.CanCreatePresetWithTitle(title) {
-      this.content.SetTitle("Enter a unique, valid preset name");
+      this.content.SetTitle("Enter a unique, valid outfit name");
       this.input.RequestSetFocus();
       return;
     }
     let id = this.catalog.CreateManagedPreset(title);
     if !IsNameValid(id) {
-      this.content.SetTitle("Couldn’t save preset. Try again");
+      this.content.SetTitle("Couldn’t save outfit. Try again");
       this.input.RequestSetFocus();
       return;
     }
+    this.catalog.ApplyPreset(id);
     this.manager.OnOutfitSaved(id);
     super.Confirm();
   }

@@ -211,7 +211,7 @@ public class WardrobeEditControls extends IScriptable {
     if !event.IsAction(n"TXEX_EditOutfit")
       || !IsDefined(this.managerRoot)
       || !this.managerRoot.IsInteractive()
-      || !(this.editing || this.hasSelection && this.IsReady())
+      || !(this.editing || this.hasSelection)
       || this.wardrobe.HasWardrobePopup(this.manager)
       || this.wardrobe.IsWardrobeSearchFocused(this.screen) {
       return false;
@@ -358,7 +358,7 @@ public class WardrobeEditControls extends IScriptable {
         .AddButton(
           panel,
           n"TXEX_Cancel",
-          GetLocalizedTextByKey(n"Common-Access-Close"),
+          "Cancel",
           false
         );
       panel.Reparent(root);

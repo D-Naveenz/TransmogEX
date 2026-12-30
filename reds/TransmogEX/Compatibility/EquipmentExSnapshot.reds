@@ -9,7 +9,8 @@ public func TXEX_ReadAppearance(game: GameInstance, system: ref<OutfitSystem>) -
     return parts;
   }
   if system.IsActive() {
-    for part in system.m_state.GetParts() {
+    let active = system.m_state.GetParts();
+    for part in active {
       if IsDefined(part) {
         ArrayPush(parts, OutfitPart.Clone(part));
       }
@@ -30,6 +31,16 @@ public func TXEX_ReadAppearance(game: GameInstance, system: ref<OutfitSystem>) -
     }
   }
   return parts;
+}
+
+// Count the logical parts on the same state that supplies the item IDs.
+// Keep the returned array in a local before using redscript array intrinsics.
+public func TXEX_ActivePartCount(system: ref<OutfitSystem>) -> Int32 {
+  if !IsDefined(system) || !IsDefined(system.m_state) {
+    return -1;
+  }
+  let active = system.m_state.GetParts();
+  return ArraySize(active);
 }
 
 public func TXEX_ReadOutfitTimestamp(system: ref<OutfitSystem>, id: CName) -> Float {
