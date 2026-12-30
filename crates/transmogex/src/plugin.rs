@@ -36,7 +36,9 @@ unsafe extern "C" fn Main(
             RttiRegistrator::add(None, Some(crate::location_bindings::register));
             #[cfg(feature = "save-stream-probe")]
             crate::save_runtime::install(handle, api);
-            #[cfg(not(feature = "save-stream-probe"))]
+            #[cfg(feature = "native-session-probe")]
+            crate::session_runtime::install(handle, api);
+            #[cfg(not(any(feature = "save-stream-probe", feature = "native-session-probe")))]
             let _ = api;
         })
     }

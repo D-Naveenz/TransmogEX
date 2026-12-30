@@ -15,6 +15,7 @@ default = ["game", "save-stream-probe"]
 game = ["dep:red4ext-rs"]
 save-stream-probe = ["game"]
 save-recovery = ["save-stream-probe"]
+native-session-probe = ["game"]
 
 [target.'cfg(windows)'.dependencies]
 red4ext-rs = { workspace = true, optional = true }

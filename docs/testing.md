@@ -43,6 +43,12 @@ Build a probe with `transmogex build --profile release --probe` and stage it wit
 
 Confirm the game's RED4ext log records both DLLs and the redscript log records successful compilation. In a disposable save with H10 accessible, check that the bathroom interaction icons and camera are available. Quickload or directly switch to another save, and then return to the main menu. Compare the native candidate `wardrobe_detach_candidate` with `session_ending` and the next save-stream attempt in the same launch. The candidate must fire once for the outgoing Wardrobe, and the next restored session must retain the corresponding fingerprint. The probe observes provenance with recovery disabled.
 
+### Native session observer
+
+Use the opt-in [lifecycle build](development.md#native-lifecycle-probe) on the supported Steam executable. Confirm that the TransmogEX RED4ext log reports `session_lifecycle phase=hook installed=1 source=quests_system`. Load a save, quickload, switch to a different save, return to the main menu, then exit. Look for BeforeStart, Start, BeforeEnd, and End once per playable generation. Main-menu and unknown worlds should not acquire a generation.
+
+Compare the native BeforeEnd line with the Codeware-triggered Wardrobe teardown on each route. Capture event order and thread IDs with the game and Codeware versions. The two systems receive their callbacks separately within each engine phase, so the native trace alone does not establish that moving Wardrobe cleanup is safe.
+
 ### Game feature coverage
 
 For the CET window and apartment registry, use a disposable save with all five apartments accessible.

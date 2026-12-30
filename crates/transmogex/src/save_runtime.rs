@@ -5,7 +5,7 @@
 use std::{
     ffi::c_void,
     mem::{MaybeUninit, size_of},
-    ptr::{self, null_mut},
+    ptr::null_mut,
     sync::{
         Mutex,
         atomic::{AtomicPtr, AtomicUsize, Ordering},
@@ -21,6 +21,7 @@ use red4ext_rs::{
 use crate::{
     plugin::Framework,
     preset_backup,
+    runtime_memory::{executable_base, readable_in_image},
     save_source::{SaveSource, parse_save_slot},
     saved_games::saved_games,
 };
@@ -39,44 +40,16 @@ static IMAGE: AtomicUsize = AtomicUsize::new(0);
 static ORIGINAL: AtomicPtr<c_void> = AtomicPtr::new(null_mut());
 static SOURCE: Mutex<SaveSource> = Mutex::new(SaveSource::new());
 
-#[repr(C)]
-struct Page {
-    base: *mut c_void,
-    allocation_base: *mut c_void,
-    allocation_protect: u32,
-    partition: u16,
-    size: usize,
-    state: u32,
-    protect: u32,
-    kind: u32,
-}
-
-#[link(name = "kernel32")]
-unsafe extern "system" {
-    fn GetModuleHandleW(name: *const u16) -> *mut c_void;
-    fn VirtualQuery(address: *const c_void, page: *mut Page, length: usize) -> usize;
-}
-
 pub(crate) fn install(handle: PluginHandle, sdk: &Sdk) {
     let env = Framework::env();
     env.info(format_args!(
         "preset_source phase=probe recovery={}",
         u8::from(cfg!(feature = "save-recovery"))
     ));
-    let image = unsafe { GetModuleHandleW(ptr::null()) } as usize;
+    let image = executable_base();
     let entry = (image + CONTAINER_VTABLE + LOAD_SLOT * size_of::<usize>()) as *const usize;
-    let mut page = MaybeUninit::<Page>::uninit();
     if image == 0
-        || unsafe { VirtualQuery(entry.cast(), page.as_mut_ptr(), size_of::<Page>()) }
-            != size_of::<Page>()
-    {
-        env.error("preset_source phase=hook installed=0 reason=unverified_container");
-        return;
-    }
-    let page = unsafe { page.assume_init() };
-    if page.allocation_base as usize != image
-        || page.state != 0x1000
-        || page.protect & 0x101 != 0
+        || !readable_in_image(image, entry as usize, size_of::<usize>())
         || unsafe { entry.read() } != image + LOAD
     {
         env.error("preset_source phase=hook installed=0 reason=unverified_container");

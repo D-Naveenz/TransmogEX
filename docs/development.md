@@ -71,6 +71,17 @@ Use the [2.51 binary evidence](evidence/2.51-save-stream.md) and the [load-route
 
 When the fingerprint is unavailable, the loaded Equipment-EX catalog stays available and TransmogEX defers migration or mixed-catalog recovery. The adapter reads `sav.dat` and game saves still go through the normal save flow. The original catalog cache uses `red4ext/plugins/TransmogEX/cache/originals/<sha256>.txex`. Older timestamped backups remain readable for manual recovery and are never selected automatically.
 
+## Native lifecycle probe
+
+Build the internal observer into a disposable framework stage on the supported Steam 2.51 executable.
+
+```powershell
+cargo build --locked -p transmogex --release --target x86_64-pc-windows-msvc --target-dir out/native-session-probe --features native-session-probe
+uv run --project tools --locked transmogex stage --framework-only --binaries out/native-session-probe/x86_64-pc-windows-msvc/release --stage-dir out/native-session-stage
+```
+
+Follow the [lifecycle smoke test](testing.md#native-session-observer) and retain deployment rollback data. Standard release builds leave the observer off.
+
 ## Refresh the graph
 
 Graphify 0.9.118 is installed on the development machine. Run these commands from the repository root to refresh the local source graph and check the plugin entry point.
