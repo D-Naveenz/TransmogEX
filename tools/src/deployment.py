@@ -38,6 +38,10 @@ FRAMEWORK_FIXTURE = (
     "red4ext/plugins/TransmogEX/Scripts/Tests/FrameworkConsumer.reds",
     "r6/tweaks/TransmogEX/FrameworkConsumer.yaml",
 )
+STOCK_WARDROBE_FIXTURE = tuple(
+    f"r6/scripts/TransmogEXStockWardrobeProbe/{name}"
+    for name in ("Diagnostics.reds", "EquipmentExOverrides.reds", "StockWardrobeProbe.reds")
+)
 WASHROOM_PLUGIN = "red4ext/plugins/ImmersiveWashroom/"
 WASHROOM_CET = "bin/x64/plugins/cyber_engine_tweaks/mods/ImmersiveWashroom/"
 
@@ -83,7 +87,7 @@ def backup_stock(game_root: Path) -> list[Path]:
 def deploy_probe(stage: Path, game_root: Path, rollback: Path, *, framework_only: bool = False) -> Path:
     """Apply the probe's owned files to a closed game and save a rollback.
 
-    The Equipment-EX replacements must already match the stage. Preserve
+    Check stock Equipment-EX before deploying. Preserve
     edited NIF calibration and leave other mod files alone. The old combined
     archive and moved scripts are removed only after their backups are recorded.
     """
@@ -96,9 +100,8 @@ def deploy_probe(stage: Path, game_root: Path, rollback: Path, *, framework_only
     for name in STOCK_HASHES:
         relative = f"r6/scripts/EquipmentEx/{name}"
         installed = game_file(game_root, relative)
-        if relative not in files or not same_file(files[relative], installed):
-            raise ValueError(f"Install the matching TransmogEX Equipment-EX overlay first: {relative}")
-        del files[relative]
+        if relative in files or not installed.is_file() or digest(installed) != STOCK_HASHES[name]:
+            raise ValueError(f"Expected stock Equipment-EX with no staged replacement: {relative}")
 
     def is_washroom_path(relative: str) -> bool:
         return relative.startswith((WASHROOM_PLUGIN, WASHROOM_CET)) or relative in (
@@ -107,7 +110,7 @@ def deploy_probe(stage: Path, game_root: Path, rollback: Path, *, framework_only
 
     if framework_only and any(map(is_washroom_path, files)):
         raise ValueError("The framework-only probe stage contains Immersive Washroom files")
-    retired = (*OLD_LAYOUT, *ARCHIVES, *FRAMEWORK_FIXTURE)
+    retired = (*OLD_LAYOUT, *ARCHIVES, *FRAMEWORK_FIXTURE, *STOCK_WARDROBE_FIXTURE)
     projects = ("TransmogEX",) if framework_only else ("TransmogEX", "ImmersiveWashroom")
     for name in projects:
         if f"red4ext/plugins/{name}/{name}.dll" not in files:
@@ -212,7 +215,7 @@ def restore_probe(rollback: Path, game_root: Path) -> None:
     changes = []
     for entry in manifest["files"]:
         relative = entry["path"]
-        if relative not in (*INPUTS, *ARCHIVES, *OLD_LAYOUT) and not relative.startswith(OWNED_ROOTS):
+        if relative not in (*INPUTS, *ARCHIVES, *OLD_LAYOUT, *STOCK_WARDROBE_FIXTURE) and not relative.startswith(OWNED_ROOTS):
             raise ValueError(f"Unexpected path in the rollback: {relative}")
         target = game_file(game_root, relative)
         previous = (rollback / "previous" / relative) if entry["existed"] else None

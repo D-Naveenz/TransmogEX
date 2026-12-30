@@ -65,8 +65,9 @@ class ProbeDeploymentTests(unittest.TestCase):
         self.rollback = work / "rollback"
         for name in deployment.STOCK_HASHES:
             relative = f"r6/scripts/EquipmentEx/{name}"
-            self.write(self.stage, relative, b"the matching Equipment-EX overlay")
-            self.write(self.game, relative, b"the matching Equipment-EX overlay")
+            self.write(self.game, relative, b"stock fixture")
+        hashes = dict.fromkeys(deployment.STOCK_HASHES, deployment.digest(self.game / relative))
+        self.enterContext(patch.object(deployment, "STOCK_HASHES", hashes))
         for name in ("TransmogEX", "ImmersiveWashroom"):
             self.write(self.stage, f"red4ext/plugins/{name}/{name}.dll", b"probe DLL")
             self.write(self.stage, f"red4ext/plugins/{name}/Scripts/Test.reds", b"probe script")

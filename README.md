@@ -8,18 +8,18 @@ The first core feature suppresses V's built-in default underwear when **Nudity C
 
 **TransmogEX** targets Cyberpunk 2077 2.51 (`3.0.88.65183`). Install Equipment-EX 1.3.3 and its dependencies, RED4ext 1.32.1, redscript 0.5.32, Codeware 1.22.1, Cyber Engine Tweaks 1.39.2, and an Input Loader build for 2.51. Third-party YAML prompt catalogs use TweakXL. [Input Loader 0.2.7](https://www.nexusmods.com/cyberpunk2077/mods/4575?tab=files)
 
-The ZIP includes the two mandatory Equipment-EX replacements under `r6/scripts/EquipmentEx/`. Install Equipment-EX 1.3.3 first for its remaining files, including localization. Quit Cyberpunk 2077 before installing or upgrading.
+Install the bundle alongside stock Equipment-EX 1.3.3. Close Cyberpunk 2077 before installing or upgrading.
 
-- **Vortex** Install the ZIP as a mod. When Vortex detects the two file conflicts, set TransmogEX to **Load After** Equipment-EX and deploy. TransmogEX should win both conflicts. [Vortex conflict rules](https://forums.nexusmods.com/topic/8789598-question-about-file-conflicts/)
-- **Manual** Extract the ZIP and copy its `archive/`, `bin/`, `r6/`, and `red4ext/` folders into the Cyberpunk 2077 root. Accept replacement of `EquipmentEx.reds` and `EquipmentEx.Global.reds`. [Cyberpunk manual installation](https://wiki.redmodding.org/cyberpunk-2077-modding/for-mod-users/users-modding-cyberpunk-2077)
+- **Vortex** Install the ZIP and deploy with Equipment-EX enabled.
+- **Manual** Extract the ZIP and copy its `archive/`, `bin/`, `r6/`, and `red4ext/` folders into the game root. [Cyberpunk manual installation](https://wiki.redmodding.org/cyberpunk-2077-modding/for-mod-users/users-modding-cyberpunk-2077)
 
 If upgrading a build installed with the old PowerShell deployer or by hand, save a copy of your preset backups, then remove the old TransmogEX plugin directory, CET mod directory, input XML, and any legacy `r6/scripts/TransmogEX/` folder. Reinstall Equipment-EX 1.3.3 before installing the ZIP. [Upgrade instructions](https://github.com/D-Naveenz/TransmogEX/blob/master/docs/deployment.md#upgrade-from-an-older-layout)
 
 ## Wardrobe and bathroom settings
 
-TransmogEX migrates eligible presets automatically when loading a save. It verifies a catalog backup before making changes. The next successful game save records the catalog ID and schema, and the backup stays under `red4ext/plugins/TransmogEX/cache/`.
+TransmogEX imports eligible Equipment-EX presets into its own save catalog when loading a save. It verifies an original-catalog backup before importing an existing save. The next successful game save records the catalog ID and schema, and the backup stays under `red4ext/plugins/TransmogEX/cache/`.
 
-Select a saved outfit and click **Edit Outfit** above the preset list or press **Z** (**Y** on Xbox, **Triangle** on PlayStation). Make changes in the clothing grid, then press the same shortcut to save or choose **Save** or **Close** when the split controls are available. During an edit, Esc or controller Back cancels the draft and keeps Wardrobe open. Reserved outfits have a yellow label. The built-in **Nude** preset is locked and empty. To keep clothing or accessories during a shower, use **Add** in the CET **Presets** tab to capture a different outfit.
+Use **Create Preset** in the wardrobe to save V's current appearance. Select a preset and choose **Edit Outfit** or press **Z** (**Y** on Xbox, **Triangle** on PlayStation). Use the clothing grid, then choose **Save Outfit** or press the edit shortcut to commit. **Cancel Editing** restores the appearance captured before editing. The built-in **Nude** preset is locked and empty. A preset with unavailable clothing applies the pieces that are installed and preserves the saved parts.
 
 Open **Features** in the TransmogEX CET window to choose a shower preset and toggle which clothing V hides while seated. Showers default to **Nude** and keep the resulting appearance. Toilets default to hiding legwear and restoring the previous appearance. Manage presets under **Presets**. **Edit** opens the draft the next time V uses a physical wardrobe. **Display in physical wardrobes** adds a direct outfit choice at apartment wardrobes and towel racks. Open **Settings** to change the game's nudity censorship setting. Underwear Removal follows the change on the next save load or new game.
 
@@ -37,7 +37,7 @@ In the NIF editor, use **Icon Position** to adjust a freestanding prompt and **W
 
 Close Wardrobe, open **Settings** in the TransmogEX CET window, and choose **Prepare for Uninstall**. Make a manual save and wait for **Ready to remove**. Prepare each save you want to keep playing that still has reserved presets.
 
-Exit the game and disable any mods that require TransmogEX. In Vortex, disable the bundle and redeploy with Equipment-EX enabled. For manual removal, save a copy of the preset backups, then remove the files listed in the deployment guide and reinstall Equipment-EX 1.3.3 to restore its stock scripts. Continue from the prepared save. [Deployment guide](docs/deployment.md)
+Exit the game and disable any mods that require TransmogEX. Preparation exports user outfits to Equipment-EX. A changed outfit whose original still exists is exported with a TransmogEX suffix. In Vortex, disable the bundle and redeploy with Equipment-EX enabled. For manual removal, keep a copy of the preset backups and remove the files listed in the deployment guide. Continue from the prepared save. [Deployment guide](docs/deployment.md)
 
 See the [changelog](CHANGELOG.md) for project changes.
 

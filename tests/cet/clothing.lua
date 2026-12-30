@@ -33,8 +33,9 @@ Game = {
     FindEntityByID = function(id) return actors[id] end,
     GetTransactionSystem = function() return tx end
 }
+local bridge = { CanChangeAppearance = function() return allowed end }
 package.loaded.presets = {
-    bridge = function() return { CanChangeAppearance = function() return allowed end } end,
+    bridge = function() return bridge end,
     system = function() return system end,
     showerPreset = function() if preset then return "TXEX.NUDE", preset end end,
     copyParts = function(parts) return parts end
@@ -54,10 +55,10 @@ system = {
 }
 Game.GetPlayer = function() return actors[entity] end
 system.IsActive = function() return true end
-system.GetLastUsedOutfit = function() return "Previous" end
-system.TXEX_CurrentAppearance = function() return {} end
+bridge.GetAppliedPreset = function() return "Previous" end
+bridge.ReadAppearance = function() return {} end
 local keptPreset
-system.TXEX_ApplyAppearance = function(_, _, name) keptPreset = name; return true end
+bridge.ApplyAppearance = function(_, _, name) keptPreset = name; return true end
 
 items, owned = { [legs] = "pants", [chest] = "shirt", [feet] = "shoes" },
     { pants = true, shirt = true, shoes = true }

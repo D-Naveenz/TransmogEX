@@ -24,6 +24,8 @@ Import `TransmogEX.Presets.{GetApiVersion, RegisterReservedPreset, GetPresetInfo
 - `UpdateOwnedPreset(game, id, credential, parts)` explicitly replaces the saved outfit contents. Make this call in response to an owner action so routine startup preserves the player's edits. It returns `Denied` on an ownership mismatch and `Busy` while the player is editing that outfit. `GetPresetInfo(game, id)` returns a copy of the label, owner namespace, and reservation status.
 - While TransmogEX is installed, removing a preset's owner preserves the reservation and player edits. Loading with TransmogEX and its required dependents removed leaves the original Equipment-EX outfit data and internal names in the save.
 
+TransmogEX stores these presets in its own save catalog. Use `WardrobeSystem.ListPresets()` for IDs, `GetPresetParts(id)` for a copy of the saved parts, and `ApplyPreset(id)` to apply an owned preset. `ApplyPreset` reports whether the request was accepted. If items are missing, the available parts are applied, and `IsPresetApplied(id)` remains false for the incomplete appearance.
+
 ## Apartment wardrobe choices
 
 Resolve `TransmogEX.Wardrobe.WardrobeSystem.Get(game)` after session readiness. `ListApartmentPresets()` returns IDs in display order, starting with the locked undress preset when it is present. It returns an empty list while Equipment-EX is blocked or Wardrobe is unavailable. Use `GetPresetInfo(id)` for labels.

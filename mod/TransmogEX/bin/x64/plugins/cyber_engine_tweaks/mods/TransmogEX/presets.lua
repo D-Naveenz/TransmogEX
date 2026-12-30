@@ -50,19 +50,19 @@ function M.nudeAvailable()
     local bridge = M.bridge()
     if not IsDefined(system) or not IsDefined(bridge) then return false end
     local name = bridge:ResolvePresetId(CName.new("TXEX.NUDE"))
-    return reserved(name) and system:HasOutfit(name)
+    return reserved(name) and bridge:HasPreset(name)
 end
 
 function M.showerPreset()
     local system, bridge = M.system(), M.bridge()
     if not IsDefined(system) or not IsDefined(bridge) then return end
     local id = bridge:GetShowerPreset()
-    if reserved(id) and system:HasOutfit(id) then
-        return id, system:GetOutfitParts(id)
+    if reserved(id) and bridge:HasPreset(id) then
+        return id, bridge:GetPresetParts(id)
     end
     if M.nudeAvailable() then
         id = bridge:ResolvePresetId(CName.new("TXEX.NUDE"))
-        return id, system:GetOutfitParts(id)
+        return id, bridge:GetPresetParts(id)
     end
 end
 
@@ -72,7 +72,7 @@ function M.list()
     local version = bridge:GetPresetRevision()
     if entries and revision == version then return entries end
     local updated = {}
-    for _, id in ipairs(system:GetOutfits()) do
+    for _, id in ipairs(bridge:ListPresets()) do
         local info = bridge:GetPresetInfo(id)
         if info and info.isReserved then updated[#updated + 1] = info end
     end
@@ -132,7 +132,7 @@ function M.manage(action, id, value)
         if M.name(id) == "" then return false, "Could not copy the preset." end
     else
         local info = id and M.info(id)
-        if not info or not info.isManaged or info.isLocked or not system:HasOutfit(id) then
+        if not info or not info.isManaged or info.isLocked or not bridge:HasPreset(id) then
             return false, "This preset is unavailable or locked."
         end
         local success

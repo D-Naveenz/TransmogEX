@@ -146,7 +146,7 @@ end
 
 local function appearanceMatches(system, before, wasActive)
     if system:IsActive() ~= wasActive then return false end
-    local current = system:TXEX_CurrentAppearance()
+    local current = presets.bridge():ReadAppearance()
     if #current ~= #before then return false end
     local slots = {}
     for _, part in ipairs(before) do slots[tostring(part:GetSlotID())] = part:GetItemID() end
@@ -174,9 +174,9 @@ local function retain(session)
         end
         if #parts == #session.before then return end
     end
-    if not system:TXEX_ApplyAppearance(parts, name or CName.new("")) then
+    if not presets.bridge():ApplyAppearance(parts, name or CName.new("")) then
         if session.wasActive then
-            system:TXEX_ApplyAppearance(session.before, session.previousName)
+            presets.bridge():ApplyAppearance(session.before, session.previousName)
         else
             system:Deactivate()
         end
@@ -186,7 +186,7 @@ local function retain(session)
     local original = session.priorPending or session
     pending = {
         playerID = session.playerID, before = original.before, wasActive = original.wasActive,
-        previousName = original.previousName, retained = system:TXEX_CurrentAppearance(),
+        previousName = original.previousName, retained = presets.bridge():ReadAppearance(),
         retainedActive = system:IsActive()
     }
     print("[TransmogEX] " .. session.source .. " left an outfit to restore at a towel rack.")
@@ -205,7 +205,7 @@ function M.redress()
     if not M.canRedress() then return false end
     local system = presets.system()
     if pending.wasActive then
-        if not system:TXEX_ApplyAppearance(pending.before, pending.previousName) then return false end
+        if not presets.bridge():ApplyAppearance(pending.before, pending.previousName) then return false end
     else
         system:Deactivate()
         if system:IsActive() then return false end
@@ -257,8 +257,8 @@ function M.begin(actor, kind, source, priority)
         if IsDefined(player) then
             active.playerID = entityKey(player)
             active.wasActive = system:IsActive()
-            active.previousName = system:GetLastUsedOutfit()
-            active.before = system:TXEX_CurrentAppearance()
+            active.previousName = presets.bridge():GetAppliedPreset()
+            active.before = presets.bridge():ReadAppearance()
             active.priorPending = priorPending
             active.preset, active.wanted = preset, parts and presets.copyParts(parts)
         end

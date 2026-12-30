@@ -4,6 +4,9 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ## Unreleased
 
+- Run beside stock Equipment-EX 1.3.3. TransmogEX owns the saved preset catalog and wardrobe preset panel through companion scripts.
+- Import the stock catalog once, preserve previously migrated presets, and export user outfits additively during uninstall preparation.
+
 - Build both RED4ext plugins from Rust, including the native camera, location registry, wardrobe catalog and save-stream bindings.
 - Build and package both plugins through Cargo and the uv CLI in CI.
 - Pin RED4ext SDK 1.1.0 for Cyberpunk 2077 2.51 and update the Rust bindings for its native callback, string, and memory APIs.

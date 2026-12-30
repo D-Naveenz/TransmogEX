@@ -93,15 +93,13 @@ $changed = foreach ($file in Get-ChildItem -LiteralPath $equipment -File) {
     if ($file.Extension -ceq '.bak') { continue }
     if ((Get-FileHash -LiteralPath $file.FullName).Hash -cne $original[$file.Name]) { $file.Name }
 }
-if (Compare-Object $scripts $changed) { throw 'The overlay replaced an unexpected set of Equipment-EX files.' }
+if ($changed -or (Test-Path -LiteralPath (Join-Path $expanded 'r6/scripts/EquipmentEx'))) {
+    throw 'The package contains or changes Equipment-EX files.'
+}
 foreach ($name in $scripts) {
-    $target = Join-Path $equipment $name
-    $patch = Join-Path $repo "mod/TransmogEX/r6/scripts/EquipmentEx/$name"
-    $backup = [IO.Path]::ChangeExtension($target, '.transmogex-stock.bak')
-    if ((Get-FileHash -LiteralPath $target).Hash -cne (Get-FileHash -LiteralPath $patch).Hash -or
-        (Get-FileHash -LiteralPath $backup).Hash -cne $original[$name]) {
-        throw "Overlay or backup contents are incorrect for $name."
+    $backup = [IO.Path]::ChangeExtension((Join-Path $equipment $name), '.transmogex-stock.bak')
+    if ((Get-FileHash -LiteralPath $backup).Hash -cne $original[$name]) {
+        throw "Stock backup contents are incorrect for $name."
     }
 }
-Assert-BackupFails 'Expected the stock Equipment-EX 1.3.3 script'
-Write-Output "Direct-install archive, overlay, and stock backup fixtures passed in $fixture"
+Write-Output "Direct-install and stock preservation fixtures passed in $fixture"

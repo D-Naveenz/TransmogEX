@@ -2,7 +2,7 @@
 
 ## Two-plugin probe deployment
 
-Build and stage the Rust probe with the commands in the [development guide](development.md#cargo-workspace-and-uv-cli). For an agreed runtime test, close the game and pass the staged game-root directory and an unused rollback path to the uv CLI. The probe installer operates on the two mods' runtime paths. It requires the installed Equipment-EX overlays to match byte for byte and preserves edited NIF calibration and CET data.
+Build and stage the Rust probe with the commands in the [development guide](development.md#cargo-workspace-and-uv-cli). For an agreed runtime test, close the game and pass the staged game-root directory and an unused rollback path to the uv CLI. The probe installer operates on the two mods' runtime paths. It verifies the two stock Equipment-EX script hashes and preserves edited NIF calibration and CET data.
 
 ```powershell
 uv run --project tools --locked transmogex deploy-probe $stage $gameRoot --rollback out/rollback/rust-probe
@@ -13,7 +13,7 @@ Use the restore command with the game closed to roll back the probe. The manifes
 
 ## Create a local stage
 
-Use the same game-root layout for local testing and release. The stage contains both archives under `archive/pc/mod/`, each DLL and its scripts under its own `red4ext/plugins/` directory, and a CET directory for each mod under `bin/x64/plugins/cyber_engine_tweaks/mods/`. The `r6/` directory contains both input XML files, the TransmogEX TweakXL prompt catalog, and the two mandatory Equipment-EX replacements. Install using the [Vortex or manual instructions](../README.md#install).
+Use the same game-root layout for local testing and release. The stage contains both archives under `archive/pc/mod/`, each DLL and its scripts under its own `red4ext/plugins/` directory, and a CET directory for each mod under `bin/x64/plugins/cyber_engine_tweaks/mods/`. The `r6/` directory contains both input XML files, the TransmogEX TweakXL prompt catalog. Install using the [Vortex or manual instructions](../README.md#install).
 
 ```powershell
 uv run --project tools --locked transmogex build
@@ -28,7 +28,7 @@ When upgrading from an earlier two-DLL probe, remove the superseded `TransmogEX/
 
 ## Remove a manual install
 
-Follow the save preparation in the [uninstall instructions](../README.md#uninstall), then close Cyberpunk and keep a copy of the preset backups. Remove the `TransmogEX` and `ImmersiveWashroom` directories from `red4ext/plugins/` and the CET mods directory. Remove both named archives from `archive/pc/mod/`, both named XML files from `r6/input/`, and the TransmogEX catalog from `r6/tweaks/TransmogEX/`. Reinstall Equipment-EX 1.3.3 to restore its original scripts.
+Follow the save preparation in the [uninstall instructions](../README.md#uninstall), then close Cyberpunk and keep a copy of the preset backups. Remove the `TransmogEX` and `ImmersiveWashroom` directories from `red4ext/plugins/` and the CET mods directory. Remove both named archives from `archive/pc/mod/`, both named XML files from `r6/input/`, and the TransmogEX catalog from `r6/tweaks/TransmogEX/`.
 
 ## Capture and restore stock scripts for development
 
@@ -40,7 +40,7 @@ uv run --project tools --locked transmogex backup-stock $gameRoot
 
 The command checks both originals against the stock hashes and creates `EquipmentEx.transmogex-stock.bak` and `EquipmentEx.Global.transmogex-stock.bak` beside them. It reuses matching backups and stops if a backup conflicts.
 
-For a stock comparison, follow the [uninstall procedure](../README.md#uninstall). In Vortex, disable TransmogEX and redeploy. In a manual test setup, copy the verified backup files over their corresponding `.reds` files or reinstall stock Equipment-EX. After the comparison, install the staged build again using the same deployment method.
+This backup command supports older installations that shipped replacements. Restore those files once before upgrading to the companion scripts.
 
 ## Release pipeline
 

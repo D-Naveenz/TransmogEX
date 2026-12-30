@@ -170,6 +170,8 @@ def stage(
 
 def package(staged: Path, destination: Path, *, expected_version: str | None = None) -> Path:
     """Publish the ZIP and SHA-256 sidecar without replacing existing outputs."""
+    if (staged / "r6/scripts/EquipmentEx").exists():
+        raise ValueError("The release stage contains Equipment-EX scripts")
     identifier = version(expected_version)
     destination = destination.resolve()
     if not destination.is_relative_to(ROOT):

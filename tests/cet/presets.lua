@@ -34,18 +34,18 @@ local bridge = {
         return true
     end,
     RequestPresetEdit = function(_, id) edited = id; return true end,
-}
-local system = {
-    IsBlocked = function() return false end,
-    HasOutfit = function(_, id) return entries[id] ~= nil end,
-    GetOutfitParts = function() return {} end,
-    TriggerOutfitListEvent = function() end,
-    GetOutfits = function()
+    HasPreset = function(_, id) return entries[id] ~= nil end,
+    GetPresetParts = function() return {} end,
+    ListPresets = function()
         reads = reads + 1
         local result = { "Ordinary" }
         for id in pairs(entries) do result[#result + 1] = id end
         return result
     end,
+}
+local system = {
+    IsBlocked = function() return false end,
+    TriggerOutfitListEvent = function() end,
 }
 IsDefined = function(value) return value ~= nil end
 EnumInt = function(value) return value end

@@ -2,7 +2,7 @@
 
 ## Verify a direct-install package
 
-Run the fixture check against the release ZIP and a directory containing the untouched Equipment-EX 1.3.3 files. The test verifies the ZIP and checksum, copies the runtime folders into a stock fixture under `out/`, and exercises the stock backup command.
+Run the fixture check against the release ZIP and a directory containing the untouched Equipment-EX 1.3.3 files. The test verifies the ZIP and checksum, copies the runtime folders into a stock fixture under `out/`, and checks that every Equipment-EX file retains its original checksum.
 
 ```powershell
 ./tests/deployment/DirectInstall.ps1 -Package $newZip -StockEquipmentEx $stockScripts
@@ -25,9 +25,17 @@ Expect an unresolved `EquipmentEx` import from the dependency check.
 
 For the shipping scripts, copy the installed compiler and its sibling DLL into the repository along with the vanilla bundle and dependencies. Create an empty source folder under the copied game's `r6/` directory. Build a newline-delimited list of absolute `.reds` paths, with each copied dependency, packaged script, and API consumer included once. Use the extracted ZIP or fresh stage for the TransmogEX scripts. The copied compiler takes the empty source directory and base bundle as positional arguments after `-compile`, followed by `-outputCacheFile` and `-compilePathsFile`. Put both output and base cache paths in the copied workspace.
 
-Run the stock diagnostic with Equipment-EX 1.3.3 and omit `PresetMigration.reds` and the catalog consumer from that input list. For the shipping pass, substitute the two packaged replacements at the same positions in the list as their stock Equipment-EX counterparts. Keep stock localization. Include the packaged `PresetMigration.reds` plus a copy of `EquipmentExCatalogConsumer.reds.in` renamed to `EquipmentExCatalogConsumer.reds`. Keeping the game path order lets SCC resolve wrappers from mods such as StreetSense and VFocus after it sees the Equipment-EX methods they wrap. [SCC command shape](https://github.com/wopss/RED4ext/issues/165)
+Compile both release layouts alongside all three stock Equipment-EX 1.3.3 scripts. Include the packaged `PresetMigration.reds` and, for the API check, a copy of `EquipmentExCatalogConsumer.reds.in` renamed to `EquipmentExCatalogConsumer.reds`. Keep the game path order and write the output cache inside the copied workspace. [SCC command shape](https://github.com/wopss/RED4ext/issues/165)
 
 ## Manual runtime smoke test
+
+### Stock Equipment-EX panel probe
+
+Use untouched Equipment-EX 1.3.3 with its normal dependencies in an isolated test installation. Add `StockWardrobeProbe.reds` from `tests/runtime/stock-equipment-ex/` and `EquipmentExOverrides.reds` and `Diagnostics.reds` from `reds/TransmogEX/` under a separate `r6/scripts/TransmogEXStockWardrobeProbe/` folder. This is the earlier controller-handoff fixture. Use it separately from the current full package, which installs its own preset manager.
+
+Open the physical Wardrobe in a disposable save. Look for **TransmogEX Presets** on the left while the stock clothing grid and character preview remain usable. Apply a complete preset and then one containing an unavailable clothing item. Verify that the remaining parts appear and the partial outfit has no checkmark. The fixture has no save or delete action. Close and reopen the menu to check that the replacement attaches again. Repeat at the Inventory entry point if it spawns the same wardrobe screen.
+
+In CET's game log, check `preset_manager_replaced`, `preset_manager_ready`, and `preset_applied skipped=<count>`. The first two distinguish the widget's controller assignment from Equipment-EX's later setup call.
 
 ### Framework-only consumer
 
