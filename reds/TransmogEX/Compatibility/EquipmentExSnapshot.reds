@@ -1,21 +1,17 @@
 module EquipmentEx
 
-import TransmogEX.Utilities.ReadScriptableField
-
-// Stock 1.3.3 exposes outfit names and parts publicly. The appearance state
-// and original timestamps require read-only access to its script fields.
+// Equipment-EX 1.3.3 keeps the original ItemIDs and resolved slots in its
+// logical outfit state. Its preview items are separate instances. Read the
+// stock fields through typed redscript access and clone parts before saving.
 public func TXEX_ReadAppearance(game: GameInstance, system: ref<OutfitSystem>) -> array<ref<OutfitPart>> {
   let parts: array<ref<OutfitPart>>;
   if !IsDefined(system) {
     return parts;
   }
   if system.IsActive() {
-    let state = FromVariant<ref<OutfitState>>(ReadScriptableField(system, n"m_state"));
-    if IsDefined(state) {
-      for part in state.GetParts() {
-        if IsDefined(part) {
-          ArrayPush(parts, OutfitPart.Clone(part));
-        }
+    for part in system.m_state.GetParts() {
+      if IsDefined(part) {
+        ArrayPush(parts, OutfitPart.Clone(part));
       }
     }
     return parts;
@@ -37,12 +33,9 @@ public func TXEX_ReadAppearance(game: GameInstance, system: ref<OutfitSystem>) -
 }
 
 public func TXEX_ReadOutfitTimestamp(system: ref<OutfitSystem>, id: CName) -> Float {
-  let state = FromVariant<ref<OutfitState>>(ReadScriptableField(system, n"m_state"));
-  if IsDefined(state) {
-    let outfit = state.GetOutfit(id);
-    if IsDefined(outfit) {
-      return FromVariant<Float>(ReadScriptableField(outfit, n"m_timestamp"));
-    }
+  if !IsDefined(system) {
+    return 0.0;
   }
-  return 0.0;
+  let outfit = system.m_state.GetOutfit(id);
+  return IsDefined(outfit) ? outfit.m_timestamp : 0.0;
 }

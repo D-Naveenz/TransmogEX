@@ -129,6 +129,7 @@ public class WardrobeSystem extends ScriptableSystem {
   private let openingPhysicalWardrobe: Bool;
   private let apartmentPresetGeneration: Uint32;
   private persistent let appliedPreset: CName;
+  private persistent let presetSelectionInitialized: Bool;
   private let panelEditing: Bool;
 
   public func UnderwearSnapshot() -> Int32 = ReadGameplaySnapshot();
@@ -412,14 +413,23 @@ public class WardrobeSystem extends ScriptableSystem {
   }
 
   public func CaptureLiveAppearance(system: ref<OutfitSystem>) -> ref<WardrobeOutfitSnapshot> {
+    if !IsDefined(system) {
+      return null;
+    }
     let snapshot = new WardrobeOutfitSnapshot();
     snapshot.active = system.IsActive();
     snapshot.name = this.GetAppliedPreset();
-    for source in TXEX_ReadAppearance(this.GetGameInstance(), system) {
-      let part = new PresetPart();
-      part.item = source.GetItemID();
-      part.slot = system.GetItemSlot(part.item);
-      ArrayPush(snapshot.parts, part);
+    if snapshot.active {
+      let parts = TXEX_ReadAppearance(this.GetGameInstance(), system);
+      if ArraySize(parts) != ArraySize(system.GetUsedSlots()) {
+        return null;
+      }
+      for source in parts {
+        let part = new PresetPart();
+        part.item = source.GetItemID();
+        part.slot = source.GetSlotID();
+        ArrayPush(snapshot.parts, part);
+      }
     }
     return snapshot;
   }
@@ -430,7 +440,11 @@ public class WardrobeSystem extends ScriptableSystem {
     }
     if !snapshot.active {
       system.Deactivate();
-      return !system.IsActive();
+      if system.IsActive() {
+        return false;
+      }
+      this.ClearPresetSelection();
+      return true;
     }
     if !system.IsActive() {
       system.UnequipAll();
@@ -559,15 +573,40 @@ public class WardrobeSystem extends ScriptableSystem {
 
   public func ConnectOwnedPresetCatalog() {
     this.catalogConnected = true;
-    if !IsNameValid(this.appliedPreset) {
-      let system = OutfitSystem.GetInstance(this.GetGameInstance());
-      if IsDefined(system) {
-        this.appliedPreset = system.GetLastUsedOutfit();
-        if !this.IsPresetApplied(this.appliedPreset) {
-          this.ClearPresetSelection();
+  }
+
+  // Older saves have an appearance but may lack a TransmogEX selection.
+  // Resolve it once after Equipment-EX has restored the live clothing.
+  // An explicit deselection or partial application must survive reopening.
+  public func InitializePresetSelection(system: ref<OutfitSystem>) {
+    if this.presetSelectionInitialized || !IsDefined(system) {
+      return;
+    }
+    this.presetSelectionInitialized = true;
+    if IsNameValid(this.appliedPreset) || !system.IsActive() {
+      return;
+    }
+    system.UpdateLastUsedOutfit();
+    let stock = this.ResolvePresetId(system.GetLastUsedOutfit());
+    if this.MatchesPresetAppearance(stock, system) {
+      this.appliedPreset = stock;
+      return;
+    }
+    let nude = this.ResolvePresetId(n"TXEX.NUDE");
+    if this.GetPresetInfo(nude).isLocked && this.MatchesPresetAppearance(nude, system) {
+      this.appliedPreset = nude;
+      return;
+    }
+    let match: CName;
+    for id in this.ListPresets() {
+      if this.MatchesPresetAppearance(id, system) {
+        if IsNameValid(match) {
+          return;
         }
+        match = id;
       }
     }
+    this.appliedPreset = match;
   }
 
   public func GetSavedPresetCount() -> Int32 = ArraySize(this.savedPresets);
@@ -840,6 +879,7 @@ public class WardrobeSystem extends ScriptableSystem {
       system.UnequipAll();
     }
     let skipped = ApplyAvailableOutfitParts(system, parts);
+    this.presetSelectionInitialized = true;
     this.appliedPreset = skipped == 0 ? name : n"";
     return skipped == 0;
   }
@@ -856,6 +896,7 @@ public class WardrobeSystem extends ScriptableSystem {
   }
 
   public func ClearPresetSelection() {
+    this.presetSelectionInitialized = true;
     this.appliedPreset = n"";
   }
 
@@ -863,11 +904,12 @@ public class WardrobeSystem extends ScriptableSystem {
     this.IsPresetApplied(this.appliedPreset) ? this.appliedPreset : n"";
 
   public func IsPresetApplied(id: CName) -> Bool {
-    if !IsNameValid(id) || !Equals(id, this.appliedPreset) || !this.HasPreset(id) {
-      return false;
-    }
     let system = OutfitSystem.GetInstance(this.GetGameInstance());
-    if !IsDefined(system) || !system.IsActive() {
+    return Equals(id, this.appliedPreset) && this.MatchesPresetAppearance(id, system);
+  }
+
+  private func MatchesPresetAppearance(id: CName, system: ref<OutfitSystem>) -> Bool {
+    if !IsNameValid(id) || !this.HasPreset(id) || !IsDefined(system) || !system.IsActive() {
       return false;
     }
     let parts = this.GetPresetParts(id);
@@ -886,6 +928,7 @@ public class WardrobeSystem extends ScriptableSystem {
     let system = OutfitSystem.GetInstance(this.GetGameInstance());
     let parts = this.ReadAppearance();
     if !IsDefined(system) || (system.IsActive() && ArraySize(parts) != ArraySize(system.GetUsedSlots())) {
+      Info("Wardrobe", "preset_write_rejected reason=appearance_unavailable");
       return false;
     }
     return this.StoreParts(id, parts, overwrite);
@@ -926,6 +969,8 @@ public class WardrobeSystem extends ScriptableSystem {
       return false;
     }
     this.appliedPreset = id;
+    this.presetSelectionInitialized = true;
+    Info("Wardrobe", s"preset_edited id=\(id)");
     return true;
   }
 
@@ -970,6 +1015,11 @@ public class WardrobeSystem extends ScriptableSystem {
     return this.CreateManagedPresetWithWardrobeOptions(title, false, "");
   }
 
+  // The interactive popup keeps the name and focus when validation fails.
+  public func CanCreatePresetWithTitle(title: String) -> Bool {
+    return this.CanManageTitle(n"", title);
+  }
+
   private func IsWardrobeTitleValid(title: String) -> Bool =
     StrLen(title) <= 80 && !StrContains(title, "##");
 
@@ -1005,6 +1055,7 @@ public class WardrobeSystem extends ScriptableSystem {
     entry.showInPhysicalWardrobes = visible;
     entry.wardrobeTitle = Equals(wardrobeTitle, "") ? n"" : StringToName(wardrobeTitle);
     system.TriggerOutfitListEvent();
+    Info("Wardrobe", s"preset_created id=\(id)");
     return id;
   }
 

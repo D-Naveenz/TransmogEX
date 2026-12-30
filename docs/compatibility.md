@@ -19,7 +19,7 @@ The rebuild passed the native, offline script, and direct-install fixture checks
 
 ## Equipment-EX and session lifecycle
 
-Resolve `OutfitSystem.GetInstance(game)` after `Session/Ready`. `GetOutfits()`, `HasOutfit(name)`, and `GetOutfitParts(name)` read the live outfit list. `EquipItem`, `LoadOutfit`, and `SaveOutfit` apply or save clothing and can decline a request. The package uses all three stock 1.3.3 scripts. TransmogEX stores its own catalog and reads stock outfit parts through the public API. Its version-specific appearance and timestamp reads use Codeware reflection. See the [architecture](architecture.md) and [public APIs](scripting-api.md). [Equipment-EX source](https://github.com/psiberx/cp2077-equipment-ex)
+Resolve `OutfitSystem.GetInstance(game)` after `Session/Ready`. `GetOutfits()`, `HasOutfit(name)`, and `GetOutfitParts(name)` read the stock outfit list. `EquipItem`, `LoadOutfit`, and `SaveOutfit` apply or save clothing and can decline a request. The package uses all three stock 1.3.3 scripts. TransmogEX stores its own catalog. The compatibility adapter uses typed redscript reads of the stock 1.3.3 appearance and migration timestamp fields. This preserves the original ItemIDs and slots for saving and cancelling edits. The adapter compiled offline with stock 1.3.3. Its current UI integration awaits a live check. [Wardrobe verification](evidence/rust-cutover-probe.md#preset-toggle-create-and-edit) · [Equipment-EX source](https://github.com/psiberx/cp2077-equipment-ex)
 
 ## Rust cutover
 

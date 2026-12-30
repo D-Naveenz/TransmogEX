@@ -4,6 +4,9 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ## Unreleased
 
+- Restore preset checkboxes and click-to-deselect in the TransmogEX Wardrobe.
+- Save new presets from the current appearance and restore Edit Outfit, Save Outfit, and Cancel Editing.
+
 - Run beside stock Equipment-EX 1.3.3. TransmogEX owns the saved preset catalog and wardrobe preset panel through companion scripts.
 - Import the stock catalog once, preserve previously migrated presets, and export user outfits additively during uninstall preparation.
 
