@@ -2,6 +2,8 @@ module EquipmentEx
 
 // EquipmentEx 1.3.3
 // TransmogEX compatibility replacement. See LICENSE for upstream attribution.
+import TransmogEX.Diagnostics.Info
+import TransmogEX.EquipmentExOverrides.ApplyAvailableOutfitParts
 import TransmogEX.Wardrobe.{CanMutatePreset, DrawEquipmentPresetRow, IsOpeningPhysicalWardrobe, IsReservedPreset, PresetCatalogSink, SavedPreset, SavedPresetPart, TakeManagedEditRequest}
 import TransmogEX.Features.Wardrobe.{WardrobeEditControls, WardrobePanelUpdate, WardrobePresetPanel}
 import Codeware.UI.*
@@ -1668,7 +1670,8 @@ public class OutfitSystem extends ScriptableSystem {
     if !IsDefined(itemRecord) {
       return false;
     }
-    if !Equals(itemRecord.ItemCategory().Type(), gamedataItemCategory.Clothing) {
+    let category = itemRecord.ItemCategory();
+    if !IsDefined(category) || !Equals(category.Type(), gamedataItemCategory.Clothing) {
       return false;
     }
     if !this.IsOutfitSlot(this.GetItemSlot(recordID)) {
@@ -1804,9 +1807,12 @@ public class OutfitSystem extends ScriptableSystem {
   }
 
   private func ApplyMapping(itemID: ItemID, slotID: TweakDBID) {
+    let record = TweakDBInterface.GetClothingRecord(ItemID.GetTDBID(itemID));
+    if !IsDefined(record) {
+      return;
+    }
     for outfitSlot in this.m_extraSlots {
       if Equals(outfitSlot.slotID, slotID) {
-        let record = TweakDBInterface.GetClothingRecord(ItemID.GetTDBID(itemID));
         let placementSlots = TweakDBInterface.GetForeignKeyArray(record.GetID() + t".placementSlots");
         ArrayResize(placementSlots, 2);
         if NotEquals(outfitSlot.slotID, ArrayLast(placementSlots)) {
@@ -1824,6 +1830,9 @@ public class OutfitSystem extends ScriptableSystem {
 
   private func ResetMapping(itemID: ItemID) {
     let record = TweakDBInterface.GetClothingRecord(ItemID.GetTDBID(itemID));
+    if !IsDefined(record) {
+      return;
+    }
     let placementSlots = TweakDBInterface.GetForeignKeyArray(record.GetID() + t".placementSlots");
     ArrayResize(placementSlots, 2);
     //ArrayPop(placementSlots);
@@ -1860,6 +1869,9 @@ public class OutfitSystem extends ScriptableSystem {
     return IsDefined(this.m_state.GetOutfit(name));
   }
 
+  // Apply usable parts using current slot mappings. A missing clothing mod
+  // leaves its IDs in the saved preset so the pieces can become available
+  // again. Only a complete match counts as selected.
   public func LoadOutfit(name: CName) -> Bool {
     if this.IsBlocked() {
       return false;
@@ -1868,25 +1880,14 @@ public class OutfitSystem extends ScriptableSystem {
     if !IsDefined(outfit) {
       return false;
     }
-    for part in outfit.GetParts() {
-      if !IsDefined(part) {
-        return false;
-      }
-    }
+    let parts = outfit.GetParts();
+    Info("Wardrobe", s"preset_load phase=begin id=\(name) parts=\(ArraySize(parts))");
     this.ActivateWithoutClone();
-    let slots = this.GetOutfitSlots();
-    for part in outfit.GetParts() {
-      let itemID = part.GetItemID();
-      let slotID = this.GetItemSlot(itemID);
-      // part.GetSlotID()
-      this.EquipItem(itemID, slotID);
-      ArrayRemove(slots, slotID);
-    }
-    for slotID in slots {
-      this.UnequipSlot(slotID);
-    }
-    this.SetLastUsedOutfit(name);
-    this.TriggerActivationEvent(name);
+    let skipped = ApplyAvailableOutfitParts(this, parts);
+    let selected = skipped == 0 && this.IsEquipped(name) ? name : n"";
+    this.SetLastUsedOutfit(selected);
+    this.TriggerActivationEvent(selected);
+    Info("Wardrobe", s"preset_load phase=end id=\(name) skipped=\(skipped) selected=\(selected)");
     return true;
   }
 
@@ -2143,7 +2144,11 @@ public class OutfitSystem extends ScriptableSystem {
   }
 
   public func GetItemName(itemID: ItemID) -> String {
-    return ItemID.IsValid(itemID) ? GetLocalizedTextByKey(TweakDBInterface.GetItemRecord(ItemID.GetTDBID(itemID)).DisplayName()) : "";
+    if !ItemID.IsValid(itemID) {
+      return "";
+    }
+    let record = TweakDBInterface.GetItemRecord(ItemID.GetTDBID(itemID));
+    return IsDefined(record) ? GetLocalizedTextByKey(record.DisplayName()) : "";
   }
 
   public static func GetInstance(game: GameInstance) -> ref<OutfitSystem> {

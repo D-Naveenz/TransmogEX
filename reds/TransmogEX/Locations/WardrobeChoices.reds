@@ -1,8 +1,6 @@
 module TransmogEX.Locations
 
-import TransmogEX.Diagnostics.Info
-
-import TransmogEX.Wardrobe.{PresetInfo, WardrobeSystem}
+import TransmogEX.Wardrobe.WardrobeSystem
 
 private class ApartmentWardrobeChoices extends ScriptableService {
   private let choices: array<CName>;
@@ -222,9 +220,7 @@ private class ApartmentWardrobeChoices extends ScriptableService {
       return false;
     }
     if slot < 7 && slot < ArraySize(this.displayed) && NotEquals(this.displayed[slot], n"") {
-      let id = this.displayed[slot];
-      let equipped = wardrobe.EquipApartmentPreset(id);
-      Info("Wardrobe", s"apartment_preset_selection id=\(id) applied=\(equipped)");
+      wardrobe.QueueApartmentPreset(this.displayed[slot], GetPlayer(game));
     } else {
       if slot == 7 || slot == 8 {
         this.page = Max(0, this.page + (slot == 7 ? -1 : 1));
@@ -290,13 +286,6 @@ private class ApartmentWardrobeChoices extends ScriptableService {
       }
     }
     return false;
-  }
-
-  public static func EquipQuickPreset(game: GameInstance, id: CName) -> Bool {
-    let wardrobe = WardrobeSystem.Get(game);
-    let equipped = IsDefined(wardrobe) && wardrobe.EquipApartmentPreset(id);
-    Info("Wardrobe", s"apartment_preset_selection id=\(id) applied=\(equipped)");
-    return equipped;
   }
 }
 
@@ -419,7 +408,10 @@ public func OnTXEX_ApartmentAction(event: ref<TXEX_ApartmentAction>) -> EntityNo
   }
   if ApartmentWardrobeChoices.IsApartmentWardrobe(game, id) {
     if event.kind == 4 {
-      ApartmentWardrobeChoices.EquipQuickPreset(game, event.preset);
+      let wardrobe = WardrobeSystem.Get(game);
+      if IsDefined(wardrobe) {
+        wardrobe.QueueApartmentPreset(event.preset, player);
+      }
     } else {
       if event.kind == 5 {
         this.txexQuickPage = event.page;

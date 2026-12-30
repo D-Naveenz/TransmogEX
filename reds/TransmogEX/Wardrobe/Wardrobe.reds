@@ -1,6 +1,7 @@
 module TransmogEX.Wardrobe
 
 import TransmogEX.Features.Wardrobe.WardrobeEditControls
+import TransmogEX.Diagnostics.Info
 import TransmogEX.Utilities.ReadScriptableField
 import TransmogEX.Player.{NudityPermission, ReadNudityPermission}
 import TransmogEX.Features.Underwear.ReadGameplaySnapshot
@@ -125,6 +126,7 @@ public class WardrobeSystem extends ScriptableSystem {
   private let quickPresetsReady: Bool;
   private let cachedQuickPresets: array<CName>;
   private let openingPhysicalWardrobe: Bool;
+  private let apartmentPresetGeneration: Uint32;
 
   public func UnderwearSnapshot() -> Int32 = ReadGameplaySnapshot();
 
@@ -697,6 +699,11 @@ public class WardrobeSystem extends ScriptableSystem {
 
   public func GetPresetRevision() -> Int32 = this.presetRevision;
 
+  private func IsPhysicalWardrobePreset(id: CName, nude: CName) -> Bool {
+    let info = this.GetPresetInfo(id);
+    return Equals(id, nude) ? info.isLocked : info.showInPhysicalWardrobes;
+  }
+
   // Call after session readiness. The locked undress preset comes first when
   // present, followed by Equipment-EX outfits enabled for physical wardrobes.
   // The list is cached by catalog revision for per-frame prompt consumers.
@@ -710,11 +717,11 @@ public class WardrobeSystem extends ScriptableSystem {
       return this.cachedQuickPresets;
     }
     let nude = this.ResolvePresetId(n"TXEX.NUDE");
-    if system.HasOutfit(nude) && this.GetPresetInfo(nude).isLocked {
+    if system.HasOutfit(nude) && this.IsPhysicalWardrobePreset(nude, nude) {
       ArrayPush(names, nude);
     }
     for id in system.GetOutfits() {
-      if NotEquals(id, nude) && this.GetPresetInfo(id).showInPhysicalWardrobes {
+      if NotEquals(id, nude) && this.IsPhysicalWardrobePreset(id, nude) {
         ArrayPush(names, id);
       }
     }
@@ -727,10 +734,49 @@ public class WardrobeSystem extends ScriptableSystem {
   // Recheck eligibility when the player selects a row. The displayed list can
   // outlive an outfit edit or the readiness window in which it was built.
   public func EquipApartmentPreset(id: CName) -> Bool {
-    if this.IsDirectWardrobeBusy() || !ArrayContains(this.ListApartmentPresets(), id) {
+    let system = OutfitSystem.GetInstance(this.GetGameInstance());
+    if !this.ready || this.IsPresetUninstallPrepared() || !IsDefined(system) {
+      Info("Wardrobe", s"apartment_preset_selection id=\(id) applied=false reason=unavailable");
       return false;
     }
-    return OutfitSystem.GetInstance(this.GetGameInstance()).LoadOutfit(id);
+    if this.IsDirectWardrobeBusy() {
+      Info("Wardrobe", s"apartment_preset_selection id=\(id) applied=false reason=wardrobe_busy");
+      return false;
+    }
+    if !this.IsPhysicalWardrobePreset(id, this.ResolvePresetId(n"TXEX.NUDE")) || !system.HasOutfit(id) {
+      Info("Wardrobe", s"apartment_preset_selection id=\(id) applied=false reason=preset_ineligible");
+      return false;
+    }
+    if system.IsBlocked() {
+      Info("Wardrobe", s"apartment_preset_selection id=\(id) applied=false reason=equipment_blocked");
+      return false;
+    }
+    let accepted = system.LoadOutfit(id);
+    Info("Wardrobe", s"apartment_preset_selection id=\(id) applied=\(accepted)");
+    return accepted;
+  }
+
+  // Scene choices can arrive through a blackboard listener on a worker.
+  // Queue the equipment operation on the Wardrobe system and recheck the
+  // player and session when the request is delivered.
+  public func QueueApartmentPreset(id: CName, player: ref<PlayerPuppet>) {
+    if !this.ready || !IsDefined(player) {
+      return;
+    }
+    let request = new ApartmentPresetRequest();
+    request.id = id;
+    request.player = player;
+    request.generation = this.apartmentPresetGeneration;
+    this.QueueRequest(request);
+  }
+
+  private final func OnApartmentPresetRequest(request: ref<ApartmentPresetRequest>) {
+    let player = GetPlayer(this.GetGameInstance());
+    if request.generation != this.apartmentPresetGeneration || !IsDefined(player)
+      || player != request.player || player.IsDead() || player.IsInCombat() {
+      return;
+    }
+    this.EquipApartmentPreset(request.id);
   }
 
   private func CanManageTitle(id: CName, title: String) -> Bool {
@@ -1011,6 +1057,7 @@ public class WardrobeSystem extends ScriptableSystem {
     this.TXEX_SetPresetSession(false, false);
     this.pendingPresetEdit = n"";
     this.openingPhysicalWardrobe = false;
+    this.apartmentPresetGeneration += 1u;
     this.TXEX_LogCatalogStep(n"session_ending", 0, this.GetSavedPresetCount(), 0);
     this.ready = false;
     this.quickPresetsReady = false;
@@ -1024,6 +1071,12 @@ public class WardrobeSystem extends ScriptableSystem {
     this.restoredSaveVersion = 0;
     this.restoredGameVersion = 0;
   }
+}
+
+private class ApartmentPresetRequest extends ScriptableSystemRequest {
+  public let id: CName;
+  public let player: wref<PlayerPuppet>;
+  public let generation: Uint32;
 }
 
 private class WardrobeRestoreCallback extends DelayCallback {

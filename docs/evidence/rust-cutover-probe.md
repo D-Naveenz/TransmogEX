@@ -147,3 +147,23 @@ The native probe checks the PE32+ build identity, vtable pointers, and entry byt
 The probe logs phase, generation, and thread ID to compare delivery against Codeware. Wardrobe teardown still uses Codeware's `Session/BeforeEnd`. Live callback delivery and the timing required to replace that teardown remain open.
 
 The standard and probe Release builds passed, along with CTest, both lifecycle state tests, and offline compilation of the framework-only and combined redscript sets. The local framework-only deployment on December 30 removed the temporary relay and verified the native probe DLL against the staged SHA-256. It retained the previously installed framework archive. The rollback is `out/rollback/session-lifecycle-native/`.
+
+## December 30 Glen quickload and Wardrobe
+
+The Steam 2.51 run with Codeware 1.23.1 installed the Rust observer. Native BeforeStart ran on one worker thread and Start ran on another for both the manual-save load and the quickload. Pregame was filtered. On quickload, the Codeware-triggered Wardrobe cleanup logged at 09:49:40.627, native BeforeEnd at 09:49:40.637, native End at 09:49:42.138, and Wardrobe's scriptable-system detach at 09:49:42.141. The subsequent save was associated with the new generation and reached `Session/Ready`. Direct save switching and return-to-menu timing remain untested for this probe.
+
+The initial save restored The Glen from its trigger footprint. The framework-only installation suspended the Washroom runtime. The quickload logs end before another apartment-presence notification, so they do not establish whether the combined build restores Washroom interactions on that route.
+
+Three accepted physical Wardrobe choices reached the old application path and returned false for `TXEX.Nude`. The old log did not identify the rejection gate. Physical choices now queue an engine request with the player identity and session generation, then check the live catalog, menu ownership and equipment eligibility at execution. The new trace records the rejection reason if one of those gates declines the request.
+
+The player reported a hang after selecting an Equipment-EX outfit with clothing mods missing locally. The logs stop after the Wardrobe panel mounts and provide no stack for the hang. The original 1.3.3 loader tries each clothing part and uses the live outfit hash for selection. The TransmogEX overlay now checks live records before requesting item previews and applies only the eligible parts with current slot mappings. A partial load clears its selection and keeps all part IDs in the saved preset. The item-label and custom slot-mapping lookups also handle unresolved clothing records. The combined game test still needs to verify both fixes. [Equipment-EX upstream](https://github.com/psiberx/cp2077-equipment-ex)
+
+## Stock Equipment-EX integration check
+
+The player restored Equipment-EX 1.3.3. Both installed script hashes match the stock pair in the deployment tool. TransmogEX's full script set currently requires the patched catalog classes and `TXEX_*` methods. The copied redscript 0.5.32 compiler reported unresolved imports and methods against the stock pair. The installed Equipment-EX scripts were left intact during the comparison.
+
+Direct `@wrapMethod` on `EquipmentEx.OutfitSystem` failed offline. An imported short name and a short name in the same module were unresolved. A dotted path and a quoted path were invalid annotation arguments. In 0.5.32, method annotations take an identifier from global scope. Classes declared in a module are entered in the module's symbol table, which body-level imports can access. [Compiler symbol registration and annotation resolution](https://github.com/jac3km4/redscript/blob/v0.5.32/compiler/src/unit.rs)
+
+The same compiler accepted a wrapper on the game's `WardrobeUIGameController.OnInitialize` alongside stock Equipment-EX, a subclass of its public `WardrobeScreenController`, and an external Ink widget spawn using the subclass name. The probe only compiled those integration points. Runtime controller attachment and the independent preset panel remain to be tested.
+
+The extracted `TransmogEX.EquipmentExOverrides` appearance adapter also compiled with the stock pair using only public calls. The framework-only and combined script suites passed with the current overlay and that adapter. The probe did not deploy, and the restored stock hashes were checked again after the build.

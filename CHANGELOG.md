@@ -20,6 +20,8 @@ This file tracks changes that affect players, mod integrators, and people buildi
 - Split Washroom fixture and camera coordination from the TransmogEX prompt host. Add an internal framework-only staging and deployment check.
 - Include the checked save-source observer in standard builds so ordinary Wardrobe migration can verify the original catalog backup. Keep the proven Codeware session-ending trigger.
 - Add an opt-in Rust lifecycle trace for playable world start and teardown on Steam 2.51.
+- Apply physical wardrobe choices through the Wardrobe system queue and validate the selected outfit against the live catalog.
+- Apply the available clothes from a partial Equipment-EX preset, clear its selection, and preserve its saved parts for when the clothing mod returns.
 
 - Expose apartment wardrobe preset listing and selection through the TransmogEX Wardrobe API.
 
