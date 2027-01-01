@@ -4,9 +4,11 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ## Unreleased
 
+- Customize the built-in Nude outfit in Wardrobe or queue an edit from CET. Preserve its saved items on startup and protect its name and reservation.
+
 - Show Save and Cancel immediately when editing an outfit. Dim Save and hide its shortcut until the outfit changes.
 
-- Keep a checked outfit selected on repeat clicks. Use No Outfit to turn off overrides and Nude for the active empty appearance.
+- Keep a checked outfit selected on repeat clicks. Use No Outfit to turn off overrides and Nude for the saved default appearance.
 - Allow editing unlocked reserved outfits in Wardrobe. Delete player-managed presets through CET.
 - Use outfit labels throughout the Wardrobe panel. Save and select new outfits from the current appearance. Restore the contextual Edit Outfit action, shortcut hint, and split Save and Cancel buttons.
 

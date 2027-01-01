@@ -42,6 +42,9 @@ public class PresetInfo {
   public let ownerNamespace: String;
   public let isReserved: Bool;
   public let isLocked: Bool;
+  // The reservation lock protects the built-in identity. Players can still
+  // choose which Equipment-EX items belong to their baseline appearance.
+  public let canEditContents: Bool;
   public let isManaged: Bool;
   public let showInPhysicalWardrobes: Bool;
   public let wardrobeTitle: String;
@@ -228,7 +231,8 @@ public class WardrobeSystem extends ScriptableSystem {
 
   public func RequestPresetEdit(id: CName) -> Bool {
     let info = this.GetPresetInfo(id);
-    if !this.CanWriteReservedPresets() || this.IsDirectWardrobeBusy() || !info.isManaged || info.isLocked {
+    if !this.CanWriteReservedPresets() || this.IsDirectWardrobeBusy() || !info.canEditContents
+      || (!info.isManaged && !info.isLocked) || !this.HasPreset(info.id) {
       return false;
     }
     this.pendingPresetEdit = info.id;
@@ -364,7 +368,7 @@ public class WardrobeSystem extends ScriptableSystem {
     if !IsDefined(this.directControls)
       || !this.directControls.IsEditingPreset(id)
       || !this.HasPreset(id)
-      || system.IsBlocked() || this.GetPresetInfo(id).isLocked {
+      || system.IsBlocked() || !this.GetPresetInfo(id).canEditContents {
       return false;
     }
     this.directDraftWrite = id;
@@ -715,11 +719,15 @@ public class WardrobeSystem extends ScriptableSystem {
       info.displayName = NameToString(entry.title);
       info.ownerNamespace = NameToString(entry.owner);
       info.isReserved = true;
-      info.isLocked = entry.isLocked || Equals(entry.legacyId, n"TXEX.NUDE")
-        && Equals(entry.owner, n"TXEX") || Equals(entry.id, n"TXEX.NUDE") && Equals(entry.owner, n"TXEX");
+      let builtInNude = Equals(entry.owner, n"TXEX")
+        && Equals(entry.id, this.ResolvePresetId(n"TXEX.NUDE"));
+      info.isLocked = entry.isLocked || builtInNude;
+      info.canEditContents = !info.isLocked || builtInNude;
       info.isManaged = entry.isManaged;
       info.showInPhysicalWardrobes = entry.showInPhysicalWardrobes;
       info.wardrobeTitle = Equals(entry.wardrobeTitle, n"") ? "" : NameToString(entry.wardrobeTitle);
+    } else {
+      info.canEditContents = this.HasPreset(id);
     }
     return info;
   }
@@ -757,7 +765,7 @@ public class WardrobeSystem extends ScriptableSystem {
     if !this.IsReservedPreset(id) || NotEquals(id, n"") && Equals(id, this.authorizedPresetWrite) {
       return true;
     }
-    return allowDirectDraft && this.IsSavingDirectDraft(id) && !this.GetPresetInfo(id).isLocked;
+    return allowDirectDraft && this.IsSavingDirectDraft(id) && this.GetPresetInfo(id).canEditContents;
   }
 
   public func GetPresetRevision() -> Int32 = this.presetRevision;
@@ -902,9 +910,8 @@ public class WardrobeSystem extends ScriptableSystem {
     this.appliedPreset = n"";
   }
 
-  // No Outfit means Equipment-EX is inactive. An active empty appearance
-  // defaults to the locked Nude reservation. Preserve explicit empty outfits
-  // and leave custom combinations unselected so players can save them.
+  // No Outfit means Equipment-EX is inactive. Prefer explicit selections,
+  // then match the player's saved Nude outfit, including any accessories.
   public func GetAppliedPreset() -> CName {
     let system = OutfitSystem.GetInstance(this.GetGameInstance());
     if !IsDefined(system) || !system.IsActive() {
@@ -985,7 +992,7 @@ public class WardrobeSystem extends ScriptableSystem {
     let info = this.GetPresetInfo(id);
     let system = OutfitSystem.GetInstance(this.GetGameInstance());
     if !IsNameValid(id) || NotEquals(this.panelDraft, id) || !this.CanWriteReservedPresets() || !IsDefined(system)
-      || system.IsBlocked() || info.isLocked
+      || system.IsBlocked() || !info.canEditContents
       || !this.SaveAppearance(id, true) {
       return false;
     }
@@ -1182,18 +1189,12 @@ public class WardrobeSystem extends ScriptableSystem {
     return result;
   }
 
+  // Only the first registration starts empty. Session startup must preserve
+  // saved parts, even if a mod that supplies one of them is temporarily absent.
   public func SeedNudePreset() -> PresetResult {
     let result = this.RegisterInternal("TXEX", "NUDE", "Nude", "TransmogEX", [], true);
     if Equals(result, PresetResult.Created) || Equals(result, PresetResult.AlreadyRegistered) {
-      let id = this.ResolvePresetId(n"TXEX.NUDE");
-      let system = OutfitSystem.GetInstance(this.GetGameInstance());
-      if ArraySize(this.GetPresetParts(id)) > 0 {
-        if NotEquals(this.WriteParts(system, id, [], true), PresetResult.Updated) {
-          return PresetResult.Unavailable;
-        }
-        system.TriggerOutfitListEvent();
-      }
-      this.LockBuiltInPreset(id);
+      this.LockBuiltInPreset(this.ResolvePresetId(n"TXEX.NUDE"));
     }
     return result;
   }

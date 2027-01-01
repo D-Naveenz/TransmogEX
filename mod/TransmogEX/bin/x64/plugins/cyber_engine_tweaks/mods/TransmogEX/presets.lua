@@ -90,6 +90,10 @@ function M.reset()
     entries, revision = nil, nil
 end
 
+function M.canQueueEdit(info)
+    return info and info.canEditContents and (info.isManaged or info.isLocked)
+end
+
 local function cleanTitle(title)
     local cleaned = title:match("^%s*(.-)%s*$")
     if cleaned == "" or #cleaned > 80 or cleaned:find("%c") or cleaned:find("##", 1, true) then return nil end
@@ -132,6 +136,10 @@ function M.manage(action, id, value)
         if M.name(id) == "" then return false, "Could not copy the preset." end
     else
         local info = id and M.info(id)
+        if action == "edit" and M.canQueueEdit(info) and bridge:HasPreset(id) then
+            if bridge:RequestPresetEdit(id) then return true, "Open a physical wardrobe to edit this preset." end
+            return false, "Could not queue this preset for editing."
+        end
         if not info or not info.isManaged or info.isLocked or not bridge:HasPreset(id) then
             return false, "This preset is unavailable or locked."
         end
@@ -144,8 +152,6 @@ function M.manage(action, id, value)
             success = bridge:SetPhysicalWardrobeVisibility(id, value)
         elseif action == "wardrobeOptions" and options then
             success = bridge:SetPhysicalWardrobeOptions(id, options.visible, wardrobeTitle)
-        elseif action == "edit" then
-            if bridge:RequestPresetEdit(id) then return true, "Open a physical wardrobe to edit this preset." end
         end
         if not success then return false, "Could not update the preset." end
     end

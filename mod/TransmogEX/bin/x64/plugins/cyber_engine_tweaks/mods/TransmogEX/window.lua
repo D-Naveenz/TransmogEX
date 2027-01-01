@@ -177,7 +177,9 @@ local function drawPresets(ctx, entries)
         state.wardrobeVisible, state.wardrobeTitle = false, ""
     end
     ImGui.SameLine()
-    if button(icon("Pencil", "Edit"), mutable) then ctx.queue("edit", selected.id) end
+    if button(icon("Pencil", "Edit"), ctx.canManage and presets.canQueueEdit(selected)) then
+        ctx.queue("edit", selected.id)
+    end
     ImGui.SameLine()
     if button("Rename", mutable) then
         state.form, state.title, state.message = "rename", selected.displayName, nil
@@ -194,8 +196,8 @@ local function drawPresets(ctx, entries)
         for _, entry in ipairs(entries) do
             local key = presets.name(entry.id)
             local text = entry.displayName:gsub("##", "# #")
-            local label = entry.isLocked and icon("Lock", text) or text
-            if entry.isLocked and label == text then label = "[Locked] " .. label end
+            local label = entry.isLocked and entry.canEditContents and text .. " (Built-in)" or text
+            if entry.isLocked and not entry.canEditContents then label = icon("Lock", text) end
             if toggleRow(label .. "##preset" .. key, entry.id == state.selected) then
                 state.selected, state.form, state.message = entry.id, nil, nil
             end

@@ -59,11 +59,11 @@ public class WardrobePresetPanel {
   public func CanDelete(id: CName) -> Bool = !this.service.GetPresetInfo(id).isReserved;
 
   private func CanEditSelected() -> Bool =
-    NotEquals(this.selected, n"") && !this.service.GetPresetInfo(this.selected).isLocked;
+    NotEquals(this.selected, n"") && this.service.GetPresetInfo(this.selected).canEditContents;
 
   public func BeginManagedEdit(id: CName) -> Bool {
     let info = this.service.GetPresetInfo(id);
-    if this.IsEditing() || !info.isManaged || info.isLocked || this.system.IsBlocked() {
+    if this.IsEditing() || (!info.isManaged && !info.isLocked) || !info.canEditContents || this.system.IsBlocked() {
       return false;
     }
     let before = this.service.CaptureLiveAppearance(this.system);

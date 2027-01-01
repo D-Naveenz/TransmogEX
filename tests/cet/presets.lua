@@ -1,7 +1,7 @@
 package.path = "mod/TransmogEX/bin/x64/plugins/cyber_engine_tweaks/mods/TransmogEX/?.lua;" .. package.path
 
 local entries = {
-    ["TXEX.Nude"] = { id = "TXEX.Nude", displayName = "Nude", isReserved = true, isLocked = true },
+    ["TXEX.Nude"] = { id = "TXEX.Nude", displayName = "Nude", isReserved = true, isLocked = true, canEditContents = true },
     ["Theme.Chill"] = { id = "Theme.Chill", displayName = "Chill", isReserved = true, isLocked = false },
 }
 local revision, reads, edited = 0, 0, nil
@@ -14,7 +14,7 @@ local bridge = {
     GetShowerPreset = function() return "TXEX.Nude" end,
     SeedNudePreset = function() return 2 end,
     CreateManagedPreset = function(_, title)
-        entries["TXEX.User1"] = { id = "TXEX.User1", displayName = title, isReserved = true, isLocked = false, isManaged = true }
+        entries["TXEX.User1"] = { id = "TXEX.User1", displayName = title, isReserved = true, isLocked = false, isManaged = true, canEditContents = true }
         revision = revision + 1
         return "TXEX.User1"
     end,
@@ -65,6 +65,7 @@ local first = presets.list()
 assert(#first == 2 and first[1].id == "TXEX.Nude")
 assert(presets.list() == first and reads == 1, "Drawing again should reuse the list")
 assert(not presets.manage("rename", "TXEX.Nude", "New"))
+assert(presets.manage("edit", "TXEX.Nude") and edited == "TXEX.Nude")
 assert(not presets.manage("delete", "TXEX.Nude") and entries["TXEX.Nude"])
 assert(not presets.manage("delete", "Theme.Chill"))
 assert(not presets.manage("add", nil, "   "))

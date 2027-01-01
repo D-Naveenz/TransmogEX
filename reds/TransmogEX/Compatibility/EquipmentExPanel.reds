@@ -209,7 +209,7 @@ private class TXEX_PresetManager extends OutfitManagerController {
       return false;
     }
     let info = this.catalog.GetPresetInfo(id);
-    return !info.isLocked;
+    return info.canEditContents;
   }
 
   private func BeginEdit(id: CName) {
