@@ -1,1 +1,13 @@
-{}
+{
+    "python.analysis.exclude": [
+        "**/assets/**",
+        "**/compatibility/**",
+        "**/dist/**",
+        "**/graphify-out/**",
+        "**/mod/**",
+        "**/out/**",
+        "**/target/**",
+        "**/vendor/**",
+        "tools/bin/**"
+    ]
+}

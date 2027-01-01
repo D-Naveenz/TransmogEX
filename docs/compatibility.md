@@ -7,9 +7,9 @@ TransmogEX targets Cyberpunk 2077 2.51, executable version `3.0.88.65183`, and E
 | Component | Version or interface | Evidence |
 | --- | --- | --- |
 | Cyberpunk 2077 | 2.51, executable `3.0.88.65183` | Fixed numeric file version and the December 17 20:54 RED4ext log. |
-| RED4ext | 1.32.1, loader API v1 | The same loader log. The plugin registers its adjacent `Scripts/` directory through the loader script API. |
-| RED4ext SDK | `a8387fdd343564c0d5bf6fe6e0b9d9dc666ba551` | The 2.51 header provides the runtime constant and switches native callbacks to `const rtti::IType*` for the result type parameter. |
-| Equipment-EX | 1.3.3 | Installed scripts and the two pinned stock hashes in the development backup command. The patched bridge uses `OutfitSystem` and delegates its left Wardrobe panel to TransmogEX. |
+| RED4ext | 1.32.1 prerelease baseline, 1.32.3 observed locally, loader API v1 | The December 28 16:24 loader log reports 1.32.3 and game 2.51. The plugin registers its adjacent `Scripts/` directory through the loader script API. |
+| RED4ext SDK | 1.1.0, `f9b8e142ef2c151025190fa0ab8210f3d94429bc` | Includes the 2.51 runtime constant. Native callbacks receive `const rtti::IType*` for the return type. |
+| Equipment-EX | 1.3.3 | Installed scripts and the two pinned stock hashes in the development backup command. The companion controller replaces the preset manager at widget spawn using Codeware. |
 | redscript | 0.5.32 | Copied installed compiler. Stock and patched 2.51 stacks compiled offline with the public API consumers. |
 | Codeware | 1.22.1 prerelease baseline, 1.22.2 observed locally | The December 17 20:54 loader log records 1.22.2. Session events, player previews, Ink widgets, reflection, and mod logging use Codeware's script interfaces. |
 | Cyber Engine Tweaks | 1.39.2 | Installed 2.51 prerelease stack. CET provides the Lua adapter and uninstall UI. |
@@ -19,13 +19,31 @@ The rebuild passed the native, offline script, and direct-install fixture checks
 
 ## Equipment-EX and session lifecycle
 
-Resolve `OutfitSystem.GetInstance(game)` after `Session/Ready`. `GetOutfits()`, `HasOutfit(name)`, and `GetOutfitParts(name)` read the live outfit list. `EquipItem`, `LoadOutfit`, and `SaveOutfit` apply or save clothing and can decline a request. The package overlays the 1.3.3 main and global scripts. Equipment-EX supplies localization. See the [architecture](architecture.md) and [public APIs](../scripts/redscript/README.md). [Equipment-EX source](https://github.com/psiberx/cp2077-equipment-ex)
+Resolve `OutfitSystem.GetInstance(game)` after `Session/Ready`. `GetOutfits()`, `HasOutfit(name)`, and `GetOutfitParts(name)` read the stock outfit list. `EquipItem`, `LoadOutfit`, and `SaveOutfit` apply or save clothing and can decline a request. The package uses all three stock 1.3.3 scripts. TransmogEX stores its own catalog. The compatibility adapter uses typed redscript reads of the stock 1.3.3 appearance and migration timestamp fields. This preserves the original ItemIDs and slots for saving and cancelling edits. The adapter compiled offline with stock 1.3.3. Its current UI integration awaits a live check. [Wardrobe verification](evidence/rust-cutover-probe.md#preset-toggle-create-and-edit) · [Equipment-EX source](https://github.com/psiberx/cp2077-equipment-ex)
+
+## Rust cutover
+
+The workspace pins the `red4ext-rs` fork at `b2b6de67576b` and its nested SDK at `f9b8e142`. The fork supplies the 2.51 VM callback signature, named `out` argument decoding, fallible CName lookup, and length-aware engine string access. The December 27 probe verified earlier DLLs and live script compilation. With Codeware 1.23.0, Wardrobe detach arrived about a second after `Session/BeforeEnd` on both tested exit routes. The first combined release keeps the earlier Codeware trigger. [SDK 2.51 verification](evidence/rust-cutover-probe.md#sdk-110-for-game-251) · [Probe launch evidence](evidence/rust-cutover-probe.md#runtime-verification)
+
+Codeware 1.23.1 was observed locally on December 29. Its callback implementation maps the four core session phases to `IGameSystem` virtual methods. Those slots, their quest-system receivers, and the pregame handler lookup were checked against the installed Steam 2.51 executable for the internal Rust probe. [Native lifecycle evidence](evidence/rust-cutover-probe.md#rust-session-lifecycle-observer)
+
+The December 30 Glen launch confirmed the four phases through the first save and quickload. Native BeforeEnd arrived 10 ms after Codeware's Wardrobe cleanup and before the engine's scriptable-system detach. This route supports continued timing investigation while Wardrobe cleanup stays on Codeware. A preset with missing clothing mods should apply only the available parts and leave the saved item IDs available for a later load. [Glen launch and wardrobe follow-up](evidence/rust-cutover-probe.md#december-30-glen-quickload-and-wardrobe)
+
+Installed ArchiveXL 1.29.4 logged the successful mount of `red4ext/plugins/mod_settings/ModSettings.archive` on December 26, 2026. TransmogEX's own attempt to register adjacent archives on December 27 hit a missing engine string-constructor address in the pinned Rust SDK. The current stage uses `archive/pc/mod/` for both archives. [Probe launch evidence](evidence/rust-cutover-probe.md#runtime-verification) · [ArchiveXL registration support](https://github.com/psiberx/cp2077-archive-xl/blob/v1.29.4/support/red4ext/ArchiveXL.hpp)
 
 ## Default underwear removal
 
 The feature reads `IsNudityAllowed()` at readiness and main-menu character creation. It suppresses V's known built-in underwear through the equipment and preview hooks. The historical checks and open camera and preview cases are recorded in the [underwear evidence](evidence/2.50.md#default-underwear-removal). Recheck the game setting and appearance on the current build using the [runtime procedure](testing.md#manual-runtime-smoke-test).
 
 ## Apartment fixture evidence
+
+The December 29 21:15 probe confirmed Wardrobe migration on 2.51. The Glen standalone shower accepted both choices and entered the fade, then rejected the camera because the active view was far from the fixture. The revised camera handoff needs a live retest. [Glen shower camera](evidence/rust-cutover-probe.md#december-29-glen-shower-camera)
+
+The December 29 21:07 probe confirmed the corrected save-path lookup on 2.51. The wardrobe still deferred migration because the verified fingerprint was withheld when recovery was disabled. That gate now applies only to mixed-catalog recovery. The same launch recorded a CET argument error during shower entry and a native population-pooling crash. Causation for the native crash is unresolved. [December 29 follow-up](evidence/rust-cutover-probe.md#december-29-glen-follow-up)
+
+The December 29 SDK 1.1.0 probe loaded both DLLs and compiled redscript on game 2.51. The Glen toilet and its camera completed, and presence recovered on quickload. Both loads deferred Wardrobe initialization after the native Saved Games lookup failed. The same run showed the stock shower taking the camera back. The follow-up routes the five free-roam apartment choices to the Washroom and uses the corrected Windows SDK known-folder ID. Runtime verification of the follow-up is pending. [December 29 test and follow-up](evidence/rust-cutover-probe.md#december-29-glen-follow-up)
+
+On 2.51, the H10 doorway test confirmed that `Districts.VApartment` activates the Washroom and that leaving restores the stock flush prompt. The four rental apartments have distinct stock player-channel notifiers in their quest sectors. Their district IDs were verified offline. Live doorway and restore behavior remain pending. [H10 launch evidence](evidence/rust-cutover-probe.md#h10-presence-probe) · [Rental trigger evidence](evidence/rust-cutover-probe.md#rental-apartment-presence-probe)
 
 Interaction Camera uses the game’s stock `MouseX`, `MouseY`, `PhotoMode_MouseMove`, and `PhotoMode_MouseRotation` mappings from the local 2.51 input configuration. TransmogEX registers its actions in Exploration and InteractionActions and only handles them while it owns the bathroom shot. The live workspot still needs verification for mouse delivery, movement isolation, and callback cleanup.
 
@@ -137,7 +155,15 @@ The December 21 21:27 report lists the restored 12,288-byte TransmogEX bathroom 
 
 The player reproduced the save-load failure after removing mods and verifying the game files in Steam. A new game started successfully. Preset recovery runs after Codeware's Session/Ready and therefore cannot repair saves that fail during world restore. [Codeware lifecycle](https://github.com/psiberx/cp2077-codeware/wiki)
 
-The build contains a disabled diagnostic adapter for the native save stream. The published stream method layout is reverse-engineered, and its ABI and load-route coverage on Cyberpunk 2077 2.51 still require verification. Explicit load, Continue, quickload, checkpoint reload, and pending-identity cleanup each await a live test. Save-specific original backup creation and automatic mixed-catalog recovery stay off in the default build. [Native save-stream reference](https://github.com/alphanin9/CyberpunkNewGamePlus/issues/4)
+### December 26 save-stream probe
+
+Static inspection of the installed Windows 2.51 executable (`3.0.88.65183`) confirmed the container load slot `+0x148` and load-stream name slot `+0x58`. The name getter constructs a `CString` result in caller-provided storage and returns the same pointer. The opt-in probe checks the mapped container vtable entry before attaching during RED4ext plugin loading and validates the concrete stream vtable before calling the getter. Save-specific original backup creation and automatic mixed-catalog recovery stay off in the diagnostic build. [Binary evidence](evidence/2.51-save-stream.md)
+
+The 19:21 launch with RED4ext 1.32.3 and Codeware 1.23.0 matched all four explicit loads to their independent save-file hashes at Session/Ready. The title-screen new game reached Session/Ready with no fingerprint after the last restored session ended. The 19:43 launch also matched title-screen Continue with `AutoSave-12`, two Last Checkpoint reloads of `AutoSave-13`, and Quickload with `QuickSave-5`. `ManualSave-5` restored in the 19:43 and 19:51 launches with NovaCity 2.6.1 loaded. [Runtime evidence](evidence/2.51-save-stream.md#runtime-verification)
+
+The 20:01 launch confirmed NovaCity's DLL, scripts and archive were absent. The container load callback succeeded on the same `ManualSave-5` bytes, then the game hit the weather restore access violation before Session/Ready. Recovery was disabled. In the 20:32 launch, `ManualSave-7` returned to **Load Game** with an error after its `sav.dat` was temporarily renamed. The rejection preceded the native callback, and `AutoSave-9` restored in the same process with the expected fingerprint. The offline retry test verifies replacement of the provisional fingerprint after a simulated late failure. Live failure coverage comprises the early rejection and the crash during world restore. [Failed world restore evidence](evidence/2.51-save-stream.md#failed-world-restore-with-novacity-removed) · [Early rejection evidence](evidence/2.51-save-stream.md#early-rejection-with-a-missing-save-file) · [Controlled retry check](evidence/2.51-save-stream.md#controlled-retry-check)
+
+The 21:00 recovery-enabled test launch on RED4ext 1.32.3 created and verified a fingerprint-keyed original backup for `ManualSave-5`, then committed migration of its ten Equipment-EX outfits. `QuickSave-1` had an empty source catalog and skipped the backup. [Recovery-enabled runtime evidence](evidence/2.51-save-stream.md#recovery-enabled-original-backup-check)
 
 ### December 23 bathroom camera
 
@@ -156,3 +182,7 @@ The revised clips use the 2.51 player bench motion from the push-off, with the t
 The player confirmed the hand distortion in earlier in-game builds. The updated brace points the palm normals toward the thighs and applies most of the roll around the forearm axis. The offline checks cover palm direction, continuous wrist and forearm rotation, and the position of both hands. Live review of the updated clips remains pending.
 
 The reusable Blender character uses the installed Hyst Angel 3.0.0 torso, arms, and foot meshes with the stock female V head. The Vortex and deployed Angel archives have matching SHA-256 hashes. The character carries the 2.51 player, body deformation, and head bones with the original skin weights. The local reference models do not evaluate the REDengine corrective deformation graph or VTK's automatic footwear switching.
+
+### December 31 Wardrobe follow-up
+
+The last live build accepted preset clicks but lost selection and rejected appearance capture on creation. The revised companion scripts compile with stock Equipment-EX 1.3.3. The December 31 00:45 MAID test confirmed selection and a successful edit. The split controls appeared after the first clothing change. Immediate display and Save availability in the revised panel await live verification. [Wardrobe log and deployment evidence](evidence/rust-cutover-probe.md#december-31-wardrobe-selection-and-editing)

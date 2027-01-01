@@ -1,6 +1,6 @@
-package.path = "scripts/cet/?.lua;" .. package.path
+package.path = "mod/TransmogEX/bin/x64/plugins/cyber_engine_tweaks/mods/TransmogEX/?.lua;" .. package.path
 for _, module in ipairs({ "init", "adapters", "clothing", "presets", "locations", "window" }) do
-    assert(loadfile("scripts/cet/" .. module .. ".lua"))
+    assert(loadfile("mod/TransmogEX/bin/x64/plugins/cyber_engine_tweaks/mods/TransmogEX/" .. module .. ".lua"))
 end
 
 local allowed = true
@@ -33,8 +33,9 @@ Game = {
     FindEntityByID = function(id) return actors[id] end,
     GetTransactionSystem = function() return tx end
 }
+local bridge = { CanChangeAppearance = function() return allowed end }
 package.loaded.presets = {
-    bridge = function() return { CanChangeAppearance = function() return allowed end } end,
+    bridge = function() return bridge end,
     system = function() return system end,
     showerPreset = function() if preset then return "TXEX.NUDE", preset end end,
     copyParts = function(parts) return parts end
@@ -54,21 +55,22 @@ system = {
 }
 Game.GetPlayer = function() return actors[entity] end
 system.IsActive = function() return true end
-system.GetLastUsedOutfit = function() return "Previous" end
-system.TXEX_CurrentAppearance = function() return {} end
+bridge.GetAppliedPreset = function() return "Previous" end
+bridge.ReadAppearance = function() return {} end
 local keptPreset
-system.TXEX_ApplyAppearance = function(_, _, name) keptPreset = name; return true end
+bridge.ApplyAppearance = function(_, _, name) keptPreset = name; return true end
 
 items, owned = { [legs] = "pants", [chest] = "shirt", [feet] = "shoes" },
     { pants = true, shirt = true, shoes = true }
 local toilet = clothing.begin(actor, clothing.Toilet, "toilet", 25)
 assert(toilet > 0 and items[legs] == nil and items[chest] == "shirt" and items[feet] == "shoes")
+assert(clothing.changedClothing(toilet))
 assert(clothing.begin(actor, clothing.Toilet, "toilet", 25) == toilet)
 assert(clothing.begin(actor, clothing.Shower, "fallback", 10) == 0)
-clothing.finish(toilet + 1)
+assert(not clothing.finish(toilet + 1))
 assert(items[legs] == nil, "stale handles must leave the current interaction alone")
 items[legs] = "new pants"
-clothing.finish(toilet)
+assert(not clothing.finish(toilet))
 assert(items[legs] == "new pants", "later slot changes must survive restoration")
 
 items[legs] = "pants"
@@ -80,10 +82,10 @@ assert(items[legs] == nil and items[chest] == nil and items[feet] == nil)
 items[chest] = "shirt"
 clothing.reapply(shower)
 assert(items[chest] == nil, "the original attachment can reappear during a pose change")
-clothing.finish(shower)
+assert(clothing.changedClothing(shower) and clothing.finish(shower))
 assert(items[legs] == "pants" and items[chest] == "shirt" and items[feet] == "shoes")
 shower = clothing.begin(actor, clothing.Shower, "completed", 20)
-clothing.finish(shower, true)
+assert(not clothing.finish(shower, true), "keeping the outfit does not need the redress hold")
 assert(keptPreset == "TXEX.NUDE", "normal exit can retain a named preset")
 assert(clothing.canRedress() and clothing.redress(), "the towel rack restores a retained outfit")
 assert(keptPreset == "Previous" and not clothing.canRedress(), "redressing consumes the pending outfit")
@@ -99,6 +101,10 @@ assert(not owned["preview:glasses"] and clothing.begin(actor, clothing.Shower, "
 
 allowed = true
 preset = {}
+items = {}
+local unchanged = clothing.begin(actor, clothing.Shower, "already-undressed", 20)
+assert(unchanged > 0 and not clothing.changedClothing(unchanged) and not clothing.finish(unchanged))
+items = { [chest] = "shirt" }
 shower = clothing.begin(actor, clothing.Shower, "replacement", 30)
 actors[entity] = nil
 clothing.check()

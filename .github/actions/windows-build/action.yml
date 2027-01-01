@@ -1,8 +1,8 @@
 name: Build TransmogEX on Windows
-description: Install verified build tools and run the PowerShell build
+description: Install verified build tools and build the Cargo workspace
 inputs:
   task:
-    description: Build.ps1 task
+    description: Check or Package
     default: Check
   expected-version:
     description: Version that must match the checked-in VERSION file
@@ -29,24 +29,61 @@ runs:
         Invoke-WebRequest "https://github.com/WolvenKit/WolvenKit/releases/download/$tag/WolvenKit.Console-$tag.zip" -OutFile $archive
         $expected = '292185c2f51d1ca85b95e1a7ca63a2d1bc8a3fc5ee387275e9a42ec78103155e'
         if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $expected) { throw 'WolvenKit checksum mismatch.' }
-        Expand-Archive -LiteralPath $archive -DestinationPath "tools/WolvenKit.Console-$tag"
-        python -m venv .venv
+        Expand-Archive -LiteralPath $archive -DestinationPath "tools/bin/WolvenKit.Console-$tag"
+        $clang = Join-Path $tools 'libclang-22.1.8.zip'
+        Invoke-WebRequest 'https://api.nuget.org/v3-flatcontainer/libclang.runtime.win-x64/22.1.8/libclang.runtime.win-x64.22.1.8.nupkg' -OutFile $clang
+        if ((Get-FileHash -LiteralPath $clang).Hash -ne '676B4AA346BC793AF2FA05D80A9933825202BA65F71230417D5F0BB191DC3662') {
+          throw 'libclang checksum mismatch.'
+        }
+        $clangDir = Join-Path $tools 'libclang'
+        Expand-Archive -LiteralPath $clang -DestinationPath $clangDir
+        $libclang = Get-ChildItem -LiteralPath $clangDir -Filter libclang.dll -Recurse | Select-Object -First 1
+        if (!$libclang) { throw 'The pinned libclang DLL was not found.' }
+        "LIBCLANG_PATH=$($libclang.DirectoryName)" >> $env:GITHUB_ENV
+        python -m pip install uv==0.13.5
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        ./.venv/Scripts/python.exe -m pip install -r requirements.txt
+        uv sync --project tools --locked
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     - name: Build and test
       shell: pwsh
       env:
         TRANSMOGEX_TASK: ${{ inputs.task }}
         TRANSMOGEX_EXPECTED_VERSION: ${{ inputs.expected-version }}
+        # Bindgen probes clang.exe on PATH for include directories. Its bundled
+        # intrinsics can target a different LLVM version than pinned libclang.
+        BINDGEN_EXTRA_CLANG_ARGS: '--target=x86_64-pc-windows-msvc -nobuiltininc'
       run: |
         $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
         $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
         if (!$vs) { throw 'No Visual Studio installation with MSVC x64 was found.' }
         & (Join-Path $vs 'Common7/Tools/Launch-VsDevShell.ps1') -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+        $intrinsics = Join-Path $env:VCToolsInstallDir 'include/xmmintrin.h'
+        if (!(Test-Path -LiteralPath $intrinsics)) { throw "Missing MSVC intrinsics: $intrinsics" }
+        $clang = Get-Command clang.exe -ErrorAction SilentlyContinue
+        if ($clang) {
+          # Match clang-sys's C++ include discovery before compiling the SDK.
+          $flags = $env:BINDGEN_EXTRA_CLANG_ARGS.Split(' ')
+          $probe = '' | & $clang.Source -E -x c++ - -v @flags 2>&1
+          if ($LASTEXITCODE) { throw "Clang include discovery failed: $probe" }
+          $paths = $probe | Where-Object { "$_" -match '^\s+.+[\\/]include\s*$' }
+          $paths | Write-Host
+          if ($paths -match '[\\/]lib[\\/]clang[\\/][^\\/]+[\\/]include') {
+            throw 'Bindgen would import the runner Clang resource headers.'
+          }
+        }
         $cmake = Join-Path $PWD 'out/ci/tools/cmake-4.3.1-windows-x86_64/bin/cmake.exe'
-        & $cmake -S scripts/ci -B out/ci/lua -G Ninja -DCMAKE_BUILD_TYPE=Release
+        $env:Path = "$(Split-Path $cmake);$env:Path"
+        & $cmake -S infrastructure/ci -B out/ci/lua -G Ninja -DCMAKE_BUILD_TYPE=Release
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         & $cmake --build out/ci/lua
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        ./scripts/Build.ps1 -Task $env:TRANSMOGEX_TASK -Ninja -CMake $cmake -Lua out/ci/lua/lua.exe -ExpectedVersion $env:TRANSMOGEX_EXPECTED_VERSION
+        uv run --project tools --locked transmogex check --lua out/ci/lua/lua.exe
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        uv run --project tools --locked transmogex build --profile release
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        if ($env:TRANSMOGEX_TASK -eq 'Package') {
+          uv run --project tools --locked transmogex package --output out/releases --expected-version $env:TRANSMOGEX_EXPECTED_VERSION
+        } else {
+          uv run --project tools --locked transmogex stage
+        }
+        exit $LASTEXITCODE

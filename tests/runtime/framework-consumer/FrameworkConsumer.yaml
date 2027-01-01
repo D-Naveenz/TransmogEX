@@ -1,0 +1,8 @@
+TransmogEX.PromptV1.rows:
+  - !append-once t"TXEXSmoke.FrameworkCheck"
+TXEXSmoke.FrameworkCheck.owner: n"TXEXSmoke"
+TXEXSmoke.FrameworkCheck.group: n"Glen"
+TXEXSmoke.FrameworkCheck.location: n"FrameworkCheck"
+TXEXSmoke.FrameworkCheck.action: n"TXEXSmoke.Check"
+TXEXSmoke.FrameworkCheck.label: '"Check TransmogEX framework"'
+TXEXSmoke.FrameworkCheck.icon: t"ChoiceCaptionParts.UseIcon"

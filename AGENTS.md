@@ -11,12 +11,14 @@ Keep development and staging inside this repository. Use the CMake presets and C
 ## Architecture and dependencies
 
 - Evaluate implementation layers in this order: Archive → ArchiveXL and TweakXL → RED4ext → redscript → CET. Use assets or tweaks when they safely cover the feature. Put standalone features and the shared TransmogEX framework in RED4ext when the engine interfaces support them. Prefer a small native implementation when it can remove a weak framework dependency. Use redscript and CET for integrations, compatibility, and UI that depend on those environments.
-- `native/` contains the RED4ext plugin. Keep logic that can run outside the game independent of REDengine objects, and use the loader's logger for native startup diagnostics.
-- `scripts/redscript/` is for Equipment-EX and other redscript integrations. `scripts/cet/` is for features that need CET Lua. Use Codeware through its documented scripting interfaces. Check availability at the relevant game or session lifecycle stage.
-- `vendor/RED4ext.SDK` is the pinned Git submodule. Build it and the plugin in production C++23 mode and use the SDK's static CMake target. Statically link third-party C++ libraries and the MSVC runtime. When a package is needed, add a pinned vcpkg manifest with `x64-windows-static`. Keep vendor and reference mods out of the runtime package.
+- `crates/transmogex/` and `crates/immersive-washroom/` implement the native RED4ext plugins in Rust. Keep logic that can run outside the game independent of REDengine objects, and use the loader's logger for native startup diagnostics.
+- `reds/TransmogEX/` and `reds/ImmersiveWashroom/` supply the scripts that are staged beside each DLL. `mod/` contains per-mod game mirrors, including the TransmogEX CET window and Equipment-EX replacements. Use Codeware through its documented scripting interfaces. Check availability at the relevant game or session lifecycle stage.
+- Use the uv project in `tools/` for Python work and Cargo for Rust dependencies. TransmogEX owns clothing, locations, and prompts. Immersive Washroom consumes those services and owns the washroom scenes and devices.
+- Cargo uses the pinned `vendor/red4ext-rs` fork and its nested RED4ext SDK. Keep the SDK and MSVC runtime statically linked and vendor and reference sources out of the runtime package.
 
 ## Durable project records
 
+- Use the [TransmogEX documentation skill](tools/skills/transmogex-documentation/SKILL.md) when changing public APIs, save contracts, engine bindings, lifecycle behavior, or developer workflows. Update the skill when verified project work reveals reusable documentation guidance.
 - Keep [README.md](README.md) for users and contributors. Use this file for durable agent instructions.
 - Update [CHANGELOG.md](CHANGELOG.md) in the same change as user-visible features, fixes, or changes to compatibility, build requirements, or installation. Add entries under `Unreleased`. Move those entries to a dated version heading when that release is published.
 - Update [the development guide](docs/development.md) when build commands, architecture, staged output, or the smoke-test procedure change.

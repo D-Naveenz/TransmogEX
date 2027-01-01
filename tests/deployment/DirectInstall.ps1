@@ -3,7 +3,7 @@
 param(
     [Parameter(Mandatory)] [string] $Package,
     [Parameter(Mandatory)] [string] $StockEquipmentEx,
-    [string] $BuiltBathroomArchive = 'out/build/windows-x64/bathroom/Release/TransmogEX_Bathroom.archive'
+    [string] $Stage
 )
 
 $ErrorActionPreference = 'Stop'
@@ -40,16 +40,21 @@ if (Get-ChildItem -LiteralPath $expanded -File -Recurse | Where-Object Extension
     throw 'The archive contains a deployment script or backup.'
 }
 $plugin = Join-Path $expanded 'red4ext/plugins/TransmogEX'
-$bathroomArchive = 'archive/pc/mod/TransmogEX_Bathroom.archive'
-if ((Get-FileHash -LiteralPath (Join-Path $expanded $bathroomArchive)).Hash -cne
-    (Get-FileHash -LiteralPath $BuiltBathroomArchive).Hash) {
-    throw 'Packaged bathroom archive differs from the build output.'
+foreach ($name in 'TransmogEX', 'ImmersiveWashroom') {
+    foreach ($relative in "archive/pc/mod/$name.archive", "red4ext/plugins/$name/$name.dll") {
+        $file = Get-Item -LiteralPath (Join-Path $expanded $relative)
+        if (!$file.Length) { throw "Empty package entry: $relative" }
+        if ($Stage -and (Get-FileHash -LiteralPath $file.FullName).Hash -cne
+            (Get-FileHash -LiteralPath (Join-Path $Stage $relative)).Hash) {
+            throw "Packaged file differs from the built stage: $relative"
+        }
+    }
 }
 foreach ($mapping in @(
-    @{ Source = 'PresetMigration.reds'; Target = 'Scripts/PresetMigration/PresetMigration.reds' }
-    @{ Source = 'LICENSE'; Target = 'licenses/EquipmentEx-LICENSE.txt' }
+    @{ Source = 'reds/TransmogEX/PresetMigration/PresetMigration.reds'; Target = 'Scripts/PresetMigration/PresetMigration.reds' }
+    @{ Source = 'compatibility/EquipmentEx/LICENSE'; Target = 'licenses/EquipmentEx-LICENSE.txt' }
 )) {
-    $source = Join-Path $repo "compatibility/EquipmentEx/$($mapping.Source)"
+    $source = Join-Path $repo $mapping.Source
     $destination = Join-Path $plugin $mapping.Target
     if ((Get-FileHash -LiteralPath $destination).Hash -cne (Get-FileHash -LiteralPath $source).Hash) {
         throw "Packaged file differs from its source: $destination"
@@ -88,15 +93,13 @@ $changed = foreach ($file in Get-ChildItem -LiteralPath $equipment -File) {
     if ($file.Extension -ceq '.bak') { continue }
     if ((Get-FileHash -LiteralPath $file.FullName).Hash -cne $original[$file.Name]) { $file.Name }
 }
-if (Compare-Object $scripts $changed) { throw 'The overlay replaced an unexpected set of Equipment-EX files.' }
+if ($changed -or (Test-Path -LiteralPath (Join-Path $expanded 'r6/scripts/EquipmentEx'))) {
+    throw 'The package contains or changes Equipment-EX files.'
+}
 foreach ($name in $scripts) {
-    $target = Join-Path $equipment $name
-    $patch = Join-Path $repo "compatibility/EquipmentEx/$name"
-    $backup = [IO.Path]::ChangeExtension($target, '.transmogex-stock.bak')
-    if ((Get-FileHash -LiteralPath $target).Hash -cne (Get-FileHash -LiteralPath $patch).Hash -or
-        (Get-FileHash -LiteralPath $backup).Hash -cne $original[$name]) {
-        throw "Overlay or backup contents are incorrect for $name."
+    $backup = [IO.Path]::ChangeExtension((Join-Path $equipment $name), '.transmogex-stock.bak')
+    if ((Get-FileHash -LiteralPath $backup).Hash -cne $original[$name]) {
+        throw "Stock backup contents are incorrect for $name."
     }
 }
-Assert-BackupFails 'Expected the stock Equipment-EX 1.3.3 script'
-Write-Output "Direct-install archive, overlay, and stock backup fixtures passed in $fixture"
+Write-Output "Direct-install and stock preservation fixtures passed in $fixture"

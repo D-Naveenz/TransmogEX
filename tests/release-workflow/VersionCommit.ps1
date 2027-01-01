@@ -2,8 +2,8 @@
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $fixture = Join-Path $repo "out/release-test-$([guid]::NewGuid().ToString('N'))"
-$resolve = Join-Path $repo 'scripts/ci/Resolve-ReleaseVersion.ps1'
-. (Join-Path $repo 'scripts/ci/ReleaseVersion.ps1')
+$resolve = Join-Path $repo 'infrastructure/ci/Resolve-ReleaseVersion.ps1'
+. (Join-Path $repo 'infrastructure/ci/ReleaseVersion.ps1')
 
 $state = @{ Pulls = @{} }
 $gitExe = (Get-Command git -CommandType Application | Select-Object -First 1).Source
