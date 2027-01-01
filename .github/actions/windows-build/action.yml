@@ -49,11 +49,28 @@ runs:
       env:
         TRANSMOGEX_TASK: ${{ inputs.task }}
         TRANSMOGEX_EXPECTED_VERSION: ${{ inputs.expected-version }}
+        # Bindgen probes clang.exe on PATH for include directories. Its bundled
+        # intrinsics can target a different LLVM version than pinned libclang.
+        BINDGEN_EXTRA_CLANG_ARGS: '--target=x86_64-pc-windows-msvc -nobuiltininc'
       run: |
         $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
         $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
         if (!$vs) { throw 'No Visual Studio installation with MSVC x64 was found.' }
         & (Join-Path $vs 'Common7/Tools/Launch-VsDevShell.ps1') -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+        $intrinsics = Join-Path $env:VCToolsInstallDir 'include/xmmintrin.h'
+        if (!(Test-Path -LiteralPath $intrinsics)) { throw "Missing MSVC intrinsics: $intrinsics" }
+        $clang = Get-Command clang.exe -ErrorAction SilentlyContinue
+        if ($clang) {
+          # Match clang-sys's C++ include discovery before compiling the SDK.
+          $flags = $env:BINDGEN_EXTRA_CLANG_ARGS.Split(' ')
+          $probe = '' | & $clang.Source -E -x c++ - -v @flags 2>&1
+          if ($LASTEXITCODE) { throw "Clang include discovery failed: $probe" }
+          $paths = $probe | Where-Object { "$_" -match '^\s+.+[\\/]include\s*$' }
+          $paths | Write-Host
+          if ($paths -match '[\\/]lib[\\/]clang[\\/][^\\/]+[\\/]include') {
+            throw 'Bindgen would import the runner Clang resource headers.'
+          }
+        }
         $cmake = Join-Path $PWD 'out/ci/tools/cmake-4.3.1-windows-x86_64/bin/cmake.exe'
         $env:Path = "$(Split-Path $cmake);$env:Path"
         & $cmake -S infrastructure/ci -B out/ci/lua -G Ninja -DCMAKE_BUILD_TYPE=Release

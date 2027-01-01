@@ -2,6 +2,8 @@
 
 Install Visual Studio 2026 with the Desktop development with C++ workload, MSVC 14.52 or newer, the Windows SDK, Git, CMake 4.2 or newer, Ninja, and uv. Install Rust via rustup so it can select the 1.101.0 toolchain pinned by the repository. Start an x64 Developer PowerShell and run commands from the repository root. Choose the libclang DLL directory with `LIBCLANG_PATH` if bindgen cannot locate it. Libclang 22.1.8 was verified with the 14.52 headers. [Pinned Windows libclang package](https://www.nuget.org/packages/libclang.runtime.win-x64/22.1.8)
 
+If bindgen reports an undeclared intrinsic such as `__builtin_ia32_sqrtss`, check the header path in the diagnostic. Bindgen can load the pinned libclang DLL and independently discover headers from another LLVM installation on `PATH`. The Windows action sets `$env:BINDGEN_EXTRA_CLANG_ARGS = '--target=x86_64-pc-windows-msvc -nobuiltininc'` so the Visual Studio developer shell supplies the intrinsic headers. Use the same setting in your shell to reproduce the CI build.
+
 ## Cargo workspace and uv CLI
 
 The uv project lives in `tools/`. Its `transmogex` command loads `src.cli` from `tools/src/`, and uv installs the package into `tools/.venv/`.
