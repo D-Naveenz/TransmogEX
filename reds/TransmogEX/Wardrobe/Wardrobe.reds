@@ -130,7 +130,7 @@ public class WardrobeSystem extends ScriptableSystem {
   private let apartmentPresetGeneration: Uint32;
   private persistent let appliedPreset: CName;
   private persistent let presetSelectionInitialized: Bool;
-  private let panelEditing: Bool;
+  private let panelDraft: CName;
 
   public func UnderwearSnapshot() -> Int32 = ReadGameplaySnapshot();
 
@@ -348,13 +348,15 @@ public class WardrobeSystem extends ScriptableSystem {
     }
   }
 
-  public func IsDirectWardrobeBusy() -> Bool = IsDefined(this.directControls) || this.pendingWardrobeRestore || this.panelEditing;
+  public func IsDirectWardrobeBusy() -> Bool = IsDefined(this.directControls) || this.pendingWardrobeRestore || IsNameValid(this.panelDraft);
 
   public func HandleWardrobeBack(host: ref<inkIGameController>) -> Bool = IsDefined(this.directControls) && this.directControls.HandleHostBack(host);
 
   public func HasPendingWardrobeRestore() -> Bool = this.pendingWardrobeRestore;
 
-  public func IsEditingDirectDraft(id: CName) -> Bool = IsDefined(this.directControls) && this.directControls.IsEditingPreset(id);
+  public func IsEditingDirectDraft(id: CName) -> Bool =
+    (IsNameValid(id) && Equals(id, this.panelDraft))
+    || (IsDefined(this.directControls) && this.directControls.IsEditingPreset(id));
 
   public func IsSavingDirectDraft(id: CName) -> Bool = NotEquals(id, n"") && Equals(this.directDraftWrite, id);
 
@@ -586,15 +588,15 @@ public class WardrobeSystem extends ScriptableSystem {
     if IsNameValid(this.appliedPreset) || !system.IsActive() {
       return;
     }
+    // A stock hash can match several empty outfits. Only an explicit
+    // TransmogEX selection can distinguish one of them from the default.
+    if TXEX_ActivePartCount(system) == 0 {
+      return;
+    }
     system.UpdateLastUsedOutfit();
     let stock = this.ResolvePresetId(system.GetLastUsedOutfit());
     if this.MatchesPresetAppearance(stock, system) {
       this.appliedPreset = stock;
-      return;
-    }
-    let nude = this.ResolvePresetId(n"TXEX.NUDE");
-    if this.GetPresetInfo(nude).isLocked && this.MatchesPresetAppearance(nude, system) {
-      this.appliedPreset = nude;
       return;
     }
     let match: CName;
@@ -900,12 +902,26 @@ public class WardrobeSystem extends ScriptableSystem {
     this.appliedPreset = n"";
   }
 
-  public func GetAppliedPreset() -> CName =
-    this.IsPresetApplied(this.appliedPreset) ? this.appliedPreset : n"";
+  // No Outfit means Equipment-EX is inactive. An active empty appearance
+  // defaults to the locked Nude reservation. Preserve explicit empty outfits
+  // and leave custom combinations unselected so players can save them.
+  public func GetAppliedPreset() -> CName {
+    let system = OutfitSystem.GetInstance(this.GetGameInstance());
+    if !IsDefined(system) || !system.IsActive() {
+      return n"";
+    }
+    if this.MatchesPresetAppearance(this.appliedPreset, system) {
+      return this.appliedPreset;
+    }
+    let nude = this.ResolvePresetId(n"TXEX.NUDE");
+    if this.GetPresetInfo(nude).isLocked && this.MatchesPresetAppearance(nude, system) {
+      return nude;
+    }
+    return n"";
+  }
 
   public func IsPresetApplied(id: CName) -> Bool {
-    let system = OutfitSystem.GetInstance(this.GetGameInstance());
-    return Equals(id, this.appliedPreset) && this.MatchesPresetAppearance(id, system);
+    return IsNameValid(id) && Equals(this.ResolvePresetId(id), this.GetAppliedPreset());
   }
 
   private func MatchesPresetAppearance(id: CName, system: ref<OutfitSystem>) -> Bool {
@@ -962,13 +978,14 @@ public class WardrobeSystem extends ScriptableSystem {
     return true;
   }
 
-  public func SetPanelEditing(editing: Bool) { this.panelEditing = editing; }
+  // Keep owner updates out of the outfit being edited until Save or Cancel.
+  public func SetPanelDraft(id: CName) { this.panelDraft = id; }
 
   public func SavePanelPreset(id: CName) -> Bool {
     let info = this.GetPresetInfo(id);
     let system = OutfitSystem.GetInstance(this.GetGameInstance());
-    if !this.panelEditing || !this.CanWriteReservedPresets() || !IsDefined(system)
-      || system.IsBlocked() || info.isLocked || (info.isReserved && !info.isManaged)
+    if !IsNameValid(id) || NotEquals(this.panelDraft, id) || !this.CanWriteReservedPresets() || !IsDefined(system)
+      || system.IsBlocked() || info.isLocked
       || !this.SaveAppearance(id, true) {
       return false;
     }
@@ -981,7 +998,7 @@ public class WardrobeSystem extends ScriptableSystem {
   public func RemovePanelPreset(id: CName) -> Bool {
     let info = this.GetPresetInfo(id);
     if !this.CanWriteReservedPresets() || this.IsDirectWardrobeBusy()
-      || info.isLocked || (info.isReserved && !info.isManaged) {
+      || info.isLocked || info.isReserved {
       return false;
     }
     return this.DeleteOwnedPreset(id);
@@ -1275,7 +1292,7 @@ public class WardrobeSystem extends ScriptableSystem {
     this.TXEX_SetPresetSession(false, false);
     this.pendingPresetEdit = n"";
     this.openingPhysicalWardrobe = false;
-    this.panelEditing = false;
+    this.panelDraft = n"";
     this.apartmentPresetGeneration += 1u;
     this.TXEX_LogCatalogStep(n"session_ending", 0, this.GetSavedPresetCount(), 0);
     this.ready = false;

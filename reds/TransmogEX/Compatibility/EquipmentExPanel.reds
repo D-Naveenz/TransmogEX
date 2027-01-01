@@ -125,12 +125,12 @@ private class TXEX_PresetManager extends OutfitManagerController {
     this.hasEditAction = writable && this.CanEdit(selected);
     this.controls.SetState(this.hasEditAction, editing, this.editing);
     if writable || editing {
-      let title = editing ? "Save Outfit" : this.hasEditAction ? "Edit Outfit" : "Create Outfit";
+      let title = editing ? "" : this.hasEditAction ? "Edit Outfit" : "Create Outfit";
       this.ActionRow(title, 1, OutfitListAction.Save);
     }
     this.ActionRow(GetLocalizedTextByKey(n"UI-Wardrobe-NoOutfit"), 2, OutfitListAction.Unequip);
     for id in this.catalog.ListPresets() {
-      this.PresetRow(id, selected, !editing && writable && this.CanEdit(id));
+      this.PresetRow(id, selected, !editing && writable);
     }
     this.m_outfitListDataView.UpdateView();
     this.RefreshList();
@@ -143,7 +143,7 @@ private class TXEX_PresetManager extends OutfitManagerController {
     let editing = IsDefined(this.draft);
     super.ShowButtonHints(editing ? null : entry);
     this.m_buttonHints.RemoveButtonHint(n"TXEX_EditOutfit");
-    if editing || this.hasEditAction {
+    if editing ? this.controls.CanSave() : this.hasEditAction {
       this.m_buttonHints.AddButtonHint(n"TXEX_EditOutfit", editing ? "Save" : "Edit");
     }
     if !editing && IsDefined(entry) && Equals(entry.Action, OutfitListAction.Save) {
@@ -199,7 +199,7 @@ private class TXEX_PresetManager extends OutfitManagerController {
     }
     row.Action = OutfitListAction.Equip;
     row.IsSelectable = true;
-    row.IsRemovable = removable;
+    row.IsRemovable = removable && !info.isReserved && !info.isLocked;
     row.IsSelected = Equals(id, selected);
     this.m_outfitListDataSource.AppendItem(row);
   }
@@ -209,7 +209,7 @@ private class TXEX_PresetManager extends OutfitManagerController {
       return false;
     }
     let info = this.catalog.GetPresetInfo(id);
-    return !info.isLocked && (!info.isReserved || info.isManaged);
+    return !info.isLocked;
   }
 
   private func BeginEdit(id: CName) {
@@ -234,14 +234,28 @@ private class TXEX_PresetManager extends OutfitManagerController {
     this.draft = before;
     this.editing = id;
     Info("Wardrobe", s"preset_edit_started id=\(id)");
-    this.catalog.SetPanelEditing(true);
-    this.PopulateList();
+    this.catalog.SetPanelDraft(id);
+    // Reuse the mounted action row. Rebuilding the virtual list here leaves
+    // the new controllers unbound until the next clothing or scroll event.
+    this.controls.SetState(true, true, id);
+    for data in this.m_outfitListDataSource.GetArray() {
+      let row = data as OutfitListEntryData;
+      row.IsRemovable = false;
+      row.IsSelected = Equals(row.Name, id);
+      if Equals(row.Action, OutfitListAction.Save) {
+        row.Title = "";
+      }
+    }
+    this.RefreshList(true);
+    this.DrawVisibleRows();
+    this.m_buttonHints.RemoveButtonHint(n"back");
+    this.m_buttonHints.AddButtonHint(n"back", "Cancel Editing");
   }
 
   private func EndEdit() {
     this.draft = null;
     this.editing = n"";
-    this.catalog.SetPanelEditing(false);
+    this.catalog.SetPanelDraft(n"");
   }
 
   private func FinishEdit(save: Bool) {
@@ -249,6 +263,9 @@ private class TXEX_PresetManager extends OutfitManagerController {
       return;
     }
     if save {
+      if !this.controls.CanSave() || this.catalog.IsPresetApplied(this.editing) {
+        return;
+      }
       if !this.catalog.SavePanelPreset(this.editing) {
         Info("Wardrobe", "preset_edit_save_rejected");
         return;
@@ -269,8 +286,7 @@ private class TXEX_PresetManager extends OutfitManagerController {
   }
 
   protected cb func OnOutfitListEntryClick(event: ref<OutfitListEntryClick>) {
-    if !this.m_enabled || !IsDefined(this.catalog) || !IsDefined(event.entry)
-      || !this.AccessOutfitSystem() {
+    if !this.m_enabled || !IsDefined(this.catalog) || !IsDefined(event.entry) || IsDefined(this.draft) {
       return;
     }
     let entry = event.entry as TXEX_PresetRow;
@@ -278,31 +294,33 @@ private class TXEX_PresetManager extends OutfitManagerController {
     if !IsDefined(entry) || entry.revision != this.rowRevision {
       return;
     }
-    if event.action.IsAction(n"drop_item") && entry.IsRemovable && !IsDefined(this.draft) {
+    // A checkmark indicates the current choice. Only No Outfit deactivates
+    // the override. Delete remains available on a selected ordinary outfit.
+    if event.action.IsAction(n"click") && entry.IsSelected {
+      return;
+    }
+    if !this.AccessOutfitSystem() {
+      return;
+    }
+    if event.action.IsAction(n"drop_item") && entry.IsRemovable {
       this.ShowDeleteOutfitPopup(entry.Name);
       return;
     }
     if !event.action.IsAction(n"click") {
       return;
     }
-    if IsDefined(this.draft) {
-      if Equals(entry.Action, OutfitListAction.Save) && this.controls.UsesStockDraftRow() {
-        this.FinishEdit(true);
-      }
-      return;
-    }
     switch entry.Action {
       case OutfitListAction.Equip:
         if this.catalog.IsPresetApplied(entry.Name) {
-          this.DeselectPreset();
-        } else {
-          this.catalog.ApplyPreset(entry.Name);
+          return;
         }
-        let selected = this.catalog.GetAppliedPreset();
-        Info("Wardrobe", s"preset_toggle requested=\(entry.Name) selected=\(selected) active=\(this.m_outfitSystem.IsActive())");
+        this.catalog.ApplyPreset(entry.Name);
         this.PopulateList();
         break;
       case OutfitListAction.Unequip:
+        if !this.m_outfitSystem.IsActive() {
+          return;
+        }
         this.DeselectPreset();
         this.PopulateList();
         break;
@@ -334,6 +352,12 @@ private class TXEX_PresetManager extends OutfitManagerController {
   }
 
   protected func RefreshList(opt updateState: Bool) {
+    if IsDefined(this.draft) {
+      // Compare the current outfit each time so undoing the last change
+      // also removes the shortcut and restores the disabled button.
+      this.controls.SetSaveEnabled(!this.catalog.IsPresetApplied(this.editing));
+      this.ShowButtonHints(null);
+    }
     if updateState && IsDefined(this.catalog) && !IsDefined(this.draft) {
       let selected = this.catalog.GetAppliedPreset();
       if NotEquals(this.hasEditAction, this.catalog.CanWriteReservedPresets() && this.CanEdit(selected)) {

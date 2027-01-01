@@ -4,7 +4,10 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ## Unreleased
 
-- Restore preset checkboxes and click-to-deselect in the TransmogEX Wardrobe.
+- Show Save and Cancel immediately when editing an outfit. Dim Save and hide its shortcut until the outfit changes.
+
+- Keep a checked outfit selected on repeat clicks. Use No Outfit to turn off overrides and Nude for the active empty appearance.
+- Allow editing unlocked reserved outfits in Wardrobe. Delete player-managed presets through CET.
 - Use outfit labels throughout the Wardrobe panel. Save and select new outfits from the current appearance. Restore the contextual Edit Outfit action, shortcut hint, and split Save and Cancel buttons.
 
 - Run beside stock Equipment-EX 1.3.3. TransmogEX owns the saved preset catalog and wardrobe preset panel through companion scripts.

@@ -91,6 +91,7 @@ public class WardrobeEditControls extends IScriptable {
   private let lockedRows: array<ref<WardrobeLockedRow>>;
   private let hasSelection: Bool;
   private let editing: Bool;
+  private let saveEnabled: Bool;
   private let stockDraftRow: Bool;
   private let draft: CName;
   private let pendingAction: WardrobeButtonCommand;
@@ -121,6 +122,16 @@ public class WardrobeEditControls extends IScriptable {
 
   public func IsEditing() -> Bool = this.editing;
 
+  public func CanSave() -> Bool = this.editing && this.saveEnabled;
+
+  // The button, keyboard shortcut and controller shortcut share this gate.
+  public func SetSaveEnabled(enabled: Bool) {
+    this.saveEnabled = enabled;
+    if !enabled && Equals(this.pendingAction, WardrobeButtonCommand.Save) {
+      this.DiscardAction();
+    }
+  }
+
   public func IsEditingPreset(id: CName) -> Bool = this.editing && Equals(this.draft, id);
 
   public func RequestPanelUpdate() {
@@ -143,7 +154,7 @@ public class WardrobeEditControls extends IScriptable {
       return false;
     }
     if this.editing {
-      if actionRow
+      if this.CanSave() && actionRow
         && primaryClick
         && this.UsesStockDraftRow()
         && !this.wardrobe.HasWardrobePopup(this.manager)
@@ -177,6 +188,9 @@ public class WardrobeEditControls extends IScriptable {
       }
     }
     this.hasSelection = hasSelection;
+    if !editing {
+      this.SetSaveEnabled(false);
+    }
     this.editing = editing;
     this.draft = draft;
   }
@@ -211,7 +225,7 @@ public class WardrobeEditControls extends IScriptable {
     if !event.IsAction(n"TXEX_EditOutfit")
       || !IsDefined(this.managerRoot)
       || !this.managerRoot.IsInteractive()
-      || !(this.editing || this.hasSelection)
+      || !(this.editing ? this.CanSave() : this.hasSelection)
       || this.wardrobe.HasWardrobePopup(this.manager)
       || this.wardrobe.IsWardrobeSearchFocused(this.screen) {
       return false;
@@ -263,21 +277,27 @@ public class WardrobeEditControls extends IScriptable {
     this.UnlockRow(root);
     if this.stockDraftRow || !IsDefined(actionRow) || !actionRow.mounted {
       this.splitVisible = false;
-      label.SetText(GetLocalizedTextByKey(n"UI-Wardrobe-SaveSet"));
+      label.SetText("");
       return;
     }
     actionRow.panel.SetVisible(true);
-    if !actionRow.save.IsInteractive() || !actionRow.cancel.IsInteractive() {
+    if !actionRow.cancel.IsInteractive() {
       this.HideButtons(actionRow);
       this.stockDraftRow = true;
       this.splitVisible = false;
-      label.SetText(GetLocalizedTextByKey(n"UI-Wardrobe-SaveSet"));
+      label.SetText("");
       this
         .wardrobe
         .TXEX_LogCatalogStep(n"wardrobe_split_input_unavailable", 1, 0, 0);
       return;
     }
     root.SetState(n"Default");
+    actionRow.save.SetInteractive(this.CanSave());
+    actionRow.save.SetSupportFocus(this.CanSave());
+    actionRow.save.SetOpacity(this.CanSave() ? 1.0 : 0.4);
+    if !this.CanSave() {
+      this.TintFrame(actionRow.save, n"MainColors.Red");
+    }
     actionRow.Show();
     this.splitVisible = true;
   }
@@ -350,7 +370,8 @@ public class WardrobeEditControls extends IScriptable {
       panel = new inkHorizontalPanel();
       panel.SetName(n"TXEX_EditActions");
       panel.SetAnchor(inkEAnchor.Fill);
-      panel.SetChildMargin(inkMargin(0.0, 0.0, 6.0, 0.0));
+      panel.SetMargin(inkMargin(0.0, 6.0, 0.0, 6.0));
+      panel.SetChildMargin(inkMargin(0.0, 0.0, 10.0, 0.0));
       panel.SetVisible(false);
       panel.SetAffectsLayoutWhenHidden(false);
       actionRow.save = this.AddButton(panel, n"TXEX_Save", "Save", true);
@@ -450,13 +471,13 @@ public class WardrobeEditControls extends IScriptable {
     text.SetText(label);
     text.SetFontFamily("base\\gameplay\\gui\\fonts\\raj\\raj.inkfontfamily");
     text.SetFontStyle(n"Medium");
-    text.SetFontSize(36);
+    text.SetFontSize(42);
     text.SetLetterCase(textLetterCase.UpperCase);
     text.SetAnchor(inkEAnchor.Fill);
     text.SetHorizontalAlignment(textHorizontalAlignment.Center);
     text.SetVerticalAlignment(textVerticalAlignment.Center);
     text.SetStyle(r"base\\gameplay\\gui\\common\\main_colors.inkstyle");
-    text.BindProperty(n"tintColor", n"MainColors.Blue");
+    text.BindProperty(n"tintColor", n"MainColors.ActiveBlue");
     text.SetInteractive(false);
     text.Reparent(widget);
     widget.Reparent(panel);
@@ -474,13 +495,18 @@ public class WardrobeEditControls extends IScriptable {
     shape.SetNineSliceGrid(inkMargin(12.0, 0.0, 12.0, 0.0));
     shape.SetStyle(r"base\\gameplay\\gui\\common\\main_colors.inkstyle");
     shape.BindProperty(n"tintColor", color);
+    if Equals(name, n"frame") {
+      shape.SetOpacity(0.25);
+    }
     shape.SetInteractive(false);
     shape.Reparent(button);
   }
 
   private func TintFrame(button: wref<inkCompoundWidget>, color: CName) {
     if IsDefined(button) {
-      button.GetWidget(n"frame").BindProperty(n"tintColor", color);
+      let frame = button.GetWidget(n"frame");
+      frame.BindProperty(n"tintColor", color);
+      frame.SetOpacity(Equals(color, n"MainColors.ActiveBlue") ? 1.0 : 0.25);
     }
   }
 
@@ -497,7 +523,7 @@ public class WardrobeEditControls extends IScriptable {
   private cb func OnButtonRelease(event: ref<inkPointerEvent>) {
     if this.editing && this.splitVisible && event.IsAction(n"click") {
       let button = event.GetCurrentTarget();
-      if IsDefined(button)
+      if IsDefined(button) && (NotEquals(button.GetName(), n"TXEX_Save") || this.CanSave())
         && IsDefined(button.GetParentWidget())
         && button.GetParentWidget().IsVisible() {
         if Equals(this.pendingAction, WardrobeButtonCommand.None) {

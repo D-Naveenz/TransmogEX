@@ -185,4 +185,4 @@ The reusable Blender character uses the installed Hyst Angel 3.0.0 torso, arms, 
 
 ### December 31 Wardrobe follow-up
 
-The last live build accepted preset clicks but lost selection and rejected appearance capture on creation. The revised companion scripts compile with stock Equipment-EX 1.3.3. Selection, creation and the split edit controls await a runtime check. [Wardrobe log and deployment evidence](evidence/rust-cutover-probe.md#december-31-wardrobe-selection-and-editing)
+The last live build accepted preset clicks but lost selection and rejected appearance capture on creation. The revised companion scripts compile with stock Equipment-EX 1.3.3. The December 31 00:45 MAID test confirmed selection and a successful edit. The split controls appeared after the first clothing change. Immediate display and Save availability in the revised panel await live verification. [Wardrobe log and deployment evidence](evidence/rust-cutover-probe.md#december-31-wardrobe-selection-and-editing)
