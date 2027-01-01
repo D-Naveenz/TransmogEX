@@ -123,7 +123,7 @@ checksum = "e4eba85ea1d0a966a983acd07deee566e67395d2d96b6fb39e62b5a833f1eb0b"
 
 [[package]]
 name = "immersive-washroom"
-version = "0.3.0-alpha.1"
+version = "0.4.0-alpha.1"
 dependencies = [
  "red4ext-rs",
 ]
@@ -305,7 +305,7 @@ dependencies = [
 
 [[package]]
 name = "transmogex"
-version = "0.3.0-alpha.1"
+version = "0.4.0-alpha.1"
 dependencies = [
  "red4ext-rs",
 ]

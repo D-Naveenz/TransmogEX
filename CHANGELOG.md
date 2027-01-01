@@ -4,42 +4,37 @@ This file tracks changes that affect players, mod integrators, and people buildi
 
 ## Unreleased
 
-- Customize the built-in Nude outfit in Wardrobe or queue an edit from CET. Preserve its saved items on startup and protect its name and reservation.
+## 0.4.0-alpha.1 (2027-01-01)
 
-- Show Save and Cancel immediately when editing an outfit. Dim Save and hide its shortcut until the outfit changes.
+This prerelease bundles TransmogEX and the Immersive Washroom preview for Cyberpunk 2077 2.51. Both mods install from one ZIP.
 
-- Keep a checked outfit selected on repeat clicks. Use No Outfit to turn off overrides and Nude for the saved default appearance.
-- Allow editing unlocked reserved outfits in Wardrobe. Delete player-managed presets through CET.
-- Use outfit labels throughout the Wardrobe panel. Save and select new outfits from the current appearance. Restore the contextual Edit Outfit action, shortcut hint, and split Save and Cancel buttons.
+### Upgrading from 0.3
 
-- Run beside stock Equipment-EX 1.3.3. TransmogEX owns the saved preset catalog and wardrobe preset panel through companion scripts.
-- Import the stock catalog once, preserve previously migrated presets, and export user outfits additively during uninstall preparation.
+- Restore stock Equipment-EX 1.3.3 before installing this version. Replace the previous TransmogEX installation and preserve your preset backups and CET settings. See the [upgrade guide](https://github.com/D-Naveenz/TransmogEX/blob/0.4.0-alpha.1/docs/deployment.md#upgrade-from-an-older-layout).
+- TransmogEX now supplies its own Wardrobe panel alongside the original Equipment-EX scripts. It imports stock outfits once, preserves migrated catalogs, and exports user outfits during uninstall preparation without overwriting existing outfits.
 
-- Build both RED4ext plugins from Rust, including the native camera, location registry, wardrobe catalog and save-stream bindings.
-- Build and package both plugins through Cargo and the uv CLI in CI.
-- Pin RED4ext SDK 1.1.0 for Cyberpunk 2077 2.51 and update the Rust bindings for its native callback, string, and memory APIs.
+### Wardrobe and outfits
 
-- Add presence events for all five stock apartments and pause Washroom fixture work outside the active apartment.
-- Restore apartment presence from stock trigger footprints when loading inside. Correct the default Northside, Japantown, and Corpo Plaza toilet approach direction and show towel icons when an outfit can be restored.
-- Give Northside's stock toilet a separate standing approach and recognize apartment showers by their streamed device identity or an accepted nearby shower choice.
-- Route the five stock apartments' free-roam shower choices to Immersive Washroom. Use one entry fade, a held shower pose, the interaction camera, and Refreshed on completion. Retain the selected outfit for the towel rack when requested.
-- Resolve the Windows Saved Games folder with the correct known-folder ID so the 2.51 probe can identify restored saves and prepare the Wardrobe catalog.
-- Pass verified save identity to ordinary Wardrobe migration while keeping mixed-catalog recovery opt-in. Fix the CET clothing readiness call during standalone shower entry.
-- Set up the standalone shower camera before starting the pose, correct a component that reports its local offset as a world position, and keep the fade opaque until the pose and camera are ready.
-- Hide shower and toilet pose cuts behind a fade. Hold the blackout longer for changing into the interaction outfit, and use a shorter hold when restoring clothes on exit.
-- Align the default Northside toilet pose with the bowl in front of its upright seat.
-- Split Washroom fixture and camera coordination from the TransmogEX prompt host. Add an internal framework-only staging and deployment check.
-- Include the checked save-source observer in standard builds so ordinary Wardrobe migration can verify the original catalog backup. Keep the proven Codeware session-ending trigger.
-- Add an opt-in Rust lifecycle trace for playable world start and teardown on Steam 2.51.
-- Apply physical wardrobe choices through the Wardrobe system queue and validate the selected outfit against the live catalog.
-- Apply the available clothes from a partial Equipment-EX preset, clear its selection, and preserve its saved parts for when the clothing mod returns.
+- Create and select an outfit from V’s current appearance. Select **Edit Outfit** to show **Save** and **Cancel** together. Save and its shortcut activate when the outfit changes.
+- Clicking the selected outfit keeps it active. Choose **No Outfit** to turn off the appearance override.
+- Customize the built-in **Nude** outfit in Wardrobe or queue an edit from CET. The default shower and **Take off clothes** use its saved items, including accessories.
+- Edit reserved outfits in Wardrobe. Delete player-managed presets through CET. The built-in Nude reservation and name are protected.
+- Apply available items from an incomplete outfit and preserve missing item IDs for when their clothing mods return.
+- Queue physical wardrobe choices through the Wardrobe system and check them against the live catalog.
 
-- Expose apartment wardrobe preset listing and selection through the TransmogEX Wardrobe API.
+### Immersive Washroom preview
 
-- Add a two-plugin Cargo workspace for TransmogEX and Immersive Washroom, with separate redscript sources and game-mirrored runtime assets.
-- Stage both archives in `archive/pc/mod/` to avoid the Rust probe startup crash on Cyberpunk 2077 2.51.
-- Cook the shared icon atlas and the Washroom archive through the uv CLI. Pillow preserves the atlas layout and tintable alpha masks.
-- Correct the 2.51 save-stream name getter ABI in the opt-in probe and trace each load attempt through Session/Ready. Save-specific recovery remains gated.
+- Detect all five stock apartments, restore presence when loading inside, and pause apartment-specific interactions outside.
+- Use a dedicated pose and interaction camera for free-roam showers. Showers grant Refreshed. The towel rack can restore the previous outfit when a change is pending.
+- Hide shower and toilet transitions behind fades timed to clothing changes. Set up the shower camera before revealing the pose.
+- Adjust toilet approach directions in Northside, Japantown and Corpo Plaza, including a separate standing approach in Northside.
+
+### Framework and build
+
+- Build two Rust RED4ext plugins in a Cargo workspace with RED4ext SDK 1.1.0 and updated bindings for game 2.51. TransmogEX owns locations, prompts and clothing. Immersive Washroom owns fixtures, scenes and camera control.
+- Expose apartment presence events and Wardrobe APIs for listing and selecting apartment outfits.
+- Resolve Windows Saved Games paths and verify save identity and original catalog backups during migration. Mixed-catalog recovery and native lifecycle tracing remain opt-in. Codeware handles session cleanup.
+- Build and package both plugins with Cargo and the uv CLI in CI. Cook the shared icon atlas with Pillow and stage both archives under `archive/pc/mod/`. Support framework-only staging for integration testing.
 
 ## 0.3.0-alpha.1 (2026-12-26)
 
